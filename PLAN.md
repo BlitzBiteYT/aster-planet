@@ -36,3 +36,12 @@ The supplied landscape comparisons establish the visual direction. Use original 
 3. Replace dominant scanned color tiles with slope and height palettes, light-facing ridges and cool valley haze. Use a mirrored terrain pass for near-water reflections, wave distortion and a thin animated foam line.
 4. Add a shared solar clock, glowing sun, stars, twilight and night. Tap for lighting presets, keep pinch, drag and double-tap, provide a quick scenic landing and make telemetry optional.
 5. Inspect landscape and portrait results. Validate reduced settings and the signed Android upgrade. Target the existing frame budget with bounded geometry, cheaper surface shading and a reduced reflection target. Report actual device limits separately.
+
+## 0.6 • Steady terrain and solid colors
+
+The playtest shows a doubled coastline during the first pinch sequence, shape changes while looking across the water and a sharp change in exposure when descending at night. Use the reported steady 60 FPS off camera as context. Ignore recording overhead.
+
+1. Reproduce turns in a wide EGL viewport. Project the original skyline into the rotated camera and measure errors. Check nighttime land visibility, close-up color variation, and the slide from map to terrain. Check geometry across the resolution fallback.
+2. Anchor terrain samples to world coordinates. Use nested square grids stitched to the next coarser spacing and the same geometry for reflections. Keep the main mesh independent of adaptive pixel resolution.
+3. Match scale through the handover, start 3D before the island fills the screen and share lighting with the regional map. Retain the actual clock on ascent and give night a readable blue palette.
+4. Use solid stylized colors for sand, grass, rock, snow and water. Separate colors through lighting and silhouettes. Remove the photo material uploads. Inspect motion and stills, verify the APK update and publish the build.
