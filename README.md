@@ -1,10 +1,22 @@
-# Aster 0.8 · Wild Worlds
+# Aster 0.9 · Weather and Sky
 
 A procedural planet explorer built in Rust and OpenGL ES 3.0 for Android 6+ on ARMv7 and ARM64. Open it in landscape for a wide view of the volcanic bay. The scene below is the opening view.
 
 ![The Sunward Isles in daylight](docs/beach.png)
 
-**[Download 0.8 and read install notes](https://github.com/BlitzBiteYT/aster-planet/releases/tag/v0.8.0) · [Roadmap](ROADMAP.md) · [Contributor handoff](AGENTS.md)** · [Engine plan](PLAN.md) · [Motion checks](tests/motion.py)
+**[Download 0.9 and read install notes](https://github.com/BlitzBiteYT/aster-planet/releases/tag/v0.9.0) · [Roadmap](ROADMAP.md) · [Contributor handoff](AGENTS.md)** · [Engine plan](PLAN.md) · [Motion checks](tests/motion.py)
+
+## Weather and Sky
+
+Tap **Sky · Auto** in the top-right corner to cycle through **Clear → Clouds → Rain → Storm → Fog → Auto** without moving the camera. The solar controls work independently. Auto moves a front over the lagoon every 90 seconds. Jumping to a tour stop or resetting to orbit restarts the weather clock and keeps your mode.
+
+**Lightning and sound** — Auto and Storm can produce a bright flash and delayed thunder. Choose Clear, Clouds, Rain or Fog to avoid lightning. Thunder uses Android media volume.
+
+<img src="docs/cloudy.png" width="49%" alt="Moving clouds over Palm Strand"> <img src="docs/rain.png" width="49%" alt="Rain crossing the bay">
+
+<img src="docs/bolt.png" width="49%" alt="Lightning over the lagoon"> <img src="docs/fog.png" width="49%" alt="Fog veiling the foothills">
+
+The sky, cloud shadows and overhead map sample a moving seeded cloud texture. The cloud deck and screen-space rain are visual approximations. Fog thickens with distance and settles in low areas. Rain and lightning fade out between 380 and 1,280 m clearance. Below or at 75% quality the renderer skips the second cloud layer and moving cloud shadows and reduces rain from 1,152 to 512 streaks in one draw.
 
 ## Exploring the planet
 
@@ -70,7 +82,7 @@ Rust owns generation, camera motion, the solar clock, geometry and rendering. Th
 - **Climate** combines latitude, altitude and moisture with a 256 × 256 field of local temperature, aridity and geothermal activity. Designed landmarks in the starting islands showcase the biomes. Ice and lava use stylized shading on the sea-level plane.
 - **Streaming** groups terrain samples and plant and rock placements into chunks of 16 × 16 cells per layer. A worker prepares an extra ring. The render thread fills missing visible chunks on jumps and evicts distant data. The base terrain stays available through the baked atlases and nested grids. An unchanged camera reuses instance buffers while the light and wind move.
 - **Surface detail** uses instanced trees, cacti, rocks and grass. Distant trees switch to five-triangle silhouettes at 80–110 m. They fade by 360 m at full quality or 255 m at reduced quality. Rocks reach 48 m and grass reaches 13 m with taller tufts out to 34 m. Objects fade with altitude. The mirror draws terrain only.
-- **Performance** targets 16.67 ms with a cap of 850,000 pixels. The sky draws last to avoid shading hidden pixels. Every 90 frames the controller can adjust internal dimensions from 55% to 100%. At 75% or lower it halves the reflection dimensions and reduces each tuft from six blades to three. The terrain mesh stays the same. The surface uses at most eleven draws including the mirror.
+- **Performance** targets 16.67 ms with a cap of 850,000 pixels. The sky draws last to avoid shading hidden pixels. Every 90 frames the controller can adjust internal dimensions from 55% to 100%. At 75% or lower it halves the reflection dimensions and reduces each tuft from six blades to three. The terrain mesh stays the same. The surface uses at most twelve draws including the mirror and rain.
 - **Presentation** keeps the Android window size stable during quality changes. Full quality renders directly. Lower settings use a reusable color and depth buffer followed by a linear blit to the entire window. This avoids a frame with a smaller viewport and black borders while Android resizes the surface.
 
 The camera follows sampled terrain without a collision controller. Tree silhouettes can change visibly on approach. Surface objects stop beyond about 63° latitude, where the local projection stretches, and distant reflections can diverge from their silhouettes. The regional map shares the current solar phase and gradually returns to fixed lighting as the entire globe comes into view. The FPS readout measures draw callbacks. A physical device is needed for frame pacing and sustained performance measurements.
@@ -92,11 +104,12 @@ cargo build --release --locked
 (cd target && python3 ../tests/motion.py release/libaster.so)
 (cd target && python3 ../tests/presentation.py release/libaster.so)
 (cd target && python3 ../tests/wild.py release/libaster.so)
+(cd target && python3 ../tests/weather.py release/libaster.so)
 ./build-apk.sh
 adb install -r target/apk/Aster.apk
 ```
 
-The build signs with a local test key and runs tests/apk.sh. Keep target/apk/debug.p12 to install updates over a previous local build. If the previous key is unavailable, run `SIDE_BY_SIDE=1 ./build-apk.sh` to install `target/apk/Aster-preview.apk` as a separate app named Aster 0.8. Do not distribute the key or use it for store releases.
+The build signs with a local test key and runs tests/apk.sh. Keep target/apk/debug.p12 to install updates over a previous local build. If the previous key is unavailable, run `SIDE_BY_SIDE=1 ./build-apk.sh` to install `target/apk/Aster-preview.apk` as a separate app named Aster 0.9. Do not distribute the key or use it for store releases.
 
 ## Validation
 
@@ -112,15 +125,18 @@ The Wild Worlds test checks all seven stops, returns after eviction, checks nigh
 
 Run `(cd target && python3 ../tests/timing.py release/libaster.so)` for synchronized Mesa timings. These are medians over 20 warm frames at a 1088 × 500 window. They exclude initial chunk creation.
 
-| Scene | 0.7 full | 0.8 full | 0.7 at 55% | 0.8 at 55% |
-| --- | ---: | ---: | ---: | ---: |
-| Beach | 31.46 ms | 29.00 ms | 19.35 ms | 17.96 ms |
-| Inland | 37.50 ms | 34.18 ms | 24.82 ms | 23.23 ms |
+| 0.9 scene | Full | 55% |
+| --- | ---: | ---: |
+| Beach | 33.26 ms | 18.07 ms |
+| Inland | 37.69 ms | 24.24 ms |
+| Storm at the beach | 29.53 ms | 20.53 ms |
+
+The storm sample measures steady rain before the flash. The weather suite checks cloud motion, moving rain, fog, flash brightness and the delayed thunder trigger at both quality levels.
 
 The software renderer missed the 16.67 ms target. Sustained Android performance remains unmeasured. See the [field test](ROADMAP.md#next-field-test) for the device checklist.
 
 To record the seven-stop tour with FFmpeg, use the release library from the build above.
 
 ```bash
-python3 tests/tour.py target/release/libaster.so | ffmpeg -f rawvideo -pix_fmt rgba -s 1088x500 -framerate 24 -i pipe:0 -vf vflip -c:v libx264 -crf 16 -pix_fmt yuv420p -movflags faststart target/Aster-0.8.mp4
+python3 tests/tour.py target/release/libaster.so | ffmpeg -f rawvideo -pix_fmt rgba -s 1088x500 -framerate 24 -i pipe:0 -vf vflip -c:v libx264 -crf 16 -pix_fmt yuv420p -movflags faststart target/Aster-tour.mp4
 ```

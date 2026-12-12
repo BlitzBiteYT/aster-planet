@@ -262,6 +262,7 @@ struct View {
 
 #[derive(Default)]
 pub(super) struct Scatter {
+    air: [i32; 2],
     shader: u32,
     buffers: [u32; 9],
     uploaded: Option<(View, f32, bool)>,
@@ -288,6 +289,7 @@ impl Scatter {
             return false;
         }
         self.shader = id;
+        self.air = Air::slots(id);
         glUseProgram(id);
         let loc = |s: &std::ffi::CStr| glGetUniformLocation(id, s.as_ptr().cast());
         self.view = loc(c"view");
@@ -318,6 +320,7 @@ impl Scatter {
         angles: [f32; 4],
         sun: [f32; 3],
         time: f32,
+        air: Air,
         set_origin: impl Fn(i32),
     ) {
         let [x, y, eye, quality] = view;
@@ -339,6 +342,7 @@ impl Scatter {
             self.uploaded = Some(key);
         }
         glUseProgram(self.shader);
+        air.bind(self.air);
         set_origin(self.origin);
         glUniform4f(self.view, x, y, eye, quality);
         glUniform4f(self.angles, s, c, sn, cs);

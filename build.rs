@@ -13,6 +13,7 @@ fn main() {
     std::fs::write(dir.join("isles"), world::archipelago(1024, SEED)).unwrap();
     std::fs::write(dir.join("relief"), world::relief(2048, 1024, SEED)).unwrap();
     std::fs::write(dir.join("climate"), world::climate(256, SEED)).unwrap();
+    std::fs::write(dir.join("clouds"), world::clouds(SEED)).unwrap();
     let mut ridges = Vec::with_capacity(512 * 512 * 4);
     for y in 0..512 {
         for x in 0..512 {

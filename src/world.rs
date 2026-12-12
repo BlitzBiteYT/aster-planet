@@ -352,3 +352,23 @@ pub fn climate(size: usize, seed: u32) -> Vec<u8> {
     }
     out
 }
+
+// Periodic cloud density and a sun-facing edge sample for the cloud sheet.
+pub fn clouds(seed: u32) -> Vec<u8> {
+    let mut data = Vec::with_capacity(512 * 512 * 2);
+    let density = |x: f32, y: f32| {
+        let mut sum = 0.;
+        for i in 0..6 {
+            sum +=
+                tile(x, y, 5 << i, seed.wrapping_add(i * 173) % 100000) * 0.54_f32.powi(i as i32);
+        }
+        (128. + sum * 105.).clamp(0., 255.) as u8
+    };
+    for j in 0..512 {
+        for i in 0..512 {
+            let (x, y) = (i as f32 / 512., j as f32 / 512.);
+            data.extend([density(x, y), density(x - 0.017, y + 0.013)]);
+        }
+    }
+    data
+}

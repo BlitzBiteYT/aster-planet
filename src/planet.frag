@@ -1,3 +1,5 @@
+uniform vec4 storm,front;
+uniform highp sampler2D cloudsTex;
 
 uniform vec3 screen;
 uniform vec3 sun;
@@ -117,7 +119,11 @@ void main(){
    ground.rgb=mix(ground.rgb,mix(water,soil*shade,land),local);
    ocean=mix(ocean,1.-land,local);
  }
- clouds*=1.-.93*region;
+ vec2 drift=front.z*vec2(3.,1.)/360.;
+ float bank=textureLod(cloudsTex,m/12566.37+drift,max(0.,log2(4050.*px))).r;
+ float cover=storm.x;
+ if(front.w<0.) cover=.66-.34*cos(front.z*.06981317-dot(m,vec2(.00034,.00016)));
+ clouds=max(clouds*(1.-.93*region)*min(1.,cover*3.),.56*smoothstep(.85,1.02,bank+cover*.72));
  shadow*=1.-region;
  vec2 weather=uv+wind;
  float curl=textureLod(ridges,weather*vec2(7.,4.),lod+1.).g;

@@ -2,7 +2,15 @@
 
 Aster is an offline planet explorer for Android. The goal is to pick a place from orbit, descend to the surface and find a landscape worth exploring. Keep the solid colors, readable silhouettes and continuous camera journey.
 
-[Latest Wild Worlds build](https://github.com/BlitzBiteYT/aster-planet/releases/tag/v0.8.0) · [Engine history](PLAN.md) · [Contributor handoff](AGENTS.md)
+[Latest Weather and Sky build](https://github.com/BlitzBiteYT/aster-planet/releases/tag/v0.9.0) · [Engine history](PLAN.md) · [Contributor handoff](AGENTS.md)
+
+## 0.9 · Weather and Sky
+
+![Forked lightning over Palm Strand](docs/bolt.png)
+
+The 0.9 prerelease adds automatic weather fronts, moving clouds and shadows, rain, lightning, delayed thunder and distance fog. The Sky control also lets players choose a fixed weather mode. Both Android variants retain their 0.8 signing certificates.
+
+**Next milestone — 1.0 Waterways.** Trace a drainage path from a mountain to the lagoon. Test continuous flow across chunk boundaries and the handoff between terrain and the regional map before adding waterfalls.
 
 ## 0.8 · Wild Worlds
 
@@ -10,7 +18,9 @@ Aster is an offline planet explorer for Android. The goal is to pick a place fro
 
 The 0.8 prerelease adds a seven-stop tour, six biome landscapes, background chunk preparation and distant tree silhouettes. It keeps both 0.7 Android package IDs.
 
-### Next field test
+## Next field test
+
+- [ ] On Android compare Auto and Storm across the lagoon. Check lightning, delayed thunder, mute and pause/resume, and the Sky button in both orientations. Measure frame pacing during strikes and while moving through rain.
 
 - [ ] On an ARM phone, run for ten minutes with screen recording off. Note device, refresh rate, temperature, FPS and resolution on Palm Strand, Pine Valley and Golden Savanna. Check the 16.67 ms target with frame timing data where available.
 - [ ] Travel continuously through a forest, turn in place, then jump between destinations. Check for visible changes in tree shape, floating roots and slow frames on arrival.
@@ -22,7 +32,6 @@ These milestones describe the proposed order. Timing depends on playtests and pe
 
 | Version | What players will notice | First engineering milestone |
 | --- | --- | --- |
-| **0.9 · Weather and sky** | Moving cloud banks, valley fog, local rain and lightning visible from the ground and above | Build a seeded weather field shared by the map and surface. Start with one front crossing the lagoon. Add quality settings for cloud shadows and particles. |
 | **1.0 · Waterways** | Rivers feeding lakes, waterfalls, a livelier ocean and underwater views | Bake drainage and lake levels into terrain data. Follow one river across chunk boundaries and verify that it reaches the sea. |
 | **1.1 · Wildlife** | Birds over the shore, fish in shallow water, insects and grazing herds | Add bounded animal groups tied to climate and time of day. Keep them continuous across streamed cells and simplify distant flocks. |
 | **1.2 · Exploration** | Walking with collision, free flight, a compass, named places, bookmarks and photo mode | Save and restore a location using seed, version and camera pose. Test walking on steep ground and returning from orbit. |

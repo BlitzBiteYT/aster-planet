@@ -1,0 +1,109 @@
+use super::*;
+#[derive(Default)]
+pub(super) struct Weather {
+    pub mode: i32,
+    pub seconds: f32,
+    pub thunder: bool,
+}
+#[derive(Clone, Copy)]
+pub(super) struct Air {
+    pub values: [f32; 4], // bank cover, precipitation, fog, lightning
+    pub field: [f32; 4],  // world-space center, clock, signed detail (negative = auto)
+}
+impl Air {
+    pub unsafe fn bind(self, slots: [i32; 2]) {
+        for (slot, [a, b, c, d]) in slots.into_iter().zip([self.values, self.field]) {
+            glUniform4f(slot, a, b, c, d);
+        }
+    }
+    pub unsafe fn slots(id: u32) -> [i32; 2] {
+        glUseProgram(id);
+        glUniform1i(glGetUniformLocation(id, c"cloudsTex".as_ptr().cast()), 4);
+        [c"storm", c"front"].map(|s| glGetUniformLocation(id, s.as_ptr().cast()))
+    }
+}
+fn ramp(x: f32) -> f32 {
+    let t = x.clamp(0., 1.);
+    t * t * (3. - 2. * t)
+}
+impl Weather {
+    pub fn tick(&mut self, cam: &Camera, ms: f32, action: i32, quality: i32) -> Air {
+        if (20..=25).contains(&action) {
+            self.mode = action - 20;
+            self.seconds = 0.;
+        }
+        if matches!(action, 1 | 6..=12) {
+            self.seconds = 0.;
+        }
+        let prev = self.seconds;
+        self.seconds = (prev + ms.clamp(0., 50.) * 0.001) % 360.;
+        let t = self.seconds;
+        let (x, z) = (cam.yaw * 100000., cam.pitch * 100000.);
+        let altitude = cam.descent().0;
+        let low = 1. - ramp((altitude - 380.) / 900.);
+        let phase = t * std::f32::consts::TAU / 90. - cam.yaw * 34. - cam.pitch * 16.;
+        let wet = 0.5 - 0.5 * phase.cos();
+        let (cover, rain, fog, charge) = match self.mode {
+            1 => (0., 0., 0., 0.),
+            2 => (0.63, 0., 0.06, 0.),
+            3 => (0.85, 0.68, 0.46, 0.),
+            4 => (1., 1., 0.68, 1.),
+            5 => (0.43, 0., 1., 0.),
+            _ => (
+                0.32 + 0.68 * wet,
+                ramp((wet - 0.48) * 2.),
+                0.72 * ramp((wet - 0.24) * 2.),
+                ramp((wet - 0.79) * 5.),
+            ),
+        };
+        let age = t % 9.;
+        let flash = charge * low * ramp((age - 1.25) / 0.055) * (1. - ramp((age - 1.34) / 0.36));
+        self.thunder = charge * low > 0.45 && age >= 2.3 && prev % 9. < 2.3;
+        Air {
+            values: [cover, rain * low, fog * low, flash],
+            field: [
+                x,
+                z,
+                t,
+                (if quality > 75 { 1. } else { 0.25 }) * (if self.mode == 0 { -1. } else { 1. }),
+            ],
+        }
+    }
+}
+#[no_mangle]
+unsafe extern "system" fn Java_space_aster_Main_thunder(_: Ptr, _: Ptr) -> i32 {
+    STATE.with_borrow(|e| e.weather.thunder as i32)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn front_crosses_lagoon_and_thunder_follows_lightning() {
+        let mut w = Weather::default();
+        let mut camera = Camera {
+            zoom: 512.,
+            ..Default::default()
+        };
+        assert_eq!(w.tick(&camera, 0., 6, 100).values[1], 0.);
+        w.seconds = 45.;
+        assert!(w.tick(&camera, 0., 0, 100).values[1] > 0.9);
+        camera.yaw = std::f32::consts::PI / 34.;
+        assert_eq!(w.tick(&camera, 0., 0, 100).values[1], 0.);
+        w.tick(&camera, 0., 24, 100);
+        let mut rolls = 0;
+        for i in 1..=120 {
+            let state = w.tick(&camera, 50., 0, 55);
+            if i == 26 {
+                assert!(state.values[3] > 0.9);
+            }
+            if w.thunder {
+                assert!((46..=47).contains(&i));
+                rolls += 1;
+            }
+        }
+        assert_eq!(rolls, 1);
+        camera.zoom = 1.;
+        assert_eq!(w.tick(&camera, 16., 0, 100).values[1], 0.);
+    }
+}

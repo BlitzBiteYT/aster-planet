@@ -14,8 +14,9 @@ for quality in (100,55):
     if quality==55:
         for i in range(360):
             A.Java_space_aster_Main_frame(None,None,8,8,F(0),F(0),F(1),F(35),1)
-    for scene in ('beach','inland'):
+    for scene in ('beach','inland','storm'):
         assert frame(action=6)==quality
+        if scene=='storm': frame(action=24)
         if scene=='inland':
             frame(x=.89)
             frame(y=.9)

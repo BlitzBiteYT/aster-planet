@@ -60,3 +60,10 @@ The playtest shows a doubled coastline during the first pinch sequence, shape ch
 3. Batch instanced meshes by species, cull outside the camera, simplify distant trees to silhouettes and scale back distant detail with the existing 16.67 ms controller. Use the same seed for the world and placement. Add a long-press tour so each landscape is easy to visit.
 4. Test deterministic regeneration, cache limits, travel, biome contrast, skyline stability, light, resolution changes and both APK variants. Compare host timing to 0.7 and leave sustained Android performance for device testing.
 5. Verify signing continuity, publish a tagged GitHub prerelease with pinned downloads on android-builds and update the roadmap and contributor handoff on main.
+
+## 0.9 • Weather and Sky
+
+1. Bake a seamless seeded cloud field. Move it over the map, sky and terrain with a shared clock, and use local weather fronts for changing rain, fog and thunderstorms.
+2. Keep the solid palette. Shade cloud banks with daylight and sunset colors, project cloud shadows, attenuate ground fog by distance and altitude, and light the landscape during lightning. Add delayed procedural thunder on Android.
+3. Offer automatic weather and manual presets without changing the camera or solar controls. Keep precipitation in one bounded draw, reduce detail at 75% quality and preserve the 16.67 ms target.
+4. Check transitions, cloud motion, rain, fog, lightning and altitude alongside existing regression tests. Compare host timing, verify both APK signatures, publish pinned downloads and update the GitHub roadmap. Confirm sustained FPS separately on hardware.

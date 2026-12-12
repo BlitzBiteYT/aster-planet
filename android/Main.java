@@ -14,6 +14,10 @@ public final class Main extends Activity implements GLSurfaceView.Renderer {
     static { System.loadLibrary("aster"); }
     private static native int init();
     private static native int clearance();
+    private static native int thunder();
+    private static final String[] WEATHER={"Auto","Clear","Clouds","Rain","Storm","Fog"};
+    private int weatherMode, sound;
+    private android.media.SoundPool audio;
     private static native int frame(int w,int h,float dx,float dy,float scale,float ms,int reset);
     private GLSurfaceView view;
     private final Zoom zoom = new Zoom();
@@ -61,6 +65,32 @@ public final class Main extends Activity implements GLSurfaceView.Renderer {
         FrameLayout.LayoutParams label=new FrameLayout.LayoutParams(-1,-2,Gravity.TOP);
         label.topMargin=(int)(28*getResources().getDisplayMetrics().density);
         addContentView(place,label);
+        audio=new android.media.SoundPool.Builder().setMaxStreams(1).build();
+        try(android.content.res.AssetFileDescriptor wav=getAssets().openFd("thunder.wav")){
+            sound=audio.load(wav,1);
+        }catch(java.io.IOException ex){
+            android.util.Log.w("Aster","Thunder unavailable",ex);
+        }
+        float dp=getResources().getDisplayMetrics().density;
+        TextView weather=new TextView(this);
+        weather.setGravity(Gravity.CENTER);
+        weather.setTextSize(12);
+        weather.setLetterSpacing(.045f);
+        weather.setTextColor(0xffffffff);
+        android.graphics.drawable.GradientDrawable panel=new android.graphics.drawable.GradientDrawable();
+        panel.setColor(0x99203b53);
+        panel.setCornerRadius(24*dp);
+        weather.setBackground(panel);
+        weather.setText("Sky · Auto");
+        weather.setOnClickListener(v->{
+            weatherMode=(weatherMode+1)%WEATHER.length;
+            synchronized(input){reset=20+weatherMode;}
+            weather.setText("Sky · "+WEATHER[weatherMode]);
+        });
+        FrameLayout.LayoutParams control=new FrameLayout.LayoutParams((int)(104*dp),(int)(48*dp),Gravity.TOP|Gravity.END);
+        control.topMargin=(int)(12*dp);
+        control.setMarginEnd((int)(12*dp));
+        addContentView(weather,control);
         ScaleGestureDetector pinch=new ScaleGestureDetector(this,new ScaleGestureDetector.SimpleOnScaleGestureListener(){
             public boolean onScale(ScaleGestureDetector d){
                 synchronized(input){ scale*=(float)Math.pow(d.getScaleFactor(),1.45); }
@@ -139,6 +169,7 @@ public final class Main extends Activity implements GLSurfaceView.Renderer {
             dx=dy=0; scale=1; reset=0;
         }
         quality=frame(width,height,x,y,zoom.step(s,ms,r),ms,r);
+        if(thunder()!=0 && sound!=0) audio.play(sound,.8f,.8f,1,0,1f);
         if(start==0){ start=now; frames=0; }
         frames++;
         if(now-start>1000000000L){
@@ -150,6 +181,7 @@ public final class Main extends Activity implements GLSurfaceView.Renderer {
         }
     }
 
-    protected void onPause(){super.onPause();view.onPause();}
+    protected void onPause(){super.onPause();view.onPause();audio.autoPause();}
+    protected void onDestroy(){audio.release();super.onDestroy();}
     protected void onResume(){super.onResume();view.onResume();}
 }
