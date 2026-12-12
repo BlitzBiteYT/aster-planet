@@ -1,3 +1,5 @@
+#[path = "material.rs"]
+mod material;
 use super::*;
 #[path = "surface.rs"]
 mod surface;
@@ -174,7 +176,8 @@ unsafe extern "system" fn Java_space_aster_Main_frame(
             glDrawArrays(4, 0, 3);
         }
         if e.cam.zoom > 12. {
-            e.surface.draw(&e.cam, w as f32, h as f32, e.budget.percent);
+            e.surface
+                .draw(&e.cam, w as f32, h as f32, e.budget.percent, e.time);
         }
         e.budget.percent
     })
