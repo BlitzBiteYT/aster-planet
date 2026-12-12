@@ -21,7 +21,6 @@ public final class Main extends Activity implements GLSurfaceView.Renderer {
     private final Object input = new Object();
     private float dx, dy, scale=1, lastX, lastY;
     private int reset=6, width, height, quality=100, frames;
-    private volatile int requested=100;
     private long last, start;
     private int nextLight=3, nextView=7;
     private long twoDown;
@@ -101,7 +100,7 @@ public final class Main extends Activity implements GLSurfaceView.Renderer {
     private void resize(){
         int w=view.getWidth(), h=view.getHeight();
         if(w*h==0)return;
-        float ratio=(float)Math.min(1,Math.sqrt(850000.0/w/h))*requested/100f;
+        float ratio=(float)Math.min(1,Math.sqrt(850000.0/w/h));
         view.getHolder().setFixedSize(Math.max(1,Math.round(w*ratio)),Math.max(1,Math.round(h*ratio)));
     }
     public void onSurfaceCreated(GL10 gl,EGLConfig cfg){
@@ -120,13 +119,12 @@ public final class Main extends Activity implements GLSurfaceView.Renderer {
             dx=dy=0; scale=1; reset=0;
         }
         quality=frame(width,height,x,y,zoom.step(s,ms,r),ms,r);
-        if(quality!=requested){requested=quality;view.post(this::resize);}
         if(start==0){ start=now; frames=0; }
         frames++;
         if(now-start>1000000000L){
             int metres=clearance();
             String mode=metres==0?"ORBIT":metres+" m AGL";
-            final String message=String.format(Locale.US,"%s    ·    %.1f FPS    ·    %d × %d",mode,frames*1e9/(now-start),width,height);
+            final String message=String.format(Locale.US,"%s    ·    %.1f FPS    ·    %d × %d",mode,frames*1e9/(now-start),Math.max(1,(width*quality+50)/100),Math.max(1,(height*quality+50)/100));
             stats.post(()->{latest=message; if(showStats)stats.setText(message);});
             start=now; frames=0;
         }

@@ -8,7 +8,7 @@ vec3 terrainColor(float h, float slope, float moisture, float latitude, float is
  leaf=mix(leaf,vec3(.76,.541,.223),dry*(1.-isles)*.68);
  vec3 rock=mix(vec3(.54,.365,.271),vec3(.35,.296,.34),meadow);
  vec3 base=mix(leaf,rock,smoothstep(.192,.309,slope+.044*alpine));
- float grassline=smoothstep(6.+15.*isles,23.+38.*isles,h);
+ float grassline=smoothstep(1.3,8.5,h);
  vec3 sand=mix(vec3(.526,.393,.205),vec3(.82,.592,.236),smoothstep(.012,.31,h));
  base=mix(sand,base,grassline);
  float snow=smoothstep(1320.,1490.,h-430.*slope+1320.*smoothstep(.35,.48,latitude));

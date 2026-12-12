@@ -25,12 +25,22 @@ java -ea -cp "$tmp/tests" space.aster.ZoomTest
 "${compiler[@]}" -source 8 -target 8 -proc:none -bootclasspath "$ANDROID_JAR:$BT/core-lambda-stubs.jar" -d "$tmp/classes" android/Main.java android/Zoom.java
 "$BT/d8" --min-api 23 --lib "$ANDROID_JAR" --output "$tmp" "$tmp"/classes/space/aster/*.class
 "$BT/aapt2" compile --dir android/res -o "$tmp/resources.zip"
-"$BT/aapt2" link -I "$ANDROID_JAR" --manifest android/AndroidManifest.xml -o "$tmp/base.apk" "$tmp/resources.zip"
+manifest=android/AndroidManifest.xml
+apk="$dir/Aster.apk"
+if [[ "${SIDE_BY_SIDE:-0}" == 1 ]]; then
+ # Keep the Activity and JNI class names while installing under a distinct ID.
+ manifest="$tmp/AndroidManifest.xml"
+ sed -e 's/package="space.aster"/package="space.aster.preview"/' \
+     -e 's/android:name=".Main"/android:name="space.aster.Main"/' \
+     -e 's/android:label="Aster"/android:label="Aster 0.7"/' android/AndroidManifest.xml > "$manifest"
+ apk="$dir/Aster-preview.apk"
+fi
+"$BT/aapt2" link -I "$ANDROID_JAR" --manifest "$manifest" -o "$tmp/base.apk" "$tmp/resources.zip"
 (cd "$tmp" && zip -q base.apk classes.dex lib/*/*.so)
 "$BT/zipalign" -P 16 4 "$tmp/base.apk" "$tmp/aligned.apk"
 if [[ ! -f "$dir/debug.p12" ]]; then
  keytool -genkeypair -keystore "$dir/debug.p12" -storepass android -keypass android -alias prototype -keyalg RSA -keysize 2048 -validity 3650 -dname CN=AsterDebug
 fi
-"$BT/apksigner" sign --ks "$dir/debug.p12" --ks-pass pass:android --out "$dir/Aster.apk" "$tmp/aligned.apk"
-bash tests/apk.sh "$dir/Aster.apk"
-echo "$dir/Aster.apk"
+"$BT/apksigner" sign --ks "$dir/debug.p12" --ks-pass pass:android --out "$apk" "$tmp/aligned.apk"
+bash tests/apk.sh "$apk"
+echo "$apk"

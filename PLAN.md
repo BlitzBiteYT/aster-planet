@@ -45,3 +45,10 @@ The playtest shows a doubled coastline during the first pinch sequence, shape ch
 2. Anchor terrain samples to world coordinates. Use nested square grids stitched to the next coarser spacing and the same geometry for reflections. Keep the main mesh independent of adaptive pixel resolution.
 3. Match scale through the handover, start 3D before the island fills the screen and share lighting with the regional map. Retain the actual clock on ascent and give night a readable blue palette.
 4. Use solid stylized colors for sand, grass, rock, snow and water. Separate colors through lighting and silhouettes. Remove the photo material uploads. Inspect motion and stills, verify the APK update and publish the build.
+
+## 0.7 • Living shores
+
+1. Reproduce the failed presentation in the 0.6 recording. At 49 m the picture briefly fills only about 82% and 79% of each dimension (0.42 s and 2.82 s), consistent with 85→70 and 70→55 resolution changes. Exercise both drops and recovery on a fixed EGL surface and check every edge.
+2. Keep the Android window at its layout-dependent pixel cap. Draw reduced frames into a reusable color/depth target, restore it after reflections, and scale to the entire window in the same GL frame. Keep the 100% path direct and report the actual internal resolution.
+3. Scatter seeded, faceted trees, boulders and wind-blown grass in world space. Sample the terrain under each cluster, vary silhouettes and colors, keep water clear and preserve sightlines across the starting bay. Use solid colors under the existing solar clock.
+4. Target 16.67 ms. Bound instance counts, reject distant and off-screen work, trim grass under load, and skip detail at altitude. Compare visual captures and render costs on Mesa, run the Rust, Java, EGL and APK checks and build both Android ABIs. Verify sustained 60 FPS separately on a phone.
