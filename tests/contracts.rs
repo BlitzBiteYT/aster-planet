@@ -93,3 +93,23 @@ fn bounded_grid() {
         }
     }
 }
+
+#[test]
+fn compressed_materials() {
+    let mut total = 0;
+    for name in ["meadow", "scree", "granite", "snow", "moss"] {
+        for kind in ["color", "normal"] {
+            let path = format!("assets/{name}_{kind}.etc2");
+            let data = std::fs::read(&path).expect(&path);
+            let mut bytes = 0;
+            for level in 0..=10 {
+                let blocks = (1024usize >> level).div_ceil(4);
+                bytes += blocks * blocks * 8;
+            }
+            assert_eq!(data.len(), bytes);
+            assert_ne!(data[0..64], data[64..128]);
+            total += bytes;
+        }
+    }
+    assert!(total < 7 * 1024 * 1024);
+}

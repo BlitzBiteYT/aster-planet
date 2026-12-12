@@ -15,14 +15,18 @@ void main(){
  vec2 p=(gl_FragCoord.xy-.5*screen.xy)/(.413*min(screen.x,screen.y)*screen.z);
  float r=length(p);
  float px=2.42/(min(screen.x,screen.y)*screen.z);
- vec3 blue=vec3(.19,.57,1.);
+ vec3 blue=vec3(.21,.62,1.);
  if(r>1.){
    vec2 cell=p*screen.z*68.;
    float s=hash(floor(cell));
-   float star=smoothstep(.94,1.,s)*(1.-smoothstep(0.,.19,length(fract(cell)-.5)));
+   float star=smoothstep(.91,1.,s)*(1.-smoothstep(0.,.19,length(fract(cell)-.5)));
    float sun=max(0.,.38+dot(normalize(p),vec2(-.54,.47)));
-   vec3 sky=vec3(.009,.016,.043)+star*vec3(.78,.87,1.);
-   color=vec4(sky+blue*sun*(.34*exp((1.-r)*66.)+.09*exp((1.-r)*10.)),1.);
+   vec2 q=p*screen.z;
+   float band=exp(-abs(q.y-q.x*.59-.7)*2.2);
+   float dust=textureLod(ridges,q*.1,1.).r;
+   vec3 sky=vec3(.003,.008,.028)+vec3(.082,.098,.18)*band*dust;
+   sky+=star*mix(vec3(.58,.75,1.),vec3(1.,.86,.68),hash(floor(cell)+17.));
+   color=vec4(sky+blue*sun*(.46*exp((1.-r)*70.)+.13*exp((1.-r)*10.)),1.);
    return;
  }
  vec3 n=vec3(p,sqrt(max(0.,1.-r*r)));
@@ -80,12 +84,16 @@ void main(){
    clouds=mix(clouds,upper*(.69+.12*stone.g-.42*smoothstep(4.,12.,screen.z)),detail);
    shadow=mix(shadow,lower*1.32,detail);
  }
+ vec2 weather=uv+wind;
+ float curl=textureLod(ridges,weather*vec2(7.,4.),lod+1.).g;
+ clouds=clamp(clouds*(.92+.38*curl),0.,1.);
  float glitter=pow(max(0.,dot(n,normalize(light+vec3(0.,0.,1.)))),55.);
- vec3 surface=ground.rgb*(1.-.28*shadow)+ocean*glitter*vec3(.79,.77,.66);
- surface=mix(surface,vec3(.99,1.,1.),.91*clouds);
- vec3 lit=surface*(.055+day*(.26+.92*max(0.,d)));
+ vec3 surface=ground.rgb*(1.-.41*shadow)+ocean*glitter*vec3(.79,.77,.66);
+ surface=mix(surface,mix(vec3(.60,.71,.83),vec3(1.,.994,.95),.45+.55*curl),.97*clouds);
+ vec3 twilight=mix(vec3(.99,.44,.23),vec3(1.06,1.025,1.),smoothstep(-.045,.35,d));
+ vec3 lit=surface*(vec3(.028,.045,.084)+day*twilight*(.28+.93*max(0.,d)));
  float rim=1.-n.z;
  lit+=blue*(.04+.56*rim*rim+.38*pow(rim,7.))*(.09+day);
- lit+=vec3(.62,.21,.07)*exp(-abs(d)*14.)*(.22+rim);
+ lit+=vec3(.83,.27,.06)*exp(-abs(d)*18.)*(.16+rim*.9);
  color=vec4(lit,1.);
 }
