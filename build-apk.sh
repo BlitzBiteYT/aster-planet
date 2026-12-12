@@ -9,6 +9,7 @@ tmp=$(mktemp -d "$dir/build.XXXXXX")
 bin="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin"
 export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$bin/aarch64-linux-android23-clang"
 export CARGO_TARGET_ARMV7_LINUX_ANDROIDEABI_LINKER="$bin/armv7a-linux-androideabi23-clang"
+export CARGO_TARGET_AARCH64_LINUX_ANDROID_RUSTFLAGS="-C link-arg=-Wl,-z,max-page-size=16384"
 native(){
  cargo build --locked --release --target "$1"
  mkdir -p "$tmp/lib/$2"
