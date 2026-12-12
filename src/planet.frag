@@ -5,6 +5,7 @@ uniform vec4 pose;
 uniform highp sampler2D globe;
 uniform highp sampler2D terrain;
 uniform highp sampler2D ridges;
+uniform highp sampler2D isles;
 out vec4 color;
 float hash(vec2 p){
  vec3 a=fract(p.xyx*vec3(.1031,.1030,.0973));
@@ -83,6 +84,31 @@ void main(){
    float lower=textureLod(globe,uv+wind+light.xy*offset*1.6,lod+.35).a;
    clouds=mix(clouds,upper*(.69+.12*stone.g-.42*smoothstep(4.,12.,screen.z)),detail);
    shadow=mix(shadow,lower*1.32,detail);
+ }
+ // Preserve the landing geography during the transition to the curved mesh.
+ vec2 m=(uv-.5)*vec2(628318.53,314159.27);
+ float local=0.;
+ if(length(m)<9930.){
+   float coast=textureLod(ridges,m/17300.,lod).r;
+   local=1.-smoothstep(6850.+coast*1610.,9860.,length(m)+coast*480.);
+ }
+ if(local>0.){
+   vec4 data=textureLod(isles,m/20000.+.5,max(0.,log2(5120.*px)));
+   float h=dot(data.rg,vec2(65280.,255.))/24.-256.;
+   vec2 slope=tan((data.ba*255.-128.)/80.);
+   vec3 normal=normalize(vec3(slope,1.));
+   float high=smoothstep(100.,420.,h);
+   vec3 leaf=mix(vec3(.59,.75,.16),vec3(.15,.64,.22),high);
+   leaf=mix(leaf,vec3(.044,.44,.205),smoothstep(280.,880.,h));
+   vec3 soil=mix(leaf,vec3(.39,.286,.28),smoothstep(.18,.41,1.-normal.z+.075*high));
+   soil=mix(vec3(.90,.68,.32),soil,smoothstep(30.,137.,h));
+   soil=mix(soil,vec3(.94,.97,1.),smoothstep(1360.,1580.,h-410.*(1.-normal.z)));
+   float shade=clamp(.46+1.14*dot(normal,light),.26,1.43);
+   vec3 water=mix(vec3(.019,.135,.31),vec3(.12,.72,.81),exp(min(h*.054,0.)));
+   water+=.36*exp(-abs(h)*.16);
+   float land=smoothstep(-2.,2.,h);
+   ground.rgb=mix(ground.rgb,mix(water,soil*shade,land),local);
+   ocean=mix(ocean,1.-land,local);
  }
  vec2 weather=uv+wind;
  float curl=textureLod(ridges,weather*vec2(7.,4.),lod+1.).g;

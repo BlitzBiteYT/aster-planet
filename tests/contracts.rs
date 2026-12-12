@@ -67,7 +67,7 @@ fn landing() {
         c.zoom = z as f32;
         let (eye, angle) = c.descent();
         assert!(eye >= 2. && eye <= last);
-        assert!((0.0..=std::f32::consts::FRAC_PI_2).contains(&angle));
+        assert!((-0.14..=std::f32::consts::FRAC_PI_2).contains(&angle));
         last = eye;
     }
     assert!((last - 2.).abs() < 0.01);
@@ -79,7 +79,7 @@ fn landing() {
 }
 #[test]
 fn bounded_grid() {
-    for n in [96, 160] {
+    for n in [64, 96, 160] {
         let indices = grid(n);
         assert_eq!(indices.len(), 6 * n * n);
         assert!(indices.iter().all(|&v| (v as usize) < (n + 1) * (n + 1)));
@@ -112,4 +112,36 @@ fn compressed_materials() {
         }
     }
     assert!(total < 7 * 1024 * 1024);
+}
+
+#[test]
+fn archipelago() {
+    let shore = island(0., 0., 734);
+    assert!((0.0..6.).contains(&shore));
+    assert!(island(0., 400., 734) < -1.);
+    assert!(island(-150., 2800., 734) > 1050.);
+    assert_ne!(island(400., 2600., 734), island(400., 2600., 12));
+    for z in -40..40 {
+        let a = island(200., z as f32 * 80., 734);
+        assert!(a.is_finite() && a < 2400.);
+    }
+}
+#[test]
+fn solar_cycle() {
+    let mut clock = Solar::default();
+    let day = clock.sun();
+    assert!(day[1] > 0.35);
+    clock.advance(1.);
+    assert_ne!(day, clock.sun());
+    for (index, range) in [
+        (0, 0.35..1.),
+        (1, 0.02..0.35),
+        (2, -0.18..0.),
+        (3, -1.1..-0.2),
+    ] {
+        clock.select(index);
+        let s = clock.sun();
+        assert!(range.contains(&s[1]));
+        assert!((s.iter().map(|v| v * v).sum::<f32>() - 1.).abs() < 1e-4);
+    }
 }

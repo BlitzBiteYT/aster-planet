@@ -1,5 +1,5 @@
 mod world;
-pub use world::{bake, relief, ridge};
+pub use world::{archipelago, bake, island, relief, ridge};
 pub struct Camera {
     pub heading: f32,
     pub yaw: f32,
@@ -23,7 +23,7 @@ impl Camera {
         }
         use std::f32::consts::*;
         let turn = ((self.zoom - 40.) / 70.).clamp(0., 1.);
-        let speed = (self.descent().0 * 1.35 + 35.) / 100000.;
+        let speed = (self.descent().0 * 1.35 + 85.) / 100000.;
         let (sn, cs) = self.heading.sin_cos();
         let pan = if self.zoom <= 12. {
             2.5 / self.zoom
@@ -43,7 +43,7 @@ impl Camera {
         let t = ((self.zoom.max(12.) / 12.).ln() / (512_f32 / 12.).ln()).clamp(0., 1.);
         let eye = 2. * (9172_f32).powf(1. - t);
         let k = (t * 1.32).min(1.);
-        let tilt = std::f32::consts::FRAC_PI_2 - 1.554 * k * k * (3. - 2. * k);
+        let tilt = std::f32::consts::FRAC_PI_2 - 1.687 * k * k * (3. - 2. * k);
         (eye, tilt)
     }
 }
@@ -90,3 +90,30 @@ impl Budget {
     }
 }
 mod render;
+
+/// A six-minute day. The first view faces north over the lagoon.
+pub struct Solar {
+    phase: f32,
+}
+impl Default for Solar {
+    fn default() -> Self {
+        Self { phase: 0. }
+    }
+}
+impl Solar {
+    pub fn select(&mut self, index: usize) {
+        self.phase = [0., 0.195, 0.278, 0.5][index % 4];
+    }
+    pub fn advance(&mut self, seconds: f32) {
+        self.phase = (self.phase + seconds / 360.).rem_euclid(1.);
+    }
+    pub fn sun(&self) -> [f32; 3] {
+        let t = self.phase * std::f32::consts::TAU;
+        // Linger near the horizon while preserving the six-minute period.
+        let arc = t + 0.25 * (2. * t).sin();
+        let altitude = arc.cos() * 0.82;
+        let bearing = arc - 0.972;
+        let (x, z) = bearing.sin_cos();
+        [x * altitude.cos(), altitude.sin(), z * altitude.cos()]
+    }
+}

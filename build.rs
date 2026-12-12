@@ -8,6 +8,7 @@ fn main() {
     )
     .unwrap();
     let dir = std::path::PathBuf::from(std::env::var_os("OUT_DIR").unwrap());
+    std::fs::write(dir.join("isles"), world::archipelago(1024, 734)).unwrap();
     std::fs::write(dir.join("relief"), world::relief(2048, 1024, 734)).unwrap();
     let mut ridges = Vec::with_capacity(512 * 512 * 4);
     for y in 0..512 {

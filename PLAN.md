@@ -26,3 +26,13 @@
 2. Replace repeated noise as the main ground material with tileable CC0 scans. Use grass and stones, gravel and fractured rock, with normal maps. Store offline ETC2 mipmaps so the phone does no texture decoding or downloading.
 3. Blend by slope, elevation and moisture. Add warm low sunlight, cool skylight, sediment and snow, perspective haze, illuminated cloud edges, water reflections and ripples. Revisit orbital lighting and the atmospheric limb.
 4. Keep the mesh and resolution fallback. Check the same views plus the ocean, ice and reduced settings, build the signed ARM update, compare certificates and verify the private GitHub download. Measure FPS separately on hardware.
+
+## 0.5 • The Sunward Isles
+
+The supplied landscape comparisons establish the visual direction. Use original procedural terrain with tall volcanic summits, strongly separated light and shadow, gold beaches, green benches, deep blue lagoons, foam and mirrored peaks. Keep the playable globe.
+
+1. Specify terrain and lighting tests before implementation. Capture real GLES frames in a wide viewport, including day, sunset, twilight and night. Replace the old requirement for noisy foreground contrast with checks for legible regions, reflected terrain and celestial lighting. Keep the existing camera, depth, navigation, performance fallback and APK checks.
+2. Generate an island chain around the starting coordinates with seeded ridgelines and natural channels. Carry the geography through the atlas and surface mesh. Strengthen relief elsewhere, narrow the wide camera and concentrate triangles on visible terrain.
+3. Replace dominant scanned color tiles with slope and height palettes, light-facing ridges and cool valley haze. Use a mirrored terrain pass for near-water reflections, wave distortion and a thin animated foam line.
+4. Add a shared solar clock, glowing sun, stars, twilight and night. Tap for lighting presets, keep pinch, drag and double-tap, provide a quick scenic landing and make telemetry optional.
+5. Inspect landscape and portrait results. Validate reduced settings and the signed Android upgrade. Target the existing frame budget with bounded geometry, cheaper surface shading and a reduced reflection target. Report actual device limits separately.

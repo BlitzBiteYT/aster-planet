@@ -19,9 +19,13 @@ public final class Main extends Activity implements GLSurfaceView.Renderer {
     private TextView stats;
     private final Object input = new Object();
     private float dx, dy, scale=1, lastX, lastY;
-    private int reset, width, height, quality=100, frames;
+    private int reset=6, width, height, quality=100, frames;
     private volatile int requested=100;
     private long last, start;
+    private int nextLight=3, nextView=7;
+    private long twoDown;
+    private boolean showStats;
+    private String latest="";
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -34,10 +38,12 @@ public final class Main extends Activity implements GLSurfaceView.Renderer {
         setContentView(view);
         stats=new TextView(this);
         stats.setTextColor(0xffb6e7fa);
-        stats.setTextSize(12);
+        stats.setTextSize(11);
         stats.setLetterSpacing(0.09f);
         stats.setShadowLayer(5,0,1,0xff000000);
-        stats.setText("DRAG TO EXPLORE    ·    PINCH TO LAND    ·    DOUBLE TAP TO RESET");
+        stats.setText("Tap for light  ·  Hold for next view  ·  Double tap for orbit\nDrag to explore  ·  Pinch to zoom  ·  Two-finger tap for FPS");
+        stats.setTextColor(0xffffffff);
+        stats.postDelayed(()->{ if(!showStats) stats.animate().alpha(0f).setDuration(600); },5800);
         stats.setGravity(Gravity.CENTER);
         FrameLayout.LayoutParams params=new FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM);
         params.bottomMargin=(int)(48*getResources().getDisplayMetrics().density);
@@ -53,10 +59,32 @@ public final class Main extends Activity implements GLSurfaceView.Renderer {
             public boolean onDown(MotionEvent e){return true;}
             public boolean onDoubleTap(MotionEvent e){
                 synchronized(input){reset=1;}
+                nextView=6;
+                nextLight=3;
+                return true;
+            }
+            public void onLongPress(MotionEvent e){
+                synchronized(input){reset=nextView;}
+                nextLight=nextView==7?4:3;
+                nextView=nextView==7?6:7;
+            }
+            public boolean onSingleTapConfirmed(MotionEvent e){
+                synchronized(input){reset=nextLight;}
+                nextLight=nextLight==5?2:nextLight+1;
                 return true;
             }
         });
         view.setOnTouchListener((v,e)->{
+            int event=e.getActionMasked();
+            if(event==MotionEvent.ACTION_POINTER_DOWN)
+                twoDown=e.getPointerCount()==2?e.getEventTime():0;
+            if(pinch.isInProgress()) twoDown=0;
+            if(event==MotionEvent.ACTION_POINTER_UP && twoDown!=0 && e.getEventTime()-twoDown<230){
+                showStats=!showStats;
+                stats.animate().cancel();
+                stats.setText(latest);
+                stats.setAlpha(showStats?1f:0f);
+            }
             pinch.onTouchEvent(e);
             taps.onTouchEvent(e);
             int index=e.getActionMasked()==MotionEvent.ACTION_POINTER_UP && e.getActionIndex()==0?1:0;
@@ -99,11 +127,11 @@ public final class Main extends Activity implements GLSurfaceView.Renderer {
             int metres=clearance();
             String mode=metres==0?"ORBIT":metres+" m AGL";
             final String message=String.format(Locale.US,"%s    ·    %.1f FPS    ·    %d × %d",mode,frames*1e9/(now-start),width,height);
-            if(now-boot>5500000000L) stats.post(()->stats.setText(message));
+            stats.post(()->{latest=message; if(showStats)stats.setText(message);});
             start=now; frames=0;
         }
     }
-    private final long boot=System.nanoTime();
+
     protected void onPause(){super.onPause();view.onPause();}
     protected void onResume(){super.onResume();view.onResume();}
 }

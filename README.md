@@ -1,48 +1,48 @@
-# Aster
+# Aster 0.5 · The Sunward Isles
 
-Explore a seeded planet on Android 6+ with OpenGL ES 3.0 and an ARMv7 or ARM64 CPU. Drag to orbit and spread two fingers repeatedly to descend. The camera tilts automatically as you approach the ground. At 512× the camera follows the terrain at a nominal 2 m above land or water. Drag horizontally to turn and vertically to travel. Pinch inward to climb or double-tap to reset. The readout shows clearance above ground level (AGL), frame rate and internal resolution.
+A procedural planet explorer built in Rust and OpenGL ES 3.0 for Android 6+ on ARMv7 and ARM64. Open it in landscape for a wide view of the volcanic bay. The scene below is the opening view.
 
-<img src="docs/orbit.png" width="40%" alt="Orbit view"> <img src="docs/region.png" width="40%" alt="Regional view">
+![The Sunward Isles in daylight](docs/beach.png)
 
-### Ground materials in 0.4
+**[Android download and release notes](https://github.com/BlitzBiteYT/aster-planet/releases/tag/v0.5.0)** · [Engine plan](PLAN.md) · [Material credits](assets/README.md)
 
-Same position and altitude in 0.3 (left) and 0.4 (right).
+## Exploring the planet
 
-<img src="docs/surface-v03.png" width="40%" alt="Previous ground view"> <img src="docs/surface.png" width="40%" alt="Scanned surfaces and grass under the new sky">
+| Gesture | Effect |
+| --- | --- |
+| Hold one finger still | Switch between the sunset overlook and daylight beach. From orbit this lands on the beach. |
+| Tap once on the surface | Step through daylight, sunset, twilight and night. The six-minute clock keeps running. |
+| Double tap | Return to orbit and reset the clock. |
+| Pinch or spread | Ascend or descend between orbit and 2 m above the surface. |
+| Drag | Rotate the planet in orbit. Near the ground, drag horizontally to turn and vertically to move. |
+| Tap with two fingers | Show or hide altitude, FPS and internal resolution. |
 
-### Descent and coast
+### Western caldera
 
-<img src="docs/valley.png" width="40%" alt="Descent into the valley"> <img src="docs/coast.png" width="40%" alt="Shallow water and cloud reflections">
+The same viewpoint at sunset, twilight and night. The sun moves more slowly near the horizon.
 
-### 12× comparison
+![Sunset over the twin lakes](docs/lookout.png)
 
-Version 0.1 on the left and 0.2 on the right, at the same coordinates.
+<img src="docs/afterglow.png" width="49%" alt="Twilight in the caldera"> <img src="docs/stars.png" width="49%" alt="Stars over the mountain pass">
 
-<img src="docs/previous.png" width="40%" alt="Old summit"> <img src="docs/summit.png" width="40%" alt="New summit">
+### From the strand to the sky
 
-All images come from the native renderer on Mesa. Android adds the text overlay. At the center of these images, mean adjacent green-channel difference increased from 2.01 to 5.28 on a 0–255 scale. This measures local contrast in one region. It cannot measure FPS or distinguish detail from artifacts, so inspect the full images as well.
+<img src="docs/sunset.png" width="49%" alt="Late sun reflected at the shoreline"> <img src="docs/lagoon.png" width="49%" alt="Above the lagoon">
 
-## Engine
+![Looking down on the starter islands](docs/aerial.png)
 
-Rust owns the world, orbit camera, frame budget and GL rendering. Java forwards gestures and manages the Android surface. Change seed 734 in build.rs to bake another planet. Spherical noise generates a 2048 × 1024 RGBA atlas with shaded biomes in RGB and clouds in alpha. The GPU samples it in a single full-screen triangle with a separate cloud offset and extra detail at higher zoom. The spherical orbit view uses simulated relief through 12×.
+All frames come from the native shaders on Mesa at 1088 × 500. The Android gesture hint fades after launch.
 
-At 1.35× the shader starts blending in a second 2048 × 1024 elevation and moisture atlas plus a 512 × 512 tile of ridges with wrapped slope data. At 3.9× the detailed surface fully replaces the base colors. The shader samples ridges at two scales, lights the slopes and separates moving cloud shadows from the cloud layer. At orbit these extra texture reads are skipped. The two new textures add about 6.7 MiB including mipmaps.
+## Rendering
 
-## Lighting and materials
+Rust owns generation, camera motion, the solar clock, geometry and rendering. The Android activity forwards gestures and manages the GL surface. Everything runs offline. Change seed 734 in build.rs to regenerate the planet. The opening region uses designed landmark positions, with procedural warping, ridgelines and shorelines.
 
-The surface shader blends [five CC0 scans](assets/README.md) according to elevation, slope, moisture and view distance. The color and normal arrays have eleven ETC2 mip levels and occupy 6.67 MiB in total. They are bundled for offline use. No external image libraries are needed for a normal build.
+- **Orbit** uses a 2048 × 1024 global atlas, elevation and moisture data and a 512 × 512 ridge tile. The same 1024 × 1024 local elevation and slope field supplies the archipelago to the orbit and ground shaders. Between 12× and 17× the view transitions to perspective geometry.
+- **Terrain** bends around the planet. Rows are spaced exponentially for more triangles in the foreground. The vertex shader interpolates height before scaling to metres and samples the island skyline toward the sun. Surface colors follow elevation, slope and moisture. A short-range material pass uses five [CC0 scans](assets/README.md) stored as ETC2 mip chains. Below 10 m, grass can grow on suitable ground.
+- **Water** combines a mirrored terrain draw, distorted reflections, sky light, glints, shallow color and a thin foam band. Reflections fade out between 115 and 240 m clearance. The sea is a flat surface with animated shading. The distant ocean, terrain shadows and atmosphere are approximations.
+- **Performance** targets 60 FPS with a maximum of 850,000 internal pixels. Every 90 frames the budget controller can adjust each dimension from 55% to 100% of the capped size. At 75% or lower it switches the main mesh from 160 × 160 cells to 96 × 96, the mirror from 96 × 96 to 64 × 64 cells and its viewport from 512 × 288 to 256 × 144. The sky, land, grass and reflection need at most four draws on the surface.
 
-Warm direct light, cool skylight, approximate basin shading and a highlight rolloff share the scene with wind-driven clouds. Water combines three ripple scales, a view-dependent reflection of the procedural sky and sunlight glints. The reflections and shadows are approximations. There is no ray tracing or shadow map.
-
-Below 10 m a separate draw adds grass on suitable soil. The full mesh setting allows up to nine blades per clump and the reduced setting four. Grass fades out with distance. At higher altitudes several fine texture reads are skipped. On steep slopes some projected textures can still stretch.
-
-## Surface renderer
-
-Between 12× and 17× the orbital view fades into a perspective terrain patch generated around the current coordinates. A vertex shader samples the same elevation and moisture field, adds smaller mountain features and bends the patch for planetary curvature. Depth testing lets nearer ridges hide distant slopes. The separate sky pass supplies the horizon and clouds.
-
-Rows are spaced exponentially to concentrate triangles in the foreground. Two static index buffers cover 160 × 160 or 96 × 96 cells (51,200 or 18,432 triangles). The engine uses the smaller mesh at 75% resolution scale or below. No terrain downloads or mesh uploads are needed during travel.
-
-The patch is a local approximation. Small features blend in during descent and the pole projection can distort landforms. The camera follows sampled height without a physics controller. Water has a flat mesh with animated shading.
+The camera follows sampled terrain without a collision controller. Near the poles the local projection can stretch, and distant reflections can diverge from their silhouettes. Orbit uses separate lighting. The FPS readout measures draw callbacks. A physical device is needed for frame pacing and sustained performance measurements.
 
 ## Test and build on Linux x86-64
 
@@ -57,6 +57,7 @@ export CARGO_TARGET_DIR="$PWD/target"
 cargo test --locked
 cargo build --release --locked
 (cd target && python3 ../tests/render.py release/libaster.so)
+(cd target && python3 ../tests/landscape.py release/libaster.so)
 ./build-apk.sh
 adb install -r target/apk/Aster.apk
 ```
@@ -65,8 +66,4 @@ The build signs with a local test key and runs tests/apk.sh. Keep target/apk/deb
 
 ## Validation
 
-The plan and test commits precede implementation. Rust contracts cover seeded world generation, navigation and resolution recovery. The EGL test initializes the native entry points, draws orbital, descent and surface views, compares pixel data and checks GL errors. Package tests verify signatures, alignment, launcher and both ARM libraries.
-
-60 FPS is a device target. The renderer caps the surface at 850,000 pixels and adjusts each dimension between 55% and 100% of that capped size in response to 90-frame timing windows. The counter measures draw callbacks, which may differ from presented frames.
-
-To measure on an entry-level phone, set the display to 60 Hz, warm up for a minute, then record 60 seconds each at orbit and maximum zoom while dragging. Use Android System Trace FrameTimeline on Android 12+ to check presented FPS, missed deadlines and the 95th percentile frame time against 16.67 ms. Record phone model, OS and internal resolution. Repeat after five minutes to check thermal throttling. The reported phone baseline for 0.1 was 60–90 FPS on a 90 Hz display. Version 0.4 still needs a phone measurement.
+The Rust tests cover deterministic seeds, landmarks, lighting phases, mesh bounds, navigation, compressed materials and resolution recovery. The portrait and wide EGL tests call the native entry points, check GL errors and compare rendered pixels for orbital reset, descent, framing, light levels and reflections at both quality settings. The APK checks cover signing, alignment, the launcher and both native libraries.

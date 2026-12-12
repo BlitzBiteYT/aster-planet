@@ -2,37 +2,83 @@
 precision highp float;
 uniform highp sampler2D terrain;
 uniform highp sampler2D ridges;
-uniform vec4 view; // tangent half widths, eye clearance, grid size
-uniform vec4 origin; // UV and metres to UV
-uniform vec4 angles; // sin/cos of tilt and heading
+uniform highp sampler2D isles;
+uniform vec4 view;
+uniform vec4 origin;
+uniform vec4 angles;
 uniform float morph;
+uniform vec3 sun;
 out vec3 local;
 out vec2 tex;
 out vec3 biome;
 
-// Explicit interpolation keeps metre-scale displacements smooth on UNORM textures.
-vec2 sampleMap(highp sampler2D map,vec2 uv,ivec2 size){
- // At altitude hardware filtering is accurate enough and avoids four fetches.
- if(view.z>300.) return textureLod(map,uv,0.).rg;
- vec2 p=fract(uv)*vec2(size)-.5;
- ivec2 a=ivec2(floor(p)), m=size-1;
+vec2 metres(vec2 uv){return (uv-.5)*vec2(628318.53,314159.27);}
+float islandWeight(vec2 m){
+ float d=length(m);
+ if(d<6900.)return 1.;
+ if(d>9930.)return 0.;
+ float coast=textureLod(ridges,m/17300.,0.).r;
+ return 1.-smoothstep(6850.+coast*1610.,9860.,d+coast*480.);
+}
+float decode(vec2 v){return dot(v,vec2(65280.,255.))/24.-256.;}
+// Decode each texel before interpolation. This avoids banding at byte boundaries.
+float islandHeight(vec2 m){
+ vec2 uv=m/20000.+.5;
+ vec2 p=uv*1024.-.5;
+ ivec2 i=clamp(ivec2(floor(p)),ivec2(0),ivec2(1022));
  vec2 t=fract(p);
- return mix(mix(texelFetch(map,a&m,0).rg,texelFetch(map,(a+ivec2(1,0))&m,0).rg,t.x),
-            mix(texelFetch(map,(a+ivec2(0,1))&m,0).rg,texelFetch(map,(a+1)&m,0).rg,t.x),t.y);
+ float a=decode(texelFetch(isles,i,0).rg);
+ float b=decode(texelFetch(isles,i+ivec2(1,0),0).rg);
+ float c=decode(texelFetch(isles,i+ivec2(0,1),0).rg);
+ float d=decode(texelFetch(isles,i+1,0).rg);
+ return mix(mix(a,b,t.x),mix(c,d,t.x),t.y);
+}
+// Filter in high precision before scaling elevation to metres. Fixed-point
+// texture filtering alone can turn one 8-bit interval into a visible terrace.
+vec4 fieldAt(highp sampler2D src, vec2 uv, ivec2 size, out vec2 slope){
+ vec2 p=uv*vec2(size)-.5;
+ ivec2 i=ivec2(floor(p));
+ ivec2 mask=size-1;
+ vec2 t=fract(p);
+ vec4 a=texelFetch(src,i&mask,0);
+ vec4 b=texelFetch(src,(i+ivec2(1,0))&mask,0);
+ vec4 c=texelFetch(src,(i+ivec2(0,1))&mask,0);
+ vec4 d=texelFetch(src,(i+1)&mask,0);
+ slope=vec2(mix(a.r-b.r,c.r-d.r,t.y),mix(a.r-c.r,b.r-d.r,t.x));
+ return mix(mix(a,b,t.x),mix(c,d,t.x),t.y);
+}
+vec3 elevationAndSlope(vec2 uv, out vec3 terrainSlope){
+ vec2 m=metres(uv);
+ float weight=islandWeight(m);
+ float height=0.;
+ float wet=.32;
+ terrainSlope=vec3(0.,0.,weight);
+ if(weight<1.){
+   vec2 base,unused;
+   vec2 field=fieldAt(terrain,uv,ivec2(2048,1024),base).rg;
+   float h=(field.r*255.-128.)/110.;
+   vec2 t=uv*vec2(13.,6.5);
+   vec4 summit=fieldAt(ridges,uv*vec2(7.,3.5)+vec2(.522,.306),ivec2(512),unused);
+   float peaks=summit.r;
+   vec4 hills=fieldAt(ridges,t,ivec2(512),unused);
+   float fold=hills.r-.4;
+   vec4 outcrop=fieldAt(ridges,t*2.,ivec2(512),unused);
+   float spine=outcrop.r-.4;
+   h+=fold*.117+spine*.039;
+   float land=smoothstep(.0,.26,h);
+   height=h*230.+land*(h*h*890.+pow(peaks,3.)*1130.+fold*195.+spine*70.);
+   float dh=230.+land*1780.*h;
+   vec2 normal=base*(dh*.00756);
+   normal-=(hills.ba-.502)*(dh*.117+195.*land)/311.;
+   normal-=(outcrop.ba-.502)*(dh*.039+70.*land)/156.;
+   normal-=(summit.ba-.502)*peaks*peaks*land*5.86;
+   terrainSlope.xy=normal;
+   wet=(field.g*255.-128.)/80.;
+ }
+ if(weight>0.) height=mix(height,islandHeight(m),weight);
+ return vec3(height,wet,max(height,0.));
 }
 vec3 elevation(vec2 uv){
- vec2 b=sampleMap(terrain,uv,ivec2(2048,1024));
- float h=(b.x*255.-128.)/110.;
- vec2 tile=uv*vec2(13.,6.5);
- vec2 a=sampleMap(ridges,tile,ivec2(512));
- vec2 f=sampleMap(ridges,mat2(4.,3.,-3.,4.)*tile,ivec2(512));
- float mountain=smoothstep(.03,.46,h);
- h+=((a.x-.41)+.18*(f.x-.41))*mix(.085,.21,mountain)+.018*(a.y-.5)+.009*(f.y-.5);
- float peaks=sampleMap(ridges,tile*2.0,ivec2(512)).r;
- float crest=sampleMap(ridges,tile*.5+vec2(.522,.306),ivec2(512)).r;
- h+=(.55*(peaks-.41)+1.65*pow(max(crest-.32,0.),1.6))*mountain;
- float small=textureLod(ridges,tile*29.,0.).r-.41;
- float micro=textureLod(ridges,tile*137.,0.).r-.41;
- h+=(small*.024+micro*.002)*(.25+.75*mountain);
- return vec3(h,(b.y*255.-128.)/80.,max(h,0.)*(155.+665.*mountain));
+ vec3 unused;
+ return elevationAndSlope(uv,unused);
 }
