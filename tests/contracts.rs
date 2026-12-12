@@ -5,8 +5,8 @@ fn navigation() {
     c.input(0.2, 0.1, 2.);
     assert_eq!(c.zoom, 2.);
     assert!(c.pitch > 0. && c.yaw != 0.);
-    c.input(1000., 500., 100.);
-    assert_eq!(c.zoom, 12.);
+    c.input(1000., 500., 1000.);
+    assert_eq!(c.zoom, 512.);
     assert!(c.pitch <= 1.571 && c.yaw.abs() <= 3.142);
     c.input(0., 0., 0.001);
     assert_eq!(c.zoom, 1.);
@@ -57,4 +57,39 @@ fn relief_layers() {
         assert_eq!(ridge(t, 0.), ridge(t, 1.));
     }
     assert_ne!(ridge(0.1, 0.3), ridge(0.7, 0.6));
+}
+
+#[test]
+fn landing() {
+    let mut c = Camera::default();
+    let mut last = f32::INFINITY;
+    for z in 12..=512 {
+        c.zoom = z as f32;
+        let (eye, angle) = c.descent();
+        assert!(eye >= 2. && eye <= last);
+        assert!((0.0..=std::f32::consts::FRAC_PI_2).contains(&angle));
+        last = eye;
+    }
+    assert!((last - 2.).abs() < 0.01);
+    c.input(0.35, 0., 1.);
+    assert!(c.heading.abs() > 0.5);
+    let old = (c.pitch, c.yaw);
+    c.input(0., 0.5, 1.);
+    assert_ne!(old, (c.pitch, c.yaw));
+}
+#[test]
+fn bounded_grid() {
+    for n in [96, 160] {
+        let indices = grid(n);
+        assert_eq!(indices.len(), 6 * n * n);
+        assert!(indices.iter().all(|&v| (v as usize) < (n + 1) * (n + 1)));
+        for tri in indices.chunks_exact(3) {
+            let [a, b, c] = [tri[0] as i32, tri[1] as i32, tri[2] as i32];
+            let w = n as i32 + 1;
+            assert_eq!(
+                ((b % w - a % w) * (c / w - a / w) - (c % w - a % w) * (b / w - a / w)).abs(),
+                1
+            );
+        }
+    }
 }

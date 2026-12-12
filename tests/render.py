@@ -10,10 +10,10 @@ for fn in (E.eglGetDisplay,E.eglCreatePbufferSurface,E.eglCreateContext):
 d=P(E.eglGetDisplay(None))
 assert E.eglInitialize(d,None,None)
 cfg,n=P(),I()
-assert E.eglChooseConfig(d,attrs(0x3033,1,0x3040,4,0x3024,8,0x3023,8,0x3022,8),c.byref(cfg),1,c.byref(n)) and n.value
+assert E.eglChooseConfig(d,attrs(0x3033,1,0x3025,16,0x3040,64,0x3024,8,0x3023,8,0x3022,8),c.byref(cfg),1,c.byref(n)) and n.value
 w,h=640,800
 s=P(E.eglCreatePbufferSurface(d,cfg,attrs(0x3057,w,0x3056,h)))
-ctx=P(E.eglCreateContext(d,cfg,None,attrs(0x3098,2)))
+ctx=P(E.eglCreateContext(d,cfg,None,attrs(0x3098,3)))
 assert E.eglMakeCurrent(d,s,s,ctx)
 assert A.Java_space_aster_Main_init(None,None)==1
 def draw(name,x,zoom,reset):
@@ -46,3 +46,16 @@ assert draw("repeat",0,12,0)==close
 fine,medium=contrast(close,1),contrast(close,6)
 print("12x local contrast",fine,medium)
 assert fine>4 and medium>10
+
+depth=I()
+G.glGetIntegerv(0x0D56,c.byref(depth))
+assert depth.value>=16
+entry=draw("entry",0,1.001,0)
+assert sum(abs(a-b) for a,b in zip(close[1::4],entry[1::4]))/(w*h)<12
+valley=draw("valley",0,8/1.001,0)
+surface=draw("surface",0,512/96,0)
+assert G.glIsEnabled(0x0B71)
+assert len(set(surface[1::4]))>120 and surface!=valley
+assert draw("turn",.35,1,0)!=surface
+assert draw("return",0,1,1)==a
+print("Descent, depth, surface turn and orbital reset passed")
