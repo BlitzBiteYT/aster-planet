@@ -12,3 +12,10 @@
 2. Keep the existing seed, orbit composition and zoom range. Bake an elevation and moisture atlas alongside the color map. Generate a seamless ridged terrain tile and layer it at different scales in world coordinates.
 3. Reconstruct beaches, shallow water, vegetation, rock and snow from elevation. Light slopes from their screen gradients and separate the moving cloud layer from its shadow. Fade in the extra work during zoom.
 4. Keep one draw call and adaptive resolution. Compare matched renders, run the original tests and verify the Android update uses the previous signing certificate. Treat the reported 60–90 FPS as the 0.1 phone baseline.
+
+## 0.3 • Surface descent
+
+1. Test the extended pinch range, clearance, mesh bounds, depth buffer, transition and return to orbit. Capture the old renderer failing the new checks.
+2. Keep the orbital path through 12×. Continue to 512× with a perspective camera that follows local elevation, tilts toward the horizon and ends at 2 m clearance. Use horizontal drag to turn and vertical drag to travel near ground.
+3. Build a reusable indexed grid. Spread rows with distance to resolve the foreground, sample the existing elevation and ridge maps in the vertex shader and use depth testing for occlusion. Add local relief, a sky, atmospheric distance fade and ocean shading.
+4. Target 16.67 ms with bounded geometry, two surface draws and adaptive resolution. Inspect the actual frames, test both ARM builds and check the signing certificate before publishing. Verify on-device performance separately.
