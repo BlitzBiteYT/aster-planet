@@ -1,4 +1,6 @@
 use super::*;
+#[path = "surface.rs"]
+mod surface;
 use std::{cell::RefCell, ffi::c_void};
 #[link(name = "GLESv2")]
 extern "C" {
@@ -37,6 +39,8 @@ extern "C" {
 }
 #[derive(Default)]
 struct Engine {
+    orbit: u32,
+    surface: surface::Surface,
     cam: Camera,
     budget: Budget,
     time: f32,
@@ -50,11 +54,9 @@ void main(){
  vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);
  gl_Position=vec4(p*2.-1.,0.,1.);
 }";
-// The GLSurfaceView thread owns a fresh ES3 context on each creation.
-#[no_mangle]
-unsafe extern "system" fn Java_space_aster_Main_init(_: Ptr, _: Ptr) -> i32 {
+unsafe fn program(vert: &str, frag: &str) -> u32 {
     let program = glCreateProgram();
-    for (k, source) in [(0x8b31, VERT), (0x8b30, include_str!("planet.frag"))] {
+    for (k, source) in [(0x8b31, vert), (0x8b30, frag)] {
         let s = glCreateShader(k);
         glShaderSource(s, 1, &source.as_ptr(), &(source.len() as i32));
         glCompileShader(s);
@@ -67,8 +69,21 @@ unsafe extern "system" fn Java_space_aster_Main_init(_: Ptr, _: Ptr) -> i32 {
     if ok == 0 {
         return 0;
     }
+    program
+}
+// The GLSurfaceView thread owns a fresh ES3 context on each creation.
+#[no_mangle]
+unsafe extern "system" fn Java_space_aster_Main_init(_: Ptr, _: Ptr) -> i32 {
+    if !STATE.with_borrow_mut(|e| e.surface.init()) {
+        return 0;
+    }
+    let program = program(VERT, include_str!("planet.frag"));
+    if program == 0 {
+        return 0;
+    }
     glUseProgram(program);
     STATE.with_borrow_mut(|e| {
+        e.orbit = program;
         e.screen = glGetUniformLocation(program, c"screen".as_ptr().cast());
         e.pose = glGetUniformLocation(program, c"pose".as_ptr().cast());
     });
@@ -150,10 +165,28 @@ unsafe extern "system" fn Java_space_aster_Main_frame(
             e.time = (e.time + ms.min(50.) * 0.000002) % 1.;
         }
         glViewport(0, 0, w, h);
-        glUniform3f(e.screen, w as f32, h as f32, e.cam.zoom);
-        let (s, c) = e.cam.pitch.sin_cos();
-        glUniform4f(e.pose, e.cam.yaw, e.time, c, s);
-        glDrawArrays(4, 0, 3);
+        surface::background();
+        if e.cam.zoom < 17. {
+            glUseProgram(e.orbit);
+            glUniform3f(e.screen, w as f32, h as f32, e.cam.zoom);
+            let (s, c) = e.cam.pitch.sin_cos();
+            glUniform4f(e.pose, e.cam.yaw, e.time, c, s);
+            glDrawArrays(4, 0, 3);
+        }
+        if e.cam.zoom > 12. {
+            e.surface.draw(&e.cam, w as f32, h as f32, e.budget.percent);
+        }
         e.budget.percent
+    })
+}
+
+#[no_mangle]
+unsafe extern "system" fn Java_space_aster_Main_clearance(_: Ptr, _: Ptr) -> i32 {
+    STATE.with_borrow(|e| {
+        if e.cam.zoom <= 12. {
+            0
+        } else {
+            e.cam.descent().0.round() as i32
+        }
     })
 }

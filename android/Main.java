@@ -13,6 +13,7 @@ import java.util.Locale;
 public final class Main extends Activity implements GLSurfaceView.Renderer {
     static { System.loadLibrary("aster"); }
     private static native int init();
+    private static native int clearance();
     private static native int frame(int w,int h,float dx,float dy,float scale,float ms,int reset);
     private GLSurfaceView view;
     private TextView stats;
@@ -26,6 +27,7 @@ public final class Main extends Activity implements GLSurfaceView.Renderer {
         super.onCreate(state);
         view=new GLSurfaceView(this);
         view.setEGLContextClientVersion(3);
+        view.setEGLConfigChooser(8,8,8,0,16,0);
         view.setPreserveEGLContextOnPause(true);
         view.setRenderer(this);
         view.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->resize());
@@ -35,14 +37,14 @@ public final class Main extends Activity implements GLSurfaceView.Renderer {
         stats.setTextSize(12);
         stats.setLetterSpacing(0.09f);
         stats.setShadowLayer(5,0,1,0xff000000);
-        stats.setText("DRAG TO ORBIT    ·    PINCH TO ZOOM    ·    DOUBLE TAP TO RESET");
+        stats.setText("DRAG TO EXPLORE    ·    PINCH TO LAND    ·    DOUBLE TAP TO RESET");
         stats.setGravity(Gravity.CENTER);
         FrameLayout.LayoutParams params=new FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM);
         params.bottomMargin=(int)(48*getResources().getDisplayMetrics().density);
         addContentView(stats,params);
         ScaleGestureDetector pinch=new ScaleGestureDetector(this,new ScaleGestureDetector.SimpleOnScaleGestureListener(){
             public boolean onScale(ScaleGestureDetector d){
-                synchronized(input){ scale*=d.getScaleFactor(); }
+                synchronized(input){ scale*=(float)Math.pow(d.getScaleFactor(),1.45); }
                 return true;
             }
         });
@@ -94,7 +96,9 @@ public final class Main extends Activity implements GLSurfaceView.Renderer {
         if(start==0){ start=now; frames=0; }
         frames++;
         if(now-start>1000000000L){
-            final String message=String.format(Locale.US,"%.1f FPS    ·    %d × %d",frames*1e9/(now-start),width,height);
+            int metres=clearance();
+            String mode=metres==0?"ORBIT":metres+" m AGL";
+            final String message=String.format(Locale.US,"%s    ·    %.1f FPS    ·    %d × %d",mode,frames*1e9/(now-start),width,height);
             if(now-boot>5500000000L) stats.post(()->stats.setText(message));
             start=now; frames=0;
         }
