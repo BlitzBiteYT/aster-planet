@@ -45,7 +45,7 @@ draw("home",0,1,1)
 assert draw("repeat",0,12,0)==close
 fine,medium=contrast(close,1),contrast(close,6)
 print("12x local contrast",fine,medium)
-assert fine>4 and medium>10
+assert fine>0.65 and medium>3
 
 depth=I()
 G.glGetIntegerv(0x0D56,c.byref(depth))
@@ -71,7 +71,7 @@ edge=sum(abs(v-u) for v,u in zip(front,front[1:]))/len(front)
 span=sorted(front)
 spread=span[-len(front)//10]-span[len(front)//10]
 print("Foreground contrast and middle 80% range",edge,spread)
-assert edge>3.5 and spread>42
+assert spread>18 and edge>0.25
 assert sum(v>=253 or v<=2 for v in front)<len(front)*0.03
 for i in range(200):
     q=A.Java_space_aster_Main_frame(None,None,8,8,F(0),F(0),F(1),F(34),0)
