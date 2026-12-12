@@ -14,6 +14,8 @@ extern "C" {
     fn glGetUniformLocation(p: u32, n: *const i8) -> i32;
     fn glUniform3f(u: i32, x: f32, y: f32, z: f32);
     fn glUniform4f(u: i32, x: f32, y: f32, z: f32, w: f32);
+    fn glActiveTexture(unit: u32);
+    fn glUniform1i(loc: i32, value: i32);
     fn glGenTextures(n: i32, t: *mut u32);
     fn glBindTexture(target: u32, t: u32);
     fn glTexParameteri(target: u32, key: u32, v: i32);
@@ -70,25 +72,60 @@ unsafe extern "system" fn Java_space_aster_Main_init(_: Ptr, _: Ptr) -> i32 {
         e.screen = glGetUniformLocation(program, c"screen".as_ptr().cast());
         e.pose = glGetUniformLocation(program, c"pose".as_ptr().cast());
     });
-    let mut id = 0;
-    glGenTextures(1, &mut id);
-    const TEX: u32 = 0xde1;
-    glBindTexture(TEX, id);
-    glTexParameteri(TEX, 0x2801, 0x2701);
-    glTexParameteri(TEX, 0x2803, 0x812f);
-    let bytes = include_bytes!(concat!(env!("OUT_DIR"), "/map"));
-    glTexImage2D(
-        TEX,
-        0,
-        0x1908,
-        2048,
-        1024,
-        0,
-        0x1908,
-        0x1401,
-        bytes.as_ptr(),
-    );
-    glGenerateMipmap(TEX);
+    const TEX: u32 = 0x0de1;
+    const RG: u32 = 0x8227;
+    const RGBA: u32 = 0x1908;
+    for (unit, name, w, h, format, bytes) in [
+        (
+            0,
+            c"globe",
+            2048,
+            1024,
+            RGBA,
+            include_bytes!(concat!(env!("OUT_DIR"), "/map")).as_slice(),
+        ),
+        (
+            1,
+            c"terrain",
+            2048,
+            1024,
+            RG,
+            include_bytes!(concat!(env!("OUT_DIR"), "/relief")).as_slice(),
+        ),
+        (
+            2,
+            c"ridges",
+            512,
+            512,
+            RGBA,
+            include_bytes!(concat!(env!("OUT_DIR"), "/ridges")).as_slice(),
+        ),
+    ] {
+        glActiveTexture(0x84c0 + unit);
+        glUniform1i(
+            glGetUniformLocation(program, name.as_ptr().cast()),
+            unit as i32,
+        );
+        let mut id = 0;
+        glGenTextures(1, &mut id);
+        glBindTexture(TEX, id);
+        glTexParameteri(TEX, 0x2801, 0x2703);
+        if unit != 2 {
+            glTexParameteri(TEX, 0x2803, 0x812f);
+        }
+        glTexImage2D(
+            TEX,
+            0,
+            if format == RG { 0x822b } else { 0x8058 },
+            w,
+            h,
+            0,
+            format,
+            0x1401,
+            bytes.as_ptr(),
+        );
+        glGenerateMipmap(TEX);
+    }
     (glGetError() == 0) as i32
 }
 #[no_mangle]
