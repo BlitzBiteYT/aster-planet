@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")"
+: "${BT:?Android build-tools directory}" "${NDK:?Android NDK root}" "${ANDROID_JAR:?Path to platform android.jar}"
+root="${CARGO_TARGET_DIR:-$PWD/target}"
+dir="$root/apk"
+mkdir -p "$dir"
+tmp=$(mktemp -d "$dir/build.XXXXXX")
+bin="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin"
+export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$bin/aarch64-linux-android23-clang"
+export CARGO_TARGET_ARMV7_LINUX_ANDROIDEABI_LINKER="$bin/armv7a-linux-androideabi23-clang"
+native(){
+ cargo build --locked --release --target "$1"
+ mkdir -p "$tmp/lib/$2"
+ cp "$root/$1/release/libaster.so" "$tmp/lib/$2/"
+}
+native aarch64-linux-android arm64-v8a
+native armv7-linux-androideabi armeabi-v7a
+compiler=(javac)
+if [[ -n "${ECJ:-}" ]]; then compiler=(java -jar "$ECJ"); fi
+mkdir "$tmp/classes"
+"${compiler[@]}" -source 8 -target 8 -proc:none -bootclasspath "$ANDROID_JAR:$BT/core-lambda-stubs.jar" -d "$tmp/classes" android/Main.java
+"$BT/d8" --min-api 23 --lib "$ANDROID_JAR" --output "$tmp" "$tmp"/classes/space/aster/*.class
+"$BT/aapt2" compile --dir android/res -o "$tmp/resources.zip"
+"$BT/aapt2" link -I "$ANDROID_JAR" --manifest android/AndroidManifest.xml -o "$tmp/base.apk" "$tmp/resources.zip"
+(cd "$tmp" && zip -q base.apk classes.dex lib/*/*.so)
+"$BT/zipalign" -P 16 4 "$tmp/base.apk" "$tmp/aligned.apk"
+if [[ ! -f "$dir/debug.p12" ]]; then
+ keytool -genkeypair -keystore "$dir/debug.p12" -storepass android -keypass android -alias prototype -keyalg RSA -keysize 2048 -validity 3650 -dname CN=AsterDebug
+fi
+"$BT/apksigner" sign --ks "$dir/debug.p12" --ks-pass pass:android --out "$dir/Aster.apk" "$tmp/aligned.apk"
+bash tests/apk.sh "$dir/Aster.apk"
+echo "$dir/Aster.apk"
