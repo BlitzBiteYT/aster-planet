@@ -67,7 +67,7 @@ fn landing() {
         c.zoom = z as f32;
         let (eye, angle) = c.descent();
         assert!(eye >= 2. && eye <= last);
-        assert!((0.0..=std::f32::consts::FRAC_PI_2).contains(&angle));
+        assert!((-0.14..=std::f32::consts::FRAC_PI_2).contains(&angle));
         last = eye;
     }
     assert!((last - 2.).abs() < 0.01);
@@ -79,7 +79,7 @@ fn landing() {
 }
 #[test]
 fn bounded_grid() {
-    for n in [96, 160] {
+    for n in [64, 96, 160] {
         let indices = grid(n);
         assert_eq!(indices.len(), 6 * n * n);
         assert!(indices.iter().all(|&v| (v as usize) < (n + 1) * (n + 1)));

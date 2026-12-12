@@ -29,3 +29,39 @@ capture('islands',z=.75)
 capture('back',action=1)
 assert capture('again',z=512)==day
 print("Solar phases and repeatable island landing passed")
+# Frame the summit with blue sky above and keep the beach out of the sky.
+def rgb(i,j):
+    start=4*(w*j+i)
+    return day[start:start+3]
+assert all(rgb(i,h-5)[2]>rgb(i,h-5)[0] for i in range(w//3,2*w//3))
+assert sum(day[0::4].count(v) for v in range(253,256)) < w*h*.035
+assert capture('beach',action=6)!=night
+assert A.Java_space_aster_Main_clearance(None,None)==2
+capture('lookout',action=7)
+assert 30 < A.Java_space_aster_Main_clearance(None,None) < 400
+capture('afterglow',action=4)
+capture('stars',action=5)
+
+# Simulate sustained slow frames on an actual wide render and compare the
+# reflection against its source. The central dark summit should sit between
+# brighter reflected slopes at both mesh settings.
+def lake_profile(frame):
+    def sample(x):
+        a=[frame[4*(y*w+i)+1] for y in range(95,145) for i in range(x-22,x+22)]
+        return sum(a)/len(a)
+    return [round(sample(x)) for x in (300,500,690)]
+print('Lagoon reflection', lake_profile(Path('lagoon.rgba').read_bytes()))
+for i in range(400):
+    percent=A.Java_space_aster_Main_frame(None,None,8,8,F(0),F(0),F(1),F(35),1)
+assert percent==55
+capture('budget_bay',action=6)
+cheap=capture('budget_lagoon',z=.32)
+print('Reduced reflection', lake_profile(cheap))
+for frame in (Path('lagoon.rgba').read_bytes(),cheap):
+    left,center,right=lake_profile(frame)
+    assert center+5 < (left+right)/2
+# Budget changes should preserve camera framing, even with coarser meshes.
+full=Path('beach.rgba').read_bytes()
+reduced=Path('budget_bay.rgba').read_bytes()
+assert sum(abs(a-b) for a,b in zip(full[1::4],reduced[1::4]))/(w*h)<12
+print("Reduced reflection and framing passed")

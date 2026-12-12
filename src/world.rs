@@ -135,3 +135,118 @@ pub fn ridge(x: f32, y: f32) -> [u8; 2] {
         (128. + tile(a, b, 31, 2345) * 86. + tile(x, y, 111, 457) * 39.) as u8,
     ]
 }
+
+// Local metres east and north of the default landing. Broad shields support
+// sharper volcanic spires. Warping before the distance test breaks radial symmetry.
+pub fn island(x: f32, z: f32, seed: u32) -> f32 {
+    let p = [x * 0.001, z * 0.001, 0.27];
+    let rough = fbm(p, 1.85, seed ^ 208, 6);
+    let fold = fbm(p, 3.6, seed ^ 842, 5);
+    let u = x + 125. * fbm(p, 1.2, seed ^ 10, 4);
+    let v = z + 125. * fbm(p, 1.1, seed ^ 20, 4);
+    let shield = |cx: f32, cy: f32, sx: f32, sy: f32, top: f32| {
+        let d = ((u - cx) / sx).hypot((v - cy) / sy);
+        top * (1. - d) + rough * 42.
+    };
+    let spire = |cx: f32, cy: f32, width: f32, top: f32| {
+        let dx = u - cx;
+        let dz = v - cy;
+        let d = dx.hypot(dz);
+        let a = dz.atan2(dx);
+        let rib = 1. + 0.09 * (a * 5. + rough).cos() + 0.065 * (a * 9. + fold).cos();
+        let s = (1. - d * rib / width).max(0.);
+        top * s.powf(1.52)
+    };
+    let mut land = -175_f32;
+    for (a, b, c, d, h) in [
+        (-40., 2950., 2520., 1600., 388.),
+        (-1740., 2560., 900., 900., 186.),
+        (1410., 2610., 1290., 780., 195.),
+        (-5580., 4180., 1520., 1550., 389.),
+        (5980., 3860., 1620., 1820., 389.),
+        (4800., -980., 1810., 2170., 330.),
+        (-4350., -1650., 2480., 1790., 384.),
+        (-4180., -3710., 1520., 1550., 276.),
+        (-2570., -2610., 1110., 1950., 279.),
+        (-3630., -970., 1500., 1460., 340.),
+        (450., -3200., 2180., 2650., 371.),
+        (740., 6550., 1770., 1180., 301.),
+        (-2140., -5990., 1580., 1160., 261.),
+        (3850., -5150., 2100., 1600., 390.),
+    ] {
+        land = land.max(shield(a, b, c, d, h));
+    }
+    let mut peak = 0_f32;
+    for (a, b, w, h) in [
+        (-150., 2800., 1300., 970.),
+        (-910., 2670., 820., 550.),
+        (540., 3050., 1120., 590.),
+        (1250., 2740., 680., 245.),
+        (-5620., 3960., 1390., 1020.),
+        (-4910., 3800., 1040., 640.),
+        (5990., 3810., 1390., 1360.),
+        (5200., -1030., 1140., 800.),
+        (-4590., -1460., 1790., 1110.),
+        (-3980., -2290., 960., 465.),
+        (-3290., -1040., 1390., 680.),
+        (-2840., -2320., 980., 365.),
+        (-1810., -1890., 1200., 600.),
+        (90., -3650., 1810., 1200.),
+        (1000., -2970., 1120., 850.),
+        (870., 6560., 1310., 780.),
+        (4400., -5620., 1040., 600.),
+    ] {
+        if (u - a as f32).abs() < w * 1.3 && (v - b as f32).abs() < w * 1.3 {
+            peak = peak.max(spire(a, b, w, h));
+        }
+    }
+    let k = (land / 155.).clamp(0., 1.);
+    let h = land + peak + (rough * 78. + fold * 28. - fold.abs() * 35.) * k;
+    // Sheltered, connected pools inside the western caldera.
+    let lake = |cx, cz, rx, rz| {
+        let dx: f32 = (u - cx) / rx;
+        let dz: f32 = (v - cz) / rz;
+        (dx.hypot(dz) - 1.) * 234. + rough * 57. + fold * 15.
+    };
+    let h = h
+        .min(lake(-3560., -3080., 365., 504.))
+        .min(lake(-3190., -2360., 172., 310.));
+    // A sheltered strand, curving around the point where the camera first lands.
+    let strand = 0.080 * (6.7 - z - 0.33 * x + 0.003 * x * x);
+    let shore = strand + rough * 2. * ((x.abs() + z.abs()) / 120.).min(1.);
+    let blend = ((x.hypot(z) - 110.) / 550.).clamp(0., 1.);
+    mix(shore, h, blend * blend * (3. - 2. * blend)).max(-192.)
+}
+pub fn archipelago(size: usize, seed: u32) -> Vec<u8> {
+    let step = 20000. / size as f32;
+    let mut heights = Vec::with_capacity(size * size);
+    for y in 0..size {
+        for x in 0..size {
+            heights.push(island(
+                (x as f32 + 0.5) * step - 10000.,
+                (y as f32 + 0.5) * step - 10000.,
+                seed,
+            ));
+        }
+    }
+    let mut out = Vec::with_capacity(size * size * 4);
+    for j in 0..size {
+        for i in 0..size {
+            let idx = j * size + i;
+            let slope = |a: usize, b: usize| {
+                (128. + ((heights[a] - heights[b]) / (2. * step)).atan() * 80.) as u8
+            };
+            let h = ((heights[idx] + 256.) * 24.).round() as u16;
+            out.extend([
+                (h >> 8) as u8,
+                h as u8,
+                slope(idx - usize::from(i > 0), idx + usize::from(i + 1 < size)),
+                slope(
+                    idx - size * usize::from(j > 0),
+                    idx + size * usize::from(j + 1 < size),
+                ),
+            ]);
+        }
+    }
+    out
+}

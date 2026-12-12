@@ -42,6 +42,7 @@ extern "C" {
 #[derive(Default)]
 struct Engine {
     orbit: u32,
+    solar: Solar,
     surface: surface::Surface,
     cam: Camera,
     budget: Budget,
@@ -69,6 +70,16 @@ unsafe fn program(vert: &str, frag: &str) -> u32 {
     let mut ok = 0;
     glGetProgramiv(program, 0x8b82, &mut ok);
     if ok == 0 {
+        #[cfg(not(target_os = "android"))]
+        {
+            extern "C" {
+                fn glGetProgramInfoLog(p: u32, size: i32, n: *mut i32, out: *mut u8);
+            }
+            let mut msg = [0; 4096];
+            let mut len = 0;
+            glGetProgramInfoLog(program, 4096, &mut len, msg.as_mut_ptr());
+            eprintln!("{}", String::from_utf8_lossy(&msg[..len as usize]));
+        }
         return 0;
     }
     program
@@ -117,6 +128,14 @@ unsafe extern "system" fn Java_space_aster_Main_init(_: Ptr, _: Ptr) -> i32 {
             RGBA,
             include_bytes!(concat!(env!("OUT_DIR"), "/ridges")).as_slice(),
         ),
+        (
+            5,
+            c"isles",
+            1024,
+            1024,
+            RGBA,
+            include_bytes!(concat!(env!("OUT_DIR"), "/isles")).as_slice(),
+        ),
     ] {
         glActiveTexture(0x84c0 + unit);
         glUniform1i(
@@ -159,11 +178,28 @@ unsafe extern "system" fn Java_space_aster_Main_frame(
 ) -> i32 {
     STATE.with_borrow_mut(|e| {
         e.budget.tick(ms);
-        if reset != 0 {
+        if matches!(reset, 1 | 6 | 7) {
             e.cam = Camera::default();
+            e.solar = Solar::default();
+            if reset == 6 {
+                e.cam.zoom = 512.;
+            } else if reset == 7 {
+                e.cam = Camera {
+                    zoom: 112.,
+                    yaw: -3930. / 100000.,
+                    pitch: -3810. / 100000.,
+                    heading: 0.44,
+                };
+                e.solar.select(1);
+            }
             e.time = 0.;
         } else {
             e.cam.input(x, y, zoom);
+            if (2..=5).contains(&reset) {
+                e.solar.select((reset - 2) as usize);
+            } else if e.cam.zoom > 12. {
+                e.solar.advance(ms.min(50.) * 0.001);
+            }
             e.time = (e.time + ms.min(50.) * 0.000002) % 1.;
         }
         glViewport(0, 0, w, h);
@@ -176,8 +212,14 @@ unsafe extern "system" fn Java_space_aster_Main_frame(
             glDrawArrays(4, 0, 3);
         }
         if e.cam.zoom > 12. {
-            e.surface
-                .draw(&e.cam, w as f32, h as f32, e.budget.percent, e.time);
+            e.surface.draw(
+                &e.cam,
+                w as f32,
+                h as f32,
+                e.budget.percent,
+                e.time,
+                e.solar.sun(),
+            );
         }
         e.budget.percent
     })

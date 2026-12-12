@@ -21,7 +21,7 @@ void main(){
  if(z<.2||distanceXZ>8.2||abs(dot(pos,right))>view.x*z+1.||a<.18)return;
  vec2 uv=origin.xy+pos*origin.zw;
  vec3 ground=elevation(uv);
- if(ground.x<.036||ground.x>.68||abs(uv.y-.5)>.29)return;
+ if(ground.x<14.||ground.x>560.||abs(uv.y-.5)>.29)return;
  float size=(1.-smoothstep(6.,8.2,distanceXZ))*(1.-smoothstep(5.,10.,view.z));
  float rnd=hashCell(id+uint(blade%int(view.w))*113u+133u);
  float spread=rnd*2.-1.;
@@ -31,8 +31,8 @@ void main(){
  float lengthY=(.21+.34*b)*(.4+.62*hashCell(id+uint(blade%int(view.w))*91u+73u))*(1.-.47*abs(spread));
  float y=ground.z-elevation(origin.xy).z-view.z+mix(-.11,lengthY*size,tip);
  float depth=z*angles.y-y*angles.x;
- float nearZ=max(.12,view.z*.015);
- gl_Position=vec4(x/view.x,(z*angles.x+y*angles.y)/view.y,depth*(1.+2.*nearZ/45000.)-2.*nearZ,depth);
+ float nearZ=max(.24,view.z*.022);
+ gl_Position=vec4(x/view.x,(z*angles.x+y*angles.y)/view.y,depth*(1.-2.*sqrt(nearZ/max(.01,depth))),depth);
  vec3 straw=mix(vec3(.27,.38,.094),vec3(.64,.59,.28),b*b);
- bladeColor=straw*(.55+.58*rnd)*mix(.26,1.22,tip);
+ bladeColor=(.06+.94*smoothstep(-.12,.46,sun.y))*straw*(.55+.58*rnd)*mix(.26,1.22,tip);
 }
