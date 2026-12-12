@@ -19,9 +19,9 @@ void main(){
  float twilight=exp(-abs(sun.y+.035)*6.);
  float h=max(0.,ray.y);
  float dotSun=clamp(dot(ray,sun),0.,1.);
- vec3 horizon=mix(vec3(.025,.044,.079),vec3(.48,.73,.85),day);
+ vec3 horizon=mix(vec3(.091,.177,.326),vec3(.48,.73,.85),day);
  horizon=mix(horizon,vec3(.98,.68,.32),twilight*(.28+.43*dotSun));
- vec3 zenith=mix(vec3(.002,.006,.019),vec3(.075,.33,.59),day);
+ vec3 zenith=mix(vec3(.009,.023,.094),vec3(.075,.33,.59),day);
  zenith=mix(zenith,vec3(.009,.145,.172),twilight*.68);
  vec3 air=mix(zenith,horizon,exp(-h*4.1));
  air+=vec3(.16,.147,.071)*pow(dotSun,8.)*day;
@@ -39,5 +39,8 @@ void main(){
  float disc=1.-smoothstep(.99935,.99952,dotSun);
  float corona=.20*pow(dotSun,95.)+.54*pow(dotSun,668.);
  air+=vec3(1.,.81,.41)*corona*smoothstep(-.14,.04,sun.y);
+ float luna=max(0.,dot(ray,-sun));
+ air+=vec3(.35,.65,1.)*(.29*pow(luna,90.)+.50*pow(luna,510.))*(1.-day);
+ air=mix(air,vec3(.81,.93,1.),smoothstep(.9992,.99938,luna)*(1.-day));
  color=vec4(mix(air,vec3(1.,.998,.9),1.-disc),1.);
 }

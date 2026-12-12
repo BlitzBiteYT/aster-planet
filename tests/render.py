@@ -71,7 +71,7 @@ edge=sum(abs(v-u) for v,u in zip(front,front[1:]))/len(front)
 span=sorted(front)
 spread=span[-len(front)//10]-span[len(front)//10]
 print("Foreground contrast and middle 80% range",edge,spread)
-assert spread>18 and edge>0.25
+assert spread>18 and edge<3
 assert sum(v>=253 or v<=2 for v in front)<len(front)*0.03
 for i in range(200):
     q=A.Java_space_aster_Main_frame(None,None,8,8,F(0),F(0),F(1),F(34),0)

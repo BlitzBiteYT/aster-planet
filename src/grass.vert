@@ -32,7 +32,7 @@ void main(){
  float y=ground.z-elevation(origin.xy).z-view.z+mix(-.11,lengthY*size,tip);
  float depth=z*angles.y-y*angles.x;
  float nearZ=max(.24,view.z*.022);
- gl_Position=vec4(x/view.x,(z*angles.x+y*angles.y)/view.y,depth*(1.-2.*sqrt(nearZ/max(.01,depth))),depth);
+ gl_Position=vec4(x/view.x,(z*angles.x+y*angles.y)/view.y,depth-2.*sqrt(nearZ*max(nearZ,depth)),depth);
  vec3 straw=mix(vec3(.27,.38,.094),vec3(.64,.59,.28),b*b);
  bladeColor=(.06+.94*smoothstep(-.12,.46,sun.y))*straw*(.55+.58*rnd)*mix(.26,1.22,tip);
 }

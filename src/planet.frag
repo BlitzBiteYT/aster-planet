@@ -1,6 +1,6 @@
-#version 300 es
-precision highp float;
+
 uniform vec3 screen;
+uniform vec3 sun;
 uniform vec4 pose;
 uniform highp sampler2D globe;
 uniform highp sampler2D terrain;
@@ -34,17 +34,26 @@ void main(){
  float y=dot(n.yz,pose.zw);
  float z=dot(n.yz,vec2(-pose.w,pose.z));
  vec2 uv=vec2((atan(n.x,z)+pose.x)*.15915494,asin(clamp(y,-1.,1.))*.31830989)+.5;
+ // Match the local tangent plane during the orthographic handover.
+ vec2 center=vec2(pose.x*.15915494,asin(clamp(pose.w,-1.,1.))*.31830989)+.5;
+ vec2 regionalUV=center+p*vec2(.15915494/max(.025,pose.z),.31830989);
+ uv=mix(uv,regionalUV,smoothstep(3.9,6.,screen.z));
+ if(uv.y<0.||uv.y>1.){uv.y=1.-abs(1.-abs(uv.y));uv.x+=.5;}
+ uv.x=fract(uv.x);
  float lod=max(0.,log2(326.*px/max(.15,n.z)));
  vec4 ground=vec4(0.);
  if(screen.z<3.9) ground=textureLod(globe,uv,lod);
- vec3 light=normalize(vec3(-.79,.52,.54));
- float d=dot(n,light);
+ float region=smoothstep(1.8,6.,screen.z);
+ vec3 light=normalize(mix(vec3(-.79,.52,.54),sun.xzy,region));
+ vec3 moon=vec3(.024,.079,.164);
+ float d=mix(dot(n,light),light.z,region);
  float day=smoothstep(-.19,.21,d);
  float ocean=smoothstep(.035,.16,ground.b-ground.r);
  vec2 wind=vec2(pose.y,0.);
  float clouds=0.;
  if(screen.z<3.9) clouds=textureLod(globe,uv+wind,lod).a;
  float shadow=clouds;
+ float terrainHeight=0.;
  float detail=smoothstep(1.35,3.9,screen.z);
  // Zoom is uniform across a draw. Skip all relief fetches at orbit.
  if(screen.z>1.35){
@@ -53,31 +62,30 @@ void main(){
    float wet=(field.g*255.-128.)/80.;
    vec2 tile=uv*vec2(13.,6.5);
    vec4 hills=textureLod(ridges,tile,max(0.,log2(1060.*px)));
-   vec4 stone=textureLod(ridges,mat2(4.,3.,-3.,4.)*tile,max(0.,log2(5300.*px)));
-   float massif=smoothstep(.03,.46,h);
-   float ridge=(hills.r-.41)+.26*(stone.r-.41);
-   h+=ridge*mix(.093,.28,massif)+.018*(hills.g-.5)+.027*(stone.g-.5);
-   float ice=smoothstep(.84,.91,abs(y)+.07*wet);
-   float land=smoothstep(-.009,.009,h);
-   float dry=clamp(.7-wet*.65-abs(abs(y)-.32)*2.+.25*(hills.g-.5),0.,1.);
-   vec3 soil=mix(vec3(.096,.29,.18),vec3(.78,.57,.30),dry);
-   soil=mix(soil,vec3(.46,.40,.33),smoothstep(.29,.69,h+.09*stone.g));
-   soil=mix(soil,vec3(.94,.97,1.),smoothstep(.78,.91,h+.24*wet));
-   soil=mix(vec3(.88,.78,.54),soil,smoothstep(.002,.035,h));
-   soil*=.86+.23*stone.g+.16*ridge;
-   vec3 sea=mix(vec3(.018,.128,.28),vec3(.055,.68,.68),pow(clamp(1.+h*3.6,0.,1.),3.));
-   sea+=vec3(.33,.29,.22)*smoothstep(-.013,0.,h);
-   // Two scales of filtered slopes. Undo the fine tile rotation before lighting.
-   vec2 slope=(hills.ba-.502)+.78*mat2(.8,-.6,.6,.8)*(stone.ba-.502);
+   vec4 stone=textureLod(ridges,tile*2.,max(0.,log2(2120.*px)));
+   float ridge=hills.r-.4;
+   float spine=stone.r-.4;
+   h+=ridge*.117+spine*.039;
+   float peaks=textureLod(ridges,uv*vec2(7.,3.5)+vec2(.522,.306),lod).r;
+   float massif=smoothstep(0.,.26,h);
+   float height=h*230.+massif*(h*h*890.+pow(peaks,3.)*1130.+ridge*195.+spine*70.);
+   terrainHeight=height;
+   float land=smoothstep(-1.,1.,height);
+   vec3 sea=mix(vec3(.022,.152,.34),vec3(.065,.63,.71),exp(min(0.,height*.06)));
+   sea+=.24*exp(-abs(height)*.4);
+   // Shading follows the same relief scales used on the ground.
+   vec2 slope=(hills.ba-.502)+.52*(stone.ba-.502);
    vec2 stepUV=vec2(1./2048.,1./1024.);
    vec2 base=vec2(textureLod(terrain,uv+vec2(stepUV.x,0.),lod).r,
                   textureLod(terrain,uv+vec2(0.,stepUV.y),lod).r)-field.rr;
-   slope=(slope*3.65+base*10.)*(.26+.74*massif);
-   vec3 normal=normalize(n-vec3(slope,0.));
+   slope=(slope*1.23+base*9.)*(.21+.79*massif);
+   vec3 normal=normalize(mix(n,vec3(0.,0.,1.),region)-vec3(slope,0.));
    float hillshade=clamp(1.+1.23*(dot(normal,light)-d),.27,1.64);
+   vec3 soil=terrainColor(height,1.-normalize(vec3(slope,1.)).z,wet,abs(uv.y-.5),0.);
    vec3 bed=mix(sea,soil*hillshade,land);
-   ground.rgb=mix(ground.rgb,mix(bed,vec3(.88,.94,.99)*hillshade,ice),detail);
-   ocean=mix(ocean,(1.-land)*(1.-ice),detail);
+   ground.rgb=mix(ground.rgb,bed,detail);
+   ocean=mix(ocean,1.-land,detail);
+   moon=mix(moon,nightLand(soil,normal.xzy,sun),land);
    // Clouds project toward the center above the surface. Shadows track the sun.
    vec2 offset=.0016*vec2(1.,2.)/max(.36,n.z);
    float upper=textureLod(globe,uv+wind-p*offset,lod).a;
@@ -93,27 +101,26 @@ void main(){
    local=1.-smoothstep(6850.+coast*1610.,9860.,length(m)+coast*480.);
  }
  if(local>0.){
-   vec4 data=textureLod(isles,m/20000.+.5,max(0.,log2(5120.*px)));
-   float h=dot(data.rg,vec2(65280.,255.))/24.-256.;
+   vec4 data=textureLod(isles,m/20000.+.5,max(1.35,log2(5120.*px)));
+   float h=mix(terrainHeight,dot(data.rg,vec2(65280.,255.))/24.-256.,local);
    vec2 slope=tan((data.ba*255.-128.)/80.);
    vec3 normal=normalize(vec3(slope,1.));
-   float high=smoothstep(100.,420.,h);
-   vec3 leaf=mix(vec3(.59,.75,.16),vec3(.15,.64,.22),high);
-   leaf=mix(leaf,vec3(.044,.44,.205),smoothstep(280.,880.,h));
-   vec3 soil=mix(leaf,vec3(.39,.286,.28),smoothstep(.18,.41,1.-normal.z+.075*high));
-   soil=mix(vec3(.90,.68,.32),soil,smoothstep(30.,137.,h));
-   soil=mix(soil,vec3(.94,.97,1.),smoothstep(1360.,1580.,h-410.*(1.-normal.z)));
+   vec3 soil=terrainColor(h,1.-normal.z,.32,abs(uv.y-.5),local);
+   local=smoothstep(0.,.20,local);
+   moon=mix(moon,mix(vec3(.012,.054,.149),nightLand(soil,normal.xzy,sun),step(0.,h)),local);
    float shade=clamp(.46+1.14*dot(normal,light),.26,1.43);
    vec3 water=mix(vec3(.019,.135,.31),vec3(.12,.72,.81),exp(min(h*.054,0.)));
    water+=.36*exp(-abs(h)*.16);
-   float land=smoothstep(-2.,2.,h);
+   float land=smoothstep(-1.,1.,h);
    ground.rgb=mix(ground.rgb,mix(water,soil*shade,land),local);
    ocean=mix(ocean,1.-land,local);
  }
+ clouds*=1.-.93*region;
+ shadow*=1.-region;
  vec2 weather=uv+wind;
  float curl=textureLod(ridges,weather*vec2(7.,4.),lod+1.).g;
  clouds=clamp(clouds*(.92+.38*curl),0.,1.);
- float glitter=pow(max(0.,dot(n,normalize(light+vec3(0.,0.,1.)))),55.);
+ float glitter=(1.-region)*pow(max(0.,dot(n,normalize(light+vec3(0.,0.,1.)))),55.);
  vec3 surface=ground.rgb*(1.-.41*shadow)+ocean*glitter*vec3(.79,.77,.66);
  surface=mix(surface,mix(vec3(.60,.71,.83),vec3(1.,.994,.95),.45+.55*curl),.97*clouds);
  vec3 twilight=mix(vec3(.99,.44,.23),vec3(1.06,1.025,1.),smoothstep(-.045,.35,d));
@@ -121,5 +128,6 @@ void main(){
  float rim=1.-n.z;
  lit+=blue*(.04+.56*rim*rim+.38*pow(rim,7.))*(.09+day);
  lit+=vec3(.83,.27,.06)*exp(-abs(d)*18.)*(.16+rim*.9);
+ lit=mix(lit,moon,region*(1.-smoothstep(-.19,.20,sun.y)));
  color=vec4(lit,1.);
 }

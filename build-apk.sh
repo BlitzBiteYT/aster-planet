@@ -19,8 +19,10 @@ native aarch64-linux-android arm64-v8a
 native armv7-linux-androideabi armeabi-v7a
 compiler=(javac)
 if [[ -n "${ECJ:-}" ]]; then compiler=(java -jar "$ECJ"); fi
-mkdir "$tmp/classes"
-"${compiler[@]}" -source 8 -target 8 -proc:none -bootclasspath "$ANDROID_JAR:$BT/core-lambda-stubs.jar" -d "$tmp/classes" android/Main.java
+mkdir "$tmp/classes" "$tmp/tests"
+"${compiler[@]}" -source 8 -target 8 -proc:none -bootclasspath "$ANDROID_JAR" -d "$tmp/tests" android/Zoom.java tests/ZoomTest.java
+java -ea -cp "$tmp/tests" space.aster.ZoomTest
+"${compiler[@]}" -source 8 -target 8 -proc:none -bootclasspath "$ANDROID_JAR:$BT/core-lambda-stubs.jar" -d "$tmp/classes" android/Main.java android/Zoom.java
 "$BT/d8" --min-api 23 --lib "$ANDROID_JAR" --output "$tmp" "$tmp"/classes/space/aster/*.class
 "$BT/aapt2" compile --dir android/res -o "$tmp/resources.zip"
 "$BT/aapt2" link -I "$ANDROID_JAR" --manifest android/AndroidManifest.xml -o "$tmp/base.apk" "$tmp/resources.zip"

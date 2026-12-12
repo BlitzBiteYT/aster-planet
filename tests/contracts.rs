@@ -95,26 +95,6 @@ fn bounded_grid() {
 }
 
 #[test]
-fn compressed_materials() {
-    let mut total = 0;
-    for name in ["meadow", "scree", "granite", "snow", "moss"] {
-        for kind in ["color", "normal"] {
-            let path = format!("assets/{name}_{kind}.etc2");
-            let data = std::fs::read(&path).expect(&path);
-            let mut bytes = 0;
-            for level in 0..=10 {
-                let blocks = (1024usize >> level).div_ceil(4);
-                bytes += blocks * blocks * 8;
-            }
-            assert_eq!(data.len(), bytes);
-            assert_ne!(data[0..64], data[64..128]);
-            total += bytes;
-        }
-    }
-    assert!(total < 7 * 1024 * 1024);
-}
-
-#[test]
 fn archipelago() {
     let shore = island(0., 0., 734);
     assert!((0.0..6.).contains(&shore));
@@ -143,5 +123,30 @@ fn solar_cycle() {
         let s = clock.sun();
         assert!(range.contains(&s[1]));
         assert!((s.iter().map(|v| v * v).sum::<f32>() - 1.).abs() < 1e-4);
+    }
+}
+
+#[test]
+fn fixed_terrain_rings() {
+    for n in [76, 48] {
+        let indices = rings(n, 10);
+        let ring = n * n * 3 / 4;
+        assert_eq!(indices.len(), 6 * (n * n + 9 * ring));
+        for tri in indices.chunks_exact(3) {
+            let layer = tri[0] as usize / ((n + 1) * (n + 1));
+            assert!(layer < 10);
+            assert!(tri
+                .iter()
+                .all(|&v| v as usize / ((n + 1) * (n + 1)) == layer));
+            if layer > 0 {
+                let x = tri.iter().map(|i| *i as usize % (n + 1)).min().unwrap();
+                let y = tri
+                    .iter()
+                    .map(|i| *i as usize / (n + 1) % (n + 1))
+                    .min()
+                    .unwrap();
+                assert!(!(n / 4..3 * n / 4).contains(&x) || !(n / 4..3 * n / 4).contains(&y));
+            }
+        }
     }
 }

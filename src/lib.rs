@@ -23,7 +23,7 @@ impl Camera {
         }
         use std::f32::consts::*;
         let turn = ((self.zoom - 40.) / 70.).clamp(0., 1.);
-        let speed = (self.descent().0 * 1.35 + 85.) / 100000.;
+        let speed = (self.descent().0 * 1.13 + 85.) / 100000.;
         let (sn, cs) = self.heading.sin_cos();
         let pan = if self.zoom <= 12. {
             2.5 / self.zoom
@@ -41,7 +41,7 @@ impl Camera {
     /// Clearance in metres and downward pitch in radians.
     pub fn descent(&self) -> (f32, f32) {
         let t = ((self.zoom.max(12.) / 12.).ln() / (512_f32 / 12.).ln()).clamp(0., 1.);
-        let eye = 2. * (9172_f32).powf(1. - t);
+        let eye = 2. * (9172_f32).powf(1. - t) * (12. / self.zoom).max(1.);
         let k = (t * 1.32).min(1.);
         let tilt = std::f32::consts::FRAC_PI_2 - 1.687 * k * k * (3. - 2. * k);
         (eye, tilt)
@@ -116,4 +116,23 @@ impl Solar {
         let (x, z) = bearing.sin_cos();
         [x * altitude.cos(), altitude.sin(), z * altitude.cos()]
     }
+}
+
+/// A filled center and a stack of square annuli. Each outer boundary
+/// coincides with the inner boundary of the next, twice-as-wide layer.
+pub fn rings(n: usize, levels: usize) -> Vec<u16> {
+    assert!(n % 4 == 0 && n > 0 && levels * (n + 1) * (n + 1) <= 65535);
+    let mut indices = Vec::new();
+    let base = grid(n);
+    let hole = n / 4..3 * n / 4;
+    for layer in 0..levels {
+        for (i, cell) in base.chunks_exact(6).enumerate() {
+            if layer != 0 && hole.contains(&(i % n)) && hole.contains(&(i / n)) {
+                continue;
+            }
+            let first = (layer * (n + 1) * (n + 1)) as u16;
+            indices.extend(cell.iter().map(|&v| v + first));
+        }
+    }
+    indices
 }
