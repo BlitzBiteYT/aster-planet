@@ -19,3 +19,10 @@
 2. Keep the orbital path through 12×. Continue to 512× with a perspective camera that follows local elevation, tilts toward the horizon and ends at 2 m clearance. Use horizontal drag to turn and vertical drag to travel near ground.
 3. Build a reusable indexed grid. Spread rows with distance to resolve the foreground, sample the existing elevation and ridge maps in the vertex shader and use depth testing for occlusion. Add local relief, a sky, atmospheric distance fade and ocean shading.
 4. Target 16.67 ms with bounded geometry, two surface draws and adaptive resolution. Inspect the actual frames, test both ARM builds and check the signing certificate before publishing. Verify on-device performance separately.
+
+## 0.4 • Material and lighting overhaul
+
+1. Save the current camera views. Test near-field texture contrast, lighting range, stability on reset, and complete GPU mip chains before changing the renderer.
+2. Replace repeated noise as the main ground material with tileable CC0 scans. Use grass and stones, gravel and fractured rock, with normal maps. Store offline ETC2 mipmaps so the phone does no texture decoding or downloading.
+3. Blend by slope, elevation and moisture. Add warm low sunlight, cool skylight, sediment and snow, perspective haze, illuminated cloud edges, water reflections and ripples. Revisit orbital lighting and the atmospheric limb.
+4. Keep the mesh and resolution fallback. Check the same views plus the ocean, ice and reduced settings, build the signed ARM update, compare certificates and verify the private GitHub download. Measure FPS separately on hardware.
