@@ -24,6 +24,8 @@ mkdir "$tmp/classes" "$tmp/tests"
 java -ea -cp "$tmp/tests" space.aster.ZoomTest
 "${compiler[@]}" -source 8 -target 8 -proc:none -bootclasspath "$ANDROID_JAR:$BT/core-lambda-stubs.jar" -d "$tmp/classes" android/Main.java android/Zoom.java
 "$BT/d8" --min-api 23 --lib "$ANDROID_JAR" --output "$tmp" "$tmp"/classes/space/aster/*.class
+mkdir -p "$tmp/assets"
+python3 tools/thunder.py "$tmp/assets/thunder.wav"
 "$BT/aapt2" compile --dir android/res -o "$tmp/resources.zip"
 manifest=android/AndroidManifest.xml
 apk="$dir/Aster.apk"
@@ -32,10 +34,10 @@ if [[ "${SIDE_BY_SIDE:-0}" == 1 ]]; then
  manifest="$tmp/AndroidManifest.xml"
  sed -e 's/package="space.aster"/package="space.aster.preview"/' \
      -e 's/android:name=".Main"/android:name="space.aster.Main"/' \
-     -e 's/android:label="Aster"/android:label="Aster 0.8"/' android/AndroidManifest.xml > "$manifest"
+     -e 's/android:label="Aster"/android:label="Aster 0.9"/' android/AndroidManifest.xml > "$manifest"
  apk="$dir/Aster-preview.apk"
 fi
-"$BT/aapt2" link -I "$ANDROID_JAR" --manifest "$manifest" -o "$tmp/base.apk" "$tmp/resources.zip"
+"$BT/aapt2" link -A "$tmp/assets" -0 wav -I "$ANDROID_JAR" --manifest "$manifest" -o "$tmp/base.apk" "$tmp/resources.zip"
 (cd "$tmp" && zip -q base.apk classes.dex lib/*/*.so)
 "$BT/zipalign" -P 16 4 "$tmp/base.apk" "$tmp/aligned.apk"
 if [[ ! -f "$dir/debug.p12" ]]; then

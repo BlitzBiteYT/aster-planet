@@ -1,3 +1,5 @@
+uniform vec4 storm,front;
+uniform highp sampler2D cloudsTex;
 uniform vec4 passInfo;
 out float shade;
 out vec3 terrainSlope;
@@ -59,5 +61,10 @@ void main(){
       horizon=max(horizon,(decode(occ)-biome.z-6.)/stepM);
     }
     shade=mix(.19,1.,smoothstep(horizon-.13,horizon+.085,sun.y));
+ }
+ if(abs(front.w)>.5 && storm.x>.1 && sun.y>0.){
+    vec2 uvCloud=(m+sun.xz*1980.)/12566.37+front.z*vec2(3.,1.)/360.;
+    float bank=textureLod(cloudsTex,uvCloud,1.).r;
+    shade*=1.-.38*smoothstep(.85,1.02,bank+storm.x*.72);
  }
 }

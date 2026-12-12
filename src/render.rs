@@ -3,7 +3,10 @@ use super::*;
 mod display;
 #[path = "surface.rs"]
 mod surface;
+#[path = "weather.rs"]
+mod weather;
 use std::{cell::RefCell, ffi::c_void};
+use weather::Air;
 #[link(name = "GLESv2")]
 extern "C" {
     fn glCreateShader(kind: u32) -> u32;
@@ -47,6 +50,8 @@ struct Engine {
     surface: surface::Surface,
     cam: Camera,
     budget: Budget,
+    weather: weather::Weather,
+    air: [i32; 2],
     time: f32,
     screen: i32,
     pose: i32,
@@ -108,6 +113,7 @@ unsafe extern "system" fn Java_space_aster_Main_init(_: Ptr, _: Ptr) -> i32 {
     STATE.with_borrow_mut(|e| {
         e.display = display::Display::default();
         e.orbit = program;
+        e.air = Air::slots(program);
         e.screen = glGetUniformLocation(program, c"screen".as_ptr().cast());
         e.light = glGetUniformLocation(program, c"sun".as_ptr().cast());
         e.pose = glGetUniformLocation(program, c"pose".as_ptr().cast());
@@ -149,6 +155,14 @@ unsafe extern "system" fn Java_space_aster_Main_init(_: Ptr, _: Ptr) -> i32 {
             include_bytes!(concat!(env!("OUT_DIR"), "/climate")).as_slice(),
         ),
         (
+            4,
+            c"cloudsTex",
+            512,
+            512,
+            RG,
+            include_bytes!(concat!(env!("OUT_DIR"), "/clouds")).as_slice(),
+        ),
+        (
             5,
             c"isles",
             1024,
@@ -166,7 +180,7 @@ unsafe extern "system" fn Java_space_aster_Main_init(_: Ptr, _: Ptr) -> i32 {
         glGenTextures(1, &mut id);
         glBindTexture(TEX, id);
         glTexParameteri(TEX, 0x2801, 0x2703);
-        if unit != 2 {
+        if unit != 2 && unit != 4 {
             glTexParameteri(TEX, 0x2803, 0x812f);
         }
         glTexImage2D(
@@ -241,6 +255,7 @@ unsafe extern "system" fn Java_space_aster_Main_frame(
             }
             e.time = (e.time + ms.min(50.) * 0.000002) % 1.;
         }
+        let air = e.weather.tick(&e.cam, ms, reset, e.budget.percent);
         let target = e.display.begin(w, h, e.budget.percent);
         let (w, h) = (target.w, target.h);
         glViewport(0, 0, w, h);
@@ -248,6 +263,7 @@ unsafe extern "system" fn Java_space_aster_Main_frame(
         let sun = e.solar.sun();
         if e.cam.zoom < 8. {
             glUseProgram(e.orbit);
+            air.bind(e.air);
             glUniform3f(e.light, sun[0], sun[1], sun[2]);
             glUniform3f(e.screen, w as f32, h as f32, e.cam.zoom);
             let (s, c) = e.cam.pitch.sin_cos();
@@ -256,7 +272,7 @@ unsafe extern "system" fn Java_space_aster_Main_frame(
         }
         if e.cam.zoom > 6. {
             e.surface
-                .draw(&e.cam, &target, e.budget.percent, e.time, sun);
+                .draw(&e.cam, &target, e.budget.percent, e.time, sun, air);
         }
         e.display.present(&target)
     })

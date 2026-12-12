@@ -1,5 +1,7 @@
 #version 300 es
 precision highp float;
+uniform vec4 storm,front;
+uniform highp sampler2D cloudsTex;
 uniform vec4 sky;
 uniform vec4 angles;
 uniform vec3 sun;
@@ -25,6 +27,7 @@ void main(){
  zenith=mix(zenith,vec3(.009,.145,.172),twilight*.68);
  vec3 air=mix(zenith,horizon,exp(-h*4.1));
  air+=vec3(.16,.147,.071)*pow(dotSun,8.)*day;
+ if(day<.98){
  // Sparse, stable star positions on the celestial sphere.
  vec2 grid=vec2(atan(ray.x,ray.z),asin(ray.y))*76.;
  vec2 cell=floor(grid);
@@ -32,15 +35,45 @@ void main(){
  vec2 jitter=vec2(hash(cell+8.),hash(cell-4.))*.6+.2;
  float star=1.-smoothstep(.027,.204,length(fract(grid)-jitter));
  air+=mix(vec3(.68,.86,1.),vec3(1.,.79,.63),hash(cell-19.))*star*smoothstep(.941,1.,s)*(.105+1.18*(1.-day))*smoothstep(.0,.15,h);
- // Sparse high-altitude brush strokes.
- vec2 cloudUV=ray.xz/(h+.17)*vec2(.042,.09)+vec2(wind,.23);
- float cirrus=texture(ridges,cloudUV).g;
- air=mix(air,vec3(1.,.95,.79),smoothstep(.70,.88,cirrus)*.105*day*smoothstep(.03,.23,h));
+ }
  float disc=1.-smoothstep(.99935,.99952,dotSun);
  float corona=.20*pow(dotSun,95.)+.54*pow(dotSun,668.);
  air+=vec3(1.,.81,.41)*corona*smoothstep(-.14,.04,sun.y);
  float luna=max(0.,dot(ray,-sun));
  air+=vec3(.35,.65,1.)*(.29*pow(luna,90.)+.50*pow(luna,510.))*(1.-day);
  air=mix(air,vec3(.81,.93,1.),smoothstep(.9992,.99938,luna)*(1.-day));
- color=vec4(mix(air,vec3(1.,.998,.9),1.-disc),1.);
+ air=mix(air,vec3(1.,.998,.9),1.-disc);
+ if(storm.x>0.){
+    // Perspective projection onto a moving cloud deck with a softer upper layer.
+    vec2 uv=(front.xy+ray.xz*(1980./(h+.102)))/vec2(12566.37,12566.37)
+             +front.z*vec2(3.,1.)/360.;
+    vec2 bank=texture(cloudsTex,uv).rg;
+    float detail=abs(front.w)>.5?texture(cloudsTex,uv*3.-front.z/90.).r:.5;
+    float mass=bank.x+.34*(detail-.5);
+    float density=smoothstep(.85,1.02,mass+storm.x*.72);
+    float rim=smoothstep(.08,.31,bank.x-bank.y);
+    vec3 base=mix(vec3(.49,.645,.79),vec3(.94,.966,.97),.31+rim*.69);
+    base=mix(base,vec3(.89,.48,.31)+rim*vec3(.11,.37,.23),twilight*.85);
+    base=mix(base,vec3(.12,.175,.28)+.29*bank.y,storm.y*.93);
+    base*=.19+.81*day;
+    air=mix(air,base,density*smoothstep(.005,.12,h));
+    air=mix(air,vec3(.39,.51,.66)*(.24+.76*day),storm.y*.28);
+ }
+ vec3 haze=vec3(.68,.765,.825)*(.24+.76*day);
+ air=mix(air,haze,storm.z*exp(-h*2.6));
+ if(storm.w>0.){
+    float cycle=floor(front.z/9.);
+    float az=atan(ray.x,ray.z);
+    float target=.54+1.4*sin(cycle*17.);
+    float dx=atan(sin(az-target),cos(az-target));
+    float bend=.045*sin(h*36.)+.013*sin(h*117.)+.006*sin(h*271.);
+    float bolt=abs(dx-bend);
+    float fork=abs(dx-bend*.66-(.32-h)*.56);
+    float width=max(.002,1.4/sky.y);
+    float core=1.-smoothstep(width*.36,width,bolt);
+    core+=.77*(1.-smoothstep(.0,width,fork))*smoothstep(.14,.22,h)*(1.-smoothstep(.31,.33,h));
+    air+=storm.w*vec3(.57,.72,1.)*(.095+.33*exp(-abs(dx)*6.)+
+        (1.7*core+.43*exp(-bolt*85.))*(1.-smoothstep(.46,.58,h)));
+ }
+ color=vec4(air,1.);
 }

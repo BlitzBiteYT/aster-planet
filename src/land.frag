@@ -1,3 +1,5 @@
+uniform vec4 storm,front;
+uniform highp sampler2D cloudsTex;
 
 uniform highp sampler2D ridges;
 uniform highp sampler2D isles;
@@ -102,5 +104,15 @@ void main(){
  fog*=1.-smoothstep(1100.,11000.,view.z);
  surface=mix(surface,mist,fog);
  surface+=vec3(.92,.58,.22)*glow*pow(max(0.,dot(ray,sun)),14.)*.24*fog;
+ if(view.z>1600.){
+    float cover=storm.x;
+    if(front.w<0.) cover=.66-.34*cos(front.z*.06981317-dot(m,vec2(.00034,.00016)));
+    float bank=textureLod(cloudsTex,m/12566.37+front.z*vec2(3.,1.)/360.,max(0.,log2(d/10000.))).r;
+    surface=mix(surface,vec3(.85,.9,.96)*(.19+.81*day),.56*smoothstep(1600.,3500.,view.z)*smoothstep(.85,1.02,bank+cover*.72));
+ }
+ float veil=storm.z*(1.-exp(-d*.0027))*(.42+.58*exp(-max(0.,height)*.0019));
+ surface*=1.-storm.y*.42;
+ surface=mix(surface,vec3(.68,.765,.825)*(.24+.76*day),veil);
+ surface+=vec3(.17,.205,.29)*storm.w;
  color=vec4(surface,morph);
 }

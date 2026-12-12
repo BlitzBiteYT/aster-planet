@@ -1,3 +1,4 @@
+uniform vec4 storm,front;
 layout(location=0) in vec3 point;
 layout(location=1) in vec4 face;
 layout(location=2) in vec4 root;
@@ -99,5 +100,8 @@ void main(){
  vec3 lit=base*(vec3(.34,.43,.52)+light*(.75*diffuse+.24*smoothstep(.12,.26,diffuse)))+vec3(.02,.025,.045);
  tint=vec4(mix(nightLand(base,n,sun),lit,day),1.);
  if(farTree)tint.rgb=mix(tint.rgb*.86,vec3(.43,.65,.78)*(.3+.7*day),smoothstep(90.,370.,d)*.26);
+ tint.rgb*=1.-storm.y*.42;
+ tint.rgb=mix(tint.rgb,vec3(.68,.765,.825)*(.24+.76*day),storm.z*(1.-exp(-d*.0027)));
+ tint.rgb+=vec3(.17,.205,.29)*storm.w;
  if(shadow)tint=vec4(.055,.078,.13,(1.-point.y)*(.32+.38*day)*fade);
 }

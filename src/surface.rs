@@ -21,6 +21,11 @@ const BUFFER: u32 = 0x8893;
 #[derive(Default)]
 pub(super) struct Surface {
     land: u32,
+    rain: u32,
+    rain_size: i32,
+    rain_air: [i32; 2],
+    land_air: [i32; 2],
+    sky_air: [i32; 2],
     mirror: mirror::Mirror,
     pass: i32,
     land_sun: i32,
@@ -51,14 +56,19 @@ impl Surface {
                 include_str!("land.frag")
             ),
         );
+        self.rain = program(include_str!("rain.vert"), include_str!("rain.frag"));
         self.sky = program(VERT, include_str!("sky.frag"));
-        if !self.scatter.init() || self.land == 0 || self.sky == 0 {
+        if self.rain == 0 || !self.scatter.init() || self.land == 0 || self.sky == 0 {
             return false;
         }
         let loc = |id, name: &std::ffi::CStr| glGetUniformLocation(id, name.as_ptr().cast());
         if !self.mirror.init() {
             return false;
         }
+        self.land_air = Air::slots(self.land);
+        self.sky_air = Air::slots(self.sky);
+        self.rain_air = Air::slots(self.rain);
+        self.rain_size = loc(self.rain, c"sky");
         self.pass = loc(self.land, c"passInfo");
         self.land_sun = loc(self.land, c"sun");
         self.sky_sun = loc(self.sky, c"sun");
@@ -99,6 +109,7 @@ impl Surface {
         percent: i32,
         time: f32,
         sun: [f32; 3],
+        air: Air,
     ) {
         let (w, h) = (target.w as f32, target.h as f32);
         let light = |loc| glUniform3f(loc, sun[0], sun[1], sun[2]);
@@ -140,6 +151,7 @@ impl Surface {
         };
         set_origin(self.origin);
         glUniform4f(self.angles, s, c, sn, cs);
+        air.bind(self.land_air);
         glUniform1f(self.land_time, time);
         glUniform1f(self.morph, a * a * (3. - 2. * a));
         light(self.land_sun);
@@ -183,18 +195,31 @@ impl Surface {
             [s, c, sn, cs],
             sun,
             time,
+            air,
             set_origin,
         );
         // Far-plane sky last so early depth rejection can skip covered fragments.
         if a >= 1. {
             glDepthFunc(0x0203); // LEQUAL
             glUseProgram(self.sky);
+            air.bind(self.sky_air);
             light(self.sky_sun);
             glUniform1f(self.sky_time, time);
             glUniform4f(self.sky_view, w, h, x, y);
             glUniform4f(self.sky_angles, s, c, sn, cs);
             glDrawArrays(4, 0, 3);
             glDepthFunc(0x0201); // LESS
+        }
+        if air.values[1] > 0.01 {
+            glDisable(DEPTH);
+            glEnable(BLEND);
+            glBlendFunc(0x302, 0x303);
+            glUseProgram(self.rain);
+            air.bind(self.rain_air);
+            glUniform4f(self.rain_size, w, h, 0., 0.);
+            glDrawArrays(4, 0, 3 * if high { 1152 } else { 512 });
+            glDisable(BLEND);
+            glEnable(DEPTH);
         }
     }
 }
