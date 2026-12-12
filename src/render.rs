@@ -1,0 +1,122 @@
+use super::*;
+use std::{cell::RefCell, ffi::c_void};
+#[link(name = "GLESv2")]
+extern "C" {
+    fn glCreateShader(kind: u32) -> u32;
+    fn glShaderSource(s: u32, n: i32, src: *const *const u8, len: *const i32);
+    fn glCompileShader(s: u32);
+    fn glAttachShader(p: u32, s: u32);
+    fn glDeleteShader(s: u32);
+    fn glCreateProgram() -> u32;
+    fn glLinkProgram(p: u32);
+    fn glGetProgramiv(p: u32, k: u32, v: *mut i32);
+    fn glUseProgram(p: u32);
+    fn glGetUniformLocation(p: u32, n: *const i8) -> i32;
+    fn glUniform3f(u: i32, x: f32, y: f32, z: f32);
+    fn glUniform4f(u: i32, x: f32, y: f32, z: f32, w: f32);
+    fn glGenTextures(n: i32, t: *mut u32);
+    fn glBindTexture(target: u32, t: u32);
+    fn glTexParameteri(target: u32, key: u32, v: i32);
+    fn glTexImage2D(
+        target: u32,
+        l: i32,
+        f: i32,
+        w: i32,
+        h: i32,
+        b: i32,
+        fmt: u32,
+        k: u32,
+        data: *const u8,
+    );
+    fn glGenerateMipmap(target: u32);
+    fn glViewport(x: i32, y: i32, w: i32, h: i32);
+    fn glDrawArrays(mode: u32, first: i32, n: i32);
+    fn glGetError() -> u32;
+}
+#[derive(Default)]
+struct Engine {
+    cam: Camera,
+    budget: Budget,
+    time: f32,
+    screen: i32,
+    pose: i32,
+}
+thread_local! {static STATE:RefCell<Engine>=RefCell::default();}
+type Ptr = *mut c_void;
+const VERT: &str = "#version 300 es
+void main(){
+ vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);
+ gl_Position=vec4(p*2.-1.,0.,1.);
+}";
+// The GLSurfaceView thread owns a fresh ES3 context on each creation.
+#[no_mangle]
+unsafe extern "system" fn Java_space_aster_Main_init(_: Ptr, _: Ptr) -> i32 {
+    let program = glCreateProgram();
+    for (k, source) in [(0x8b31, VERT), (0x8b30, include_str!("planet.frag"))] {
+        let s = glCreateShader(k);
+        glShaderSource(s, 1, &source.as_ptr(), &(source.len() as i32));
+        glCompileShader(s);
+        glAttachShader(program, s);
+        glDeleteShader(s);
+    }
+    glLinkProgram(program);
+    let mut ok = 0;
+    glGetProgramiv(program, 0x8b82, &mut ok);
+    if ok == 0 {
+        return 0;
+    }
+    glUseProgram(program);
+    STATE.with_borrow_mut(|e| {
+        e.screen = glGetUniformLocation(program, c"screen".as_ptr().cast());
+        e.pose = glGetUniformLocation(program, c"pose".as_ptr().cast());
+    });
+    let mut id = 0;
+    glGenTextures(1, &mut id);
+    const TEX: u32 = 0xde1;
+    glBindTexture(TEX, id);
+    glTexParameteri(TEX, 0x2801, 0x2701);
+    glTexParameteri(TEX, 0x2803, 0x812f);
+    let bytes = include_bytes!(concat!(env!("OUT_DIR"), "/map"));
+    glTexImage2D(
+        TEX,
+        0,
+        0x1908,
+        2048,
+        1024,
+        0,
+        0x1908,
+        0x1401,
+        bytes.as_ptr(),
+    );
+    glGenerateMipmap(TEX);
+    (glGetError() == 0) as i32
+}
+#[no_mangle]
+unsafe extern "system" fn Java_space_aster_Main_frame(
+    _: Ptr,
+    _: Ptr,
+    w: i32,
+    h: i32,
+    x: f32,
+    y: f32,
+    zoom: f32,
+    ms: f32,
+    reset: i32,
+) -> i32 {
+    STATE.with_borrow_mut(|e| {
+        e.budget.tick(ms);
+        if reset != 0 {
+            e.cam = Camera::default();
+            e.time = 0.;
+        } else {
+            e.cam.input(x, y, zoom);
+            e.time = (e.time + ms.min(50.) * 0.000002) % 1.;
+        }
+        glViewport(0, 0, w, h);
+        glUniform3f(e.screen, w as f32, h as f32, e.cam.zoom);
+        let (s, c) = e.cam.pitch.sin_cos();
+        glUniform4f(e.pose, e.cam.yaw, e.time, c, s);
+        glDrawArrays(4, 0, 3);
+        e.budget.percent
+    })
+}
