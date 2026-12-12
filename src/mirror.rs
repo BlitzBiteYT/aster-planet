@@ -51,8 +51,8 @@ impl Mirror {
         glClearColor(0., 0., 0., 0.);
         glClear(0x4100);
     }
-    pub(super) unsafe fn finish(&self, w: i32, h: i32) {
-        glBindFramebuffer(FB, 0);
+    pub(super) unsafe fn finish(&self, w: i32, h: i32, destination: u32) {
+        glBindFramebuffer(FB, destination);
         glViewport(0, 0, w, h);
         glBindTexture(TEX, self.texture);
     }

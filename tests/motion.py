@@ -15,7 +15,8 @@ def drift(a,b,yaw):
     t=-.11620367
     f=h/(2*.526)
     errors=[]
-    for x in range(245,862):
+    # Exclude the canopy overhanging the left edge of the beach.
+    for x in range(280,862):
         y=skyline(a,x)
         right=(x+.5-w/2)/f
         up=(y+.5-h/2)/f
@@ -33,7 +34,8 @@ def drift(a,b,yaw):
 a=capture('steady',action=6)
 turn=drift(a,capture('turned',x=-.22/3.5),.22)
 print("Rotation error in pixels, mean and p95",turn)
-s=a[1:w*4*42:4]
+# Check solid sand between the tufts and the foam, away from the rocks.
+s=bytes(a[4*(w*j+i)+1] for j in range(79,90) for i in range(266,354))
 grain=sum(abs(i-j) for i,j in zip(s,s[1:]))/len(s)
 print("Beach adjacent variation",grain)
 night=capture('moonlight',action=5)
@@ -46,9 +48,30 @@ up=capture('ascent',z=11/19)
 def light(x):
     return sum(x[1::4])/(w*h)
 print("Night handover",light(up),light(down))
+# Compare both geometry settings at the same raster size. Upscale the
+# full-detail reference with the same linear filter as the reduced frame.
+rw,rh=round(w*.55),round(h*.55)
+assert A.Java_space_aster_Main_frame(None,None,rw,rh,F(0),F(0),F(1),F(16),6)==100
+texture,fb=I(),I()
+G.glActiveTexture(0x84c7)
+G.glGenTextures(1,c.byref(texture))
+G.glBindTexture(0x0de1,texture)
+source=c.create_string_buffer(rw*rh*4)
+G.glReadPixels(0,0,rw,rh,0x1908,0x1401,source)
+G.glTexImage2D(0x0de1,0,0x8058,rw,rh,0,0x1908,0x1401,source)
+G.glGenFramebuffers(1,c.byref(fb))
+G.glBindFramebuffer(0x8ca8,fb)
+G.glFramebufferTexture2D(0x8ca8,0x8ce0,0x0de1,texture,0)
+G.glBlitFramebuffer(0,0,rw,rh,0,0,w,h,0x4000,0x2601)
+G.glBindFramebuffer(0x8ca8,0)
+reference=c.create_string_buffer(w*h*4)
+G.glReadPixels(0,0,w,h,0x1908,0x1401,reference)
+assert G.glGetError()==0
 for i in range(300):
     A.Java_space_aster_Main_frame(None,None,8,8,F(0),F(0),F(1),F(35),1)
-lod=drift(a,capture('fallback',action=6),0)
+fallback=capture('fallback',action=6)
+lod=drift(reference.raw,fallback,0)
+assert drift(a,fallback,0)[1] <= 2.5
 print("Budget skyline error",lod)
 assert turn[0]<.75 and turn[1]<1.75
 assert lod[1]<.1

@@ -42,6 +42,29 @@ assert 30 < A.Java_space_aster_Main_clearance(None,None) < 400
 capture('afterglow',action=4)
 capture('stars',action=5)
 
+# Turn inland and walk into the grove, then replay the exact same path.
+def inland():
+    capture('strand',action=6)
+    capture('west',x=.31)
+    capture('inland',x=.58)
+    return capture('grove',y=.75)
+
+grove=inland()
+assert inland()==grove
+# Look for green silhouettes against the upper sky, dark rock on the beach
+# and wind moving individual blades while the camera remains stationary.
+def pixel(frame,x,y):
+    i=4*(y*w+x)
+    return frame[i:i+3]
+assert sum(g>r*1.25 and g>b for x in range(930,w) for y in range(310,h)
+           for r,g,b in [pixel(grove,x,y)])>5000
+assert sum(max(pixel(day,x,y))<145 for x in range(205,245) for y in range(78,96))>30
+for _ in range(8):
+    A.Java_space_aster_Main_frame(None,None,w,h,F(0),F(0),F(1),F(16.67),0)
+wind=capture('breeze')
+assert sum(abs(a-b)>20 for a,b in zip(grove[1:w*4*85:4],wind[1:w*4*85:4]))>2500
+print("Grove replay, canopy, beach rock and moving grass passed")
+
 # Simulate sustained slow frames on an actual wide render and compare the
 # reflection against its source. The central dark summit should sit between
 # brighter reflected slopes at both mesh settings.

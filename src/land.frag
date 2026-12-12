@@ -80,7 +80,7 @@ void main(){
     surface=mix(sea,vec3(.96,.99,1.)*(.29+.71*day),clamp(foam+.15*bottom*breaks.g,0.,1.));
  }else{
     float slope=1.-n.y;
-    float beach=1.-smoothstep(6.+15.*island,23.+38.*island,height);
+    float beach=1.-smoothstep(1.3,8.5,height);
     vec3 base=terrainColor(height,slope,biome.y,abs(tex.y-.5),island);
     float diffuse=dot(n,sun);
     float direct=(.25*smoothstep(-.036,.088,diffuse)+.19*smoothstep(.46,.68,diffuse)+.56*max(0.,diffuse))*shade;

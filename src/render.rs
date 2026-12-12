@@ -1,4 +1,6 @@
 use super::*;
+#[path = "display.rs"]
+mod display;
 #[path = "surface.rs"]
 mod surface;
 use std::{cell::RefCell, ffi::c_void};
@@ -39,6 +41,7 @@ extern "C" {
 }
 #[derive(Default)]
 struct Engine {
+    display: display::Display,
     orbit: u32,
     solar: Solar,
     surface: surface::Surface,
@@ -54,7 +57,7 @@ type Ptr = *mut c_void;
 const VERT: &str = "#version 300 es
 void main(){
  vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);
- gl_Position=vec4(p*2.-1.,0.,1.);
+ gl_Position=vec4(p*2.-1.,1.,1.);
 }";
 unsafe fn program(vert: &str, frag: &str) -> u32 {
     let program = glCreateProgram();
@@ -102,6 +105,7 @@ unsafe extern "system" fn Java_space_aster_Main_init(_: Ptr, _: Ptr) -> i32 {
     }
     glUseProgram(program);
     STATE.with_borrow_mut(|e| {
+        e.display = display::Display::default();
         e.orbit = program;
         e.screen = glGetUniformLocation(program, c"screen".as_ptr().cast());
         e.light = glGetUniformLocation(program, c"sun".as_ptr().cast());
@@ -209,6 +213,8 @@ unsafe extern "system" fn Java_space_aster_Main_frame(
             }
             e.time = (e.time + ms.min(50.) * 0.000002) % 1.;
         }
+        let target = e.display.begin(w, h, e.budget.percent);
+        let (w, h) = (target.w, target.h);
         glViewport(0, 0, w, h);
         surface::background();
         let sun = e.solar.sun();
@@ -222,9 +228,9 @@ unsafe extern "system" fn Java_space_aster_Main_frame(
         }
         if e.cam.zoom > 6. {
             e.surface
-                .draw(&e.cam, w as f32, h as f32, e.budget.percent, e.time, sun);
+                .draw(&e.cam, &target, e.budget.percent, e.time, sun);
         }
-        e.budget.percent
+        e.display.present(&target)
     })
 }
 
