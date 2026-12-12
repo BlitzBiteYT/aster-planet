@@ -1,6 +1,7 @@
 mod world;
 pub use world::{bake, relief, ridge};
 pub struct Camera {
+    pub heading: f32,
     pub yaw: f32,
     pub pitch: f32,
     pub zoom: f32,
@@ -8,6 +9,7 @@ pub struct Camera {
 impl Default for Camera {
     fn default() -> Self {
         Self {
+            heading: 0.,
             yaw: 0.,
             pitch: 0.,
             zoom: 1.,
@@ -20,10 +22,42 @@ impl Camera {
             return;
         }
         use std::f32::consts::*;
-        self.yaw = (self.yaw - x.clamp(-10., 10.) * 2.5 / self.zoom + PI).rem_euclid(TAU) - PI;
-        self.pitch = (self.pitch + y * 2.5 / self.zoom).clamp(-FRAC_PI_2, FRAC_PI_2);
-        self.zoom = (self.zoom * z).clamp(1., 12.);
+        let turn = ((self.zoom - 40.) / 70.).clamp(0., 1.);
+        let speed = (self.descent().0 * 1.35 + 35.) / 100000.;
+        let (sn, cs) = self.heading.sin_cos();
+        let pan = if self.zoom <= 12. {
+            2.5 / self.zoom
+        } else {
+            speed
+        };
+        let east = -x.clamp(-10., 10.) * (1. - turn) * pan + y * turn * sn * speed;
+        let north = y * pan * (1. - turn + turn * cs);
+        self.heading = (self.heading - x * turn * 3.5).rem_euclid(TAU);
+        let scale = 1. - turn + turn * self.pitch.cos().max(0.025);
+        self.yaw = (self.yaw + east / scale + PI).rem_euclid(TAU) - PI;
+        self.pitch = (self.pitch + north).clamp(-FRAC_PI_2, FRAC_PI_2);
+        self.zoom = (self.zoom * z).clamp(1., 512.);
     }
+    /// Clearance in metres and downward pitch in radians.
+    pub fn descent(&self) -> (f32, f32) {
+        let t = ((self.zoom.max(12.) / 12.).ln() / (512_f32 / 12.).ln()).clamp(0., 1.);
+        let eye = 2. * (9172_f32).powf(1. - t);
+        let k = (t * 1.32).min(1.);
+        let tilt = std::f32::consts::FRAC_PI_2 - 1.554 * k * k * (3. - 2. * k);
+        (eye, tilt)
+    }
+}
+pub fn grid(n: usize) -> Vec<u16> {
+    assert!(n <= 255);
+    let mut indices = Vec::with_capacity(n * n * 6);
+    for y in 0..n {
+        for x in 0..n {
+            let a = (y * (n + 1) + x) as u16;
+            let b = a + n as u16 + 1;
+            indices.extend([a, b, a + 1, a + 1, b, b + 1]);
+        }
+    }
+    indices
 }
 pub struct Budget {
     pub percent: i32,
@@ -45,7 +79,7 @@ impl Budget {
         self.total += ms.min(50.);
         if self.count >= 90 {
             let avg = self.total / self.count as f32;
-            if avg > 18. {
+            if avg > 17.2 {
                 self.percent = (self.percent - 15).max(55)
             } else if avg < 16.95 {
                 self.percent = (self.percent + 10).min(100)
