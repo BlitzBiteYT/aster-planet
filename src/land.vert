@@ -1,6 +1,7 @@
 uniform vec4 passInfo;
 out float shade;
 out vec3 terrainSlope;
+out vec3 climate;
 void main(){
  int stride=int(view.w)+1;
  int layer=gl_VertexID/(stride*stride);
@@ -31,6 +32,7 @@ void main(){
  uv.x=fract(uv.x);
  uv.y=clamp(uv.y,.0005,.9995);
  biome=elevationAndSlope(uv,terrainSlope);
+ climate=climateAt(uv,biome.y,terrainSlope.z);
  float bend=dot(offset,offset)/200000.;
  float signY=passInfo.z>.5?-1.:1.;
  float y=signY*biome.z-camera-bend-eye;

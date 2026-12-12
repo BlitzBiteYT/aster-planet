@@ -211,6 +211,78 @@ pub fn island(x: f32, z: f32, seed: u32) -> f32 {
     let h = h
         .min(lake(-3560., -3080., 365., 504.))
         .min(lake(-3190., -2360., 172., 310.));
+    // Carve an ice basin and furnace, and terrace the dry southern massif.
+    let basin = |cx, cz, rx, rz| {
+        let a: f32 = (x - cx) / rx;
+        let b: f32 = (z - cz) / rz;
+        ((a.hypot(b) - 1.) + rough * 0.1) * 435.
+    };
+    let mut h = h;
+    // Feather the excavation back into the mountain without a square cutoff.
+    for (cx, cz, rx, rz, depth) in [
+        (5660., 3320., 480., 320., 0.14),
+        (4920., -1050., 560., 445., 0.52),
+    ] {
+        let t = ((1650. - (x - cx).hypot(z - cz)) / 850.).clamp(0., 1.);
+        if t > 0. {
+            h = mix(
+                h,
+                h.min(basin(cx, cz, rx, rz) * depth),
+                t * t * (3. - 2. * t),
+            );
+        }
+    }
+    // Serrated alpine ridge beyond the frozen lake.
+    for (cx, cz, r, top) in [
+        (5100., 4070., 550., 330.),
+        (5600., 4140., 490., 450.),
+        (5920., 4040., 380., 250.),
+        (6400., 4140., 510., 410.),
+    ] {
+        let t = (1. - (x - cx).hypot(z - cz) / r).max(0.);
+        h += t * (top + rough * 62. + fold * 54.);
+    }
+    let woodland = ((930. - (x + 5400.).hypot(z - 2940.)) / 520.).clamp(0., 1.);
+    h = mix(
+        h,
+        96. + rough * 14. + fold * 4.,
+        woodland * woodland * (3. - 2. * woodland),
+    );
+    // Broad sand floor and three wind-cut sandstone towers.
+    let valley = ((1260. - (x - 700.).hypot(z + 4410.)) / 670.).clamp(0., 1.);
+    let plateau = ((1950. - (x - 630.).hypot(z + 3960.)) / 780.).clamp(0., 1.);
+    h = mix(
+        h,
+        110. + (h - 110.) * 0.26,
+        plateau * plateau * (3. - 2. * plateau),
+    );
+    let mut floor = 112. + rough * 8. + fold * 3.;
+    for (cx, cz, r, top) in [
+        (560., -4200., 83., 139.),
+        (700., -4040., 112., 190.),
+        (970., -4140., 135., 117.),
+    ] {
+        let d = (x - cx).hypot(z - cz) + rough * 21. + fold * 9.;
+        floor += top * ((r - d) / (r * 0.36)).clamp(0., 1.);
+    }
+    h = mix(h, floor, valley * valley * (3. - 2. * valley));
+    let dry = ((1940. - (x - 400.).hypot(z + 3440.)) / 550.).clamp(0., 1.);
+    if dry > 0. && h > 15. {
+        let t = (h - 15.) / 90.;
+        let step = ((t.fract() - 0.58) * 4.).clamp(0., 1.);
+        h = mix(
+            h,
+            15. + 90. * (t.floor() + step * step * (3. - 2. * step)),
+            dry * 0.86,
+        );
+    }
+    // Low rolling savanna, with the eastern ridge left standing.
+    let plain = ((1450. - (x - 3410.).hypot(z + 4960.)) / 680.).clamp(0., 1.);
+    let h = mix(
+        h,
+        45. + rough * 7. + fold * 2.,
+        plain * plain * (3. - 2. * plain),
+    );
     // A sheltered strand, curving around the point where the camera first lands.
     let strand = 0.080 * (6.7 - z - 0.33 * x + 0.003 * x * x);
     let shore = strand + rough * 2. * ((x.abs() + z.abs()) / 120.).min(1.);
@@ -246,6 +318,36 @@ pub fn archipelago(size: usize, seed: u32) -> Vec<u8> {
                     idx + size * usize::from(j + 1 < size),
                 ),
             ]);
+        }
+    }
+    out
+}
+
+// Local microclimates, sampled by the terrain, map and streamed vegetation.
+// Red = temperature, green = aridity, blue = geothermal activity.
+pub fn climate(size: usize, seed: u32) -> Vec<u8> {
+    let mut out = Vec::with_capacity(size * size * 4);
+    for j in 0..size {
+        for i in 0..size {
+            let metre = |k: usize| ((k as f32 + 0.5) / size as f32 - 0.5) * 20000.;
+            let (x, z) = (metre(i), metre(j));
+            let border = fbm([x / 1100., z / 1100., 0.4], 1., seed ^ 93, 4) * 185.;
+            let mut field = [0.64, 0.32, 0.];
+            for (cx, cz, radius, target) in [
+                (0., 0., 1100., [0.98, 0.12, 0.]),
+                (-5500., 4150., 2050., [0.36, 0.16, 0.]),
+                (3880., -5200., 2250., [0.9, 0.62, 0.]),
+                (400., -3400., 2160., [0.97, 0.97, 0.]),
+                (5850., 3810., 2160., [0.04, 0.22, 0.]),
+                (4900., -900., 2010., [0.74, 0.38, 1.]),
+            ] {
+                let t = ((radius + border - (x - cx).hypot(z - cz)) / 650.).clamp(0., 1.);
+                for k in 0..3 {
+                    field[k] = mix(field[k], target[k], t * t * (3. - 2. * t));
+                }
+            }
+            out.extend(field.map(|v| (v * 255.).round() as u8));
+            out.push(255);
         }
     }
     out

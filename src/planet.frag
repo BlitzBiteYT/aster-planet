@@ -81,7 +81,7 @@ void main(){
    slope=(slope*1.23+base*9.)*(.21+.79*massif);
    vec3 normal=normalize(mix(n,vec3(0.,0.,1.),region)-vec3(slope,0.));
    float hillshade=clamp(1.+1.23*(dot(normal,light)-d),.27,1.64);
-   vec3 soil=terrainColor(height,1.-normalize(vec3(slope,1.)).z,wet,abs(uv.y-.5),0.);
+   vec3 soil=terrainColor(height,1.-normalize(vec3(slope,1.)).z,climateAt(uv,wet,0.));
    vec3 bed=mix(sea,soil*hillshade,land);
    ground.rgb=mix(ground.rgb,bed,detail);
    ocean=mix(ocean,1.-land,detail);
@@ -105,11 +105,13 @@ void main(){
    float h=mix(terrainHeight,dot(data.rg,vec2(65280.,255.))/24.-256.,local);
    vec2 slope=tan((data.ba*255.-128.)/80.);
    vec3 normal=normalize(vec3(slope,1.));
-   vec3 soil=terrainColor(h,1.-normal.z,.32,abs(uv.y-.5),local);
+   vec3 climate=climateAt(uv,.32,local);
+   vec3 soil=terrainColor(h,1.-normal.z,climate);
    local=smoothstep(0.,.20,local);
    moon=mix(moon,mix(vec3(.012,.054,.149),nightLand(soil,normal.xzy,sun),step(0.,h)),local);
    float shade=clamp(.46+1.14*dot(normal,light),.26,1.43);
    vec3 water=mix(vec3(.019,.135,.31),vec3(.12,.72,.81),exp(min(h*.054,0.)));
+   water=waterBiome(water,m,climate,1.,.5);
    water+=.36*exp(-abs(h)*.16);
    float land=smoothstep(-1.,1.,h);
    ground.rgb=mix(ground.rgb,mix(water,soil*shade,land),local);

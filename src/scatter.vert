@@ -1,6 +1,7 @@
 layout(location=0) in vec3 point;
 layout(location=1) in vec4 face;
 layout(location=2) in vec4 root;
+layout(location=3) in vec4 site;
 uniform float wind;
 out vec4 tint;
 void main(){
@@ -10,19 +11,22 @@ void main(){
  float d=length(pos);
  vec2 uv=origin.xy+pos*origin.zw;
  vec3 slope;
- vec3 ground=elevationAndSlope(uv,slope);
- float h=ground.x;
- bool grass=face.w>2.5,tree=abs(face.w)<1.5,shadow=face.w<0.;
+ bool farTree=face.w>3.5;
+ bool grass=face.w==3.,tree=abs(face.w)<1.5||farTree,shadow=face.w<0.;
+ int kind=int(site.y);
+ float h=site.x,grade=site.z;
  gl_Position=vec4(2.,2.,2.,1.);
  tint=vec4(0.);
+ if(h< -900.){
+    h=elevationAndSlope(uv,slope).x;
+    grade=length(slope.xy);
+ }
  if(h<.035||h>1120.)return;
- if(slope.z>.5)slope.xy=(textureLod(isles,metres(uv)/20000.+.5,0.).ba*255.-128.)/80.;
- float grade=length(slope.xy);
- if(tree && (h<.16||h>720.||grade>.54||ground.y<-.24))return;
+ if(tree && (h<.16||h>875.||grade>.65))return;
  if(grass && (grade>.63||h>840.||h<.23|| (h<6. && b>.23+.11*h)))return;
  if(tall && (h<3.||d<5.))return;
- float range=tree?132.:(grass?(tall?34.:13.):48.);
- float ceiling=tree?100.:(grass?12.:36.);
+ float range=tree?(view.w>75.?360.:255.):(grass?(tall?34.:13.):48.);
+ float ceiling=tree?215.:(grass?12.:36.);
  float fade=(1.-smoothstep(grass?.56:.74,1.,d/range))*(1.-smoothstep(.6,1.,view.z/ceiling));
  float size=fade*(tree?.73+.75*b:(grass?.68+.66*a:.22+1.25*b*b));
  if(tall) size*=1.42*smoothstep(5.,12.,d);
@@ -46,23 +50,43 @@ void main(){
     base*=p.y<0.?.49:1.03;
     base=mix(base,vec3(.54,.74,.17),smoothstep(4.,13.,d)*.48);
     n=vec3(0.,1.,0.);
+    if(kind==5)base*=vec3(1.55,.94,.79);
+    if(kind==4)base*=vec3(.47,.71,1.15);
  }else{
     p.xz=rot*p.xz;
     n.xz=rot*n.xz;
     if(tree){
-        base=face.w<.5?vec3(.42,.22,.12):mix(vec3(.082,.46,.24),vec3(.54,.78,.135),a*a);
+        bool wood=face.w<.5||face.w==4.;
+        if(farTree){
+            if(kind==4){p.x*=1.-smoothstep(3.,6.6,p.y)*.88;p.y*=1.32;}
+            if(kind==5){p.x*=1.4;p.y=p.y>2.?3.+p.y*.38:p.y;}
+            if(kind==6){p.x*=.28;p.y*=.53;}
+            if(kind==3 && !wood)p.y=3.1+p.y*.46;
+            p.xz=p.x*vec2(angles.w,-angles.z);
+            n=vec3(.0,.47,-.88);
+        }
+        base=wood?vec3(.42,.22,.12):mix(vec3(.082,.46,.24),vec3(.54,.78,.135),a*a);
+        if(!wood){
+            if(kind==3){base=mix(vec3(.026,.44,.23),vec3(.47,.82,.15),a);n.y=abs(n.y);}
+            if(kind==4)base=mix(vec3(.035,.24,.194),vec3(.13,.55,.37),a);
+            if(kind==5)base=mix(vec3(.27,.43,.08),vec3(.68,.66,.11),a);
+            if(kind==6)base=vec3(.17,.53,.32);
+            if(kind==4 && h>480. && n.y>.24)base=vec3(.77,.87,.96);
+        }
         base*=.86+.32*max(n.y,0.)+.21*max(n.z,0.);
         p.y*=.82+.43*a;
         base+=vec3(.058,.095,.021)*smoothstep(2.8,5.,point.y);
     }else{
         base=mix(vec3(.29,.265,.32),vec3(.61,.49,.39),a);
+        if(kind==6)base=vec3(.77,.27,.14);
+        if(kind==8)base=vec3(.19,.15,.20);
         p.y*=.55+.85*a;
     }
  }
  p*=size;
- if(shadow)p.y=elevation(uv+p.xz*origin.zw).z-ground.z+.036;
+ if(shadow)p.y=elevation(uv+p.xz*origin.zw).z-h+.036;
  p.xz+=pos;
- p.y+=ground.z-elevation(origin.xy).z-view.z-dot(pos,pos)/200000.;
+ p.y+=h-elevation(origin.xy).z-view.z-dot(pos,pos)/200000.;
  float z=dot(p.xz,angles.zw);
  float x=dot(p.xz,vec2(angles.w,-angles.z));
  float depth=z*angles.y-p.y*angles.x;
@@ -74,5 +98,6 @@ void main(){
  vec3 light=mix(vec3(1.,.94,.8),vec3(1.,.68,.34),low);
  vec3 lit=base*(vec3(.34,.43,.52)+light*(.75*diffuse+.24*smoothstep(.12,.26,diffuse)))+vec3(.02,.025,.045);
  tint=vec4(mix(nightLand(base,n,sun),lit,day),1.);
+ if(farTree)tint.rgb=mix(tint.rgb*.86,vec3(.43,.65,.78)*(.3+.7*day),smoothstep(90.,370.,d)*.26);
  if(shadow)tint=vec4(.055,.078,.13,(1.-point.y)*(.32+.38*day)*fade);
 }
