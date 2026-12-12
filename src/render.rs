@@ -1,5 +1,3 @@
-#[path = "material.rs"]
-mod material;
 use super::*;
 #[path = "surface.rs"]
 mod surface;
@@ -49,6 +47,7 @@ struct Engine {
     time: f32,
     screen: i32,
     pose: i32,
+    light: i32,
 }
 thread_local! {static STATE:RefCell<Engine>=RefCell::default();}
 type Ptr = *mut c_void;
@@ -90,7 +89,14 @@ unsafe extern "system" fn Java_space_aster_Main_init(_: Ptr, _: Ptr) -> i32 {
     if !STATE.with_borrow_mut(|e| e.surface.init()) {
         return 0;
     }
-    let program = program(VERT, include_str!("planet.frag"));
+    let program = program(
+        VERT,
+        concat!(
+            "#version 300 es\nprecision highp float;\n",
+            include_str!("palette.glsl"),
+            include_str!("planet.frag")
+        ),
+    );
     if program == 0 {
         return 0;
     }
@@ -98,6 +104,7 @@ unsafe extern "system" fn Java_space_aster_Main_init(_: Ptr, _: Ptr) -> i32 {
     STATE.with_borrow_mut(|e| {
         e.orbit = program;
         e.screen = glGetUniformLocation(program, c"screen".as_ptr().cast());
+        e.light = glGetUniformLocation(program, c"sun".as_ptr().cast());
         e.pose = glGetUniformLocation(program, c"pose".as_ptr().cast());
     });
     const TEX: u32 = 0x0de1;
@@ -204,22 +211,18 @@ unsafe extern "system" fn Java_space_aster_Main_frame(
         }
         glViewport(0, 0, w, h);
         surface::background();
-        if e.cam.zoom < 17. {
+        let sun = e.solar.sun();
+        if e.cam.zoom < 8. {
             glUseProgram(e.orbit);
+            glUniform3f(e.light, sun[0], sun[1], sun[2]);
             glUniform3f(e.screen, w as f32, h as f32, e.cam.zoom);
             let (s, c) = e.cam.pitch.sin_cos();
             glUniform4f(e.pose, e.cam.yaw, e.time, c, s);
             glDrawArrays(4, 0, 3);
         }
-        if e.cam.zoom > 12. {
-            e.surface.draw(
-                &e.cam,
-                w as f32,
-                h as f32,
-                e.budget.percent,
-                e.time,
-                e.solar.sun(),
-            );
+        if e.cam.zoom > 6. {
+            e.surface
+                .draw(&e.cam, w as f32, h as f32, e.budget.percent, e.time, sun);
         }
         e.budget.percent
     })

@@ -29,7 +29,7 @@ pub(super) struct Surface {
     grass_angles: i32,
     grass_time: i32,
     sky: u32,
-    buffers: [u32; 3],
+    buffers: [u32; 2],
     view: i32,
     origin: i32,
     angles: i32,
@@ -43,7 +43,11 @@ impl Surface {
     pub(super) unsafe fn init(&mut self) -> bool {
         self.land = program(
             concat!(include_str!("heights.glsl"), include_str!("land.vert")),
-            include_str!("land.frag"),
+            concat!(
+                "#version 300 es\nprecision highp float;\n",
+                include_str!("palette.glsl"),
+                include_str!("land.frag")
+            ),
         );
         self.sky = program(VERT, include_str!("sky.frag"));
         self.grass = program(
@@ -80,14 +84,14 @@ impl Surface {
         glUseProgram(self.sky);
         glUniform1i(loc(self.sky, c"ridges"), 2);
         glUseProgram(self.land);
-        material::bind(self.land);
+
         glUniform1i(loc(self.land, c"isles"), 5);
         glUniform1i(loc(self.land, c"reflection"), 6);
         glUniform1i(loc(self.land, c"terrain"), 1);
         glUniform1i(loc(self.land, c"ridges"), 2);
-        glGenBuffers(3, self.buffers.as_mut_ptr());
-        for (buffer, n) in self.buffers.iter().zip([96, 160, 64]) {
-            let data = grid(n);
+        glGenBuffers(2, self.buffers.as_mut_ptr());
+        for (buffer, n) in self.buffers.iter().zip([76, 48]) {
+            let data = rings(n, 10);
             glBindBuffer(BUFFER, *buffer);
             glBufferData(
                 BUFFER,
@@ -110,17 +114,29 @@ impl Surface {
         let light = |loc| glUniform3f(loc, sun[0], sun[1], sun[2]);
         let (eye, tilt) = cam.descent();
         let (s, c) = tilt.sin_cos();
-        let turn = ((cam.zoom - 17.) / 30.).clamp(0., 1.);
+        let turn = ((cam.zoom - 17.) / 23.).clamp(0., 1.);
         let heading = (cam.heading + PI).rem_euclid(TAU) - PI;
         let (sn, cs) = (heading * turn).sin_cos();
         let approach = ((cam.zoom - 12.) / 24.).clamp(0., 1.);
-        let k = (0.66 - 0.134 * approach) / w.min(h);
+        // Match the orbital screen radius at 12x exactly.
+        let nadir = 100000. / (2. * 0.413 * 12. * 18344.);
+        let k = (nadir + (0.526 - nadir) * approach) / w.min(h);
         let (x, y) = (w * k, h * k);
-        let a = ((cam.zoom - 12.) / 5.).clamp(0., 1.);
+        let a = ((cam.zoom - 6.) / 2.).clamp(0., 1.);
         glEnable(DEPTH);
         glUseProgram(self.land);
         let high = percent > 75;
-        let n = if high { 160 } else { 96 };
+        // Both quality tiers draw the same terrain. Trim only the outer
+        // layers when they lie beyond the horizon.
+        let levels = if eye > 8000. {
+            10
+        } else if eye > 1200. {
+            9
+        } else {
+            8
+        };
+        let count = |n: i32, l: i32| 6 * n * n + (l - 1) * 6 * (n * n * 3 / 4);
+        let n = 76;
         glUniform4f(self.view, x, y, eye, n as f32);
         use std::f32::consts::*;
         let set_origin = |slot| {
@@ -142,10 +158,10 @@ impl Surface {
         if reflect {
             self.mirror.begin(divisor);
             glUniform4f(self.pass, w, h, 1., 0.);
-            let size = if high { 96 } else { 64 };
+            let size = 48;
             glUniform4f(self.view, x, y, eye, size as f32);
-            glBindBuffer(BUFFER, self.buffers[if high { 0 } else { 2 }]);
-            glDrawElements(4, size * size * 6, 0x1403, std::ptr::null_mut());
+            glBindBuffer(BUFFER, self.buffers[1]);
+            glDrawElements(4, count(size, 9), 0x1403, std::ptr::null_mut());
             self.mirror.finish(w as i32, h as i32);
             glUniform4f(self.view, x, y, eye, n as f32);
         }
@@ -176,8 +192,8 @@ impl Surface {
                 0.
             },
         );
-        glBindBuffer(BUFFER, self.buffers[high as usize]);
-        glDrawElements(4, n * n * 6, 0x1403, std::ptr::null_mut());
+        glBindBuffer(BUFFER, self.buffers[0]);
+        glDrawElements(4, count(n, levels), 0x1403, std::ptr::null_mut());
         glDisable(BLEND);
         if eye < 10. {
             glUseProgram(self.grass);

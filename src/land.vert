@@ -3,38 +3,55 @@ out float shade;
 out vec3 terrainSlope;
 void main(){
  int stride=int(view.w)+1;
- vec2 st=vec2(gl_VertexID%stride,gl_VertexID/stride)/view.w;
+ int layer=gl_VertexID/(stride*stride);
+ vec2 node=vec2(gl_VertexID%stride,(gl_VertexID/stride)%stride)-view.w*.5;
+ float cell=4.8828125*exp2(float(layer));
+ // The local height atlas is sampled at texel centres. Keep the lattice
+ // fixed in world space when yaw, field of view or altitude changes.
+ vec2 center=((origin.xy-.5)/origin.zw-9.765625)/cell;
+ vec2 index=floor(center)+node;
+ vec2 rel=index-center;
+ // Collapse odd vertices onto their parents at the outside edge. Even
+ // vertices then have exactly the same coordinates in adjacent rings.
+ float border=smoothstep(view.w*.393,view.w*.5-1.,max(abs(rel.x),abs(rel.y)));
+ vec2 offset=(rel-mod(index,2.)*border)*cell;
  float eye=view.z, down=angles.x, forward=angles.y;
- float back=eye*max(0.,view.y*down-forward)*1.7;
- float span=eye*1.8+28.;
- float range=max(14500.,eye*(view.y+2.));
- float z=span*(exp(st.y*log(1.+(range+back)/span))-1.)-back;
+ float x=dot(offset,vec2(angles.w,-angles.z));
+ float z=dot(offset,angles.zw);
+ // Whole rows behind the view need no height or shadow fetches. Leave a
+ // four-cell margin so partially visible triangles always have full data.
+ if(forward>abs(down)*view.y && z < -4.*cell){
+   gl_Position=vec4(x/view.x,z*down/view.y,z*forward,z*forward);
+   return;
+ }
  float camera=elevation(origin.xy).z;
- float width=(abs(z)*forward+(eye+min(camera,abs(z)*2.+eye))*abs(down)+min(1700.,abs(z)*.25)*abs(down)+2.)*view.x*1.12;
- float x=(st.x*2.-1.)*width;
- vec2 offset=mat2(angles.w,-angles.z,angles.z,angles.w)*vec2(x,z);
  tex=origin.xy+offset*origin.zw;
  vec2 uv=tex;
  if(uv.y<0.||uv.y>1.){uv.y=1.-abs(1.-abs(uv.y));uv.x+=.5;}
+ uv.x=fract(uv.x);
  uv.y=clamp(uv.y,.0005,.9995);
  biome=elevationAndSlope(uv,terrainSlope);
  float bend=dot(offset,offset)/200000.;
  float signY=passInfo.z>.5?-1.:1.;
- float y=(signY*biome.z-camera-bend)*morph-eye;
+ float y=signY*biome.z-camera-bend-eye;
  local=vec3(offset.x,y,offset.y);
  float depth=z*forward-y*down;
+ // Keep the regional projection on the same scale as the orbital map.
+ float regional=smoothstep(7300.,18344.,eye);
+ float projection=mix(depth,eye,regional);
  float nearZ=max(.24,eye*.022);
  // A square-root depth curve gives distant shores precision on D16.
- float clipZ=depth*(1.-2.*sqrt(nearZ/max(.01,depth)));
+ float clipZ=depth-2.*sqrt(nearZ*max(nearZ,depth));
+ clipZ=mix(clipZ,(depth-eye)*.00001*eye,regional);
  gl_Position=vec4(x/view.x,(z*down+y*forward)/view.y,
-   clipZ,depth);
+   clipZ,projection);
  // Sample skyline blockers along the moving light direction.
  shade=1.;
  vec2 m=metres(uv);
  if(terrainSlope.z>.5 && sun.y>-.04 && biome.x>0.){
     float horizon=-2.;
     for(int j=0;j<6;j++){
-      if(j==4 && (view.w<100. || passInfo.z>.5))break;
+      if(j==4 && passInfo.z>.5)break;
       float stepM=36.*exp2(float(j)*1.15);
       vec2 occ=textureLod(isles,(m+stepM*sun.xz)/20000.+.5,0.).rg;
       horizon=max(horizon,(decode(occ)-biome.z-6.)/stepM);

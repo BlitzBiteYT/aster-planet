@@ -1,6 +1,6 @@
 # Terrain scans
 
-All five source materials are [Poly Haven CC0 assets](https://polyhaven.com/license). The app bundles ETC2 RGB8 mip chains derived from their 1K diffuse and OpenGL normal JPEGs.
+All five source materials are [Poly Haven CC0 assets](https://polyhaven.com/license). The 0.4 and 0.5 apps bundled ETC2 RGB8 mip chains derived from their 1K diffuse and OpenGL normal JPEGs.
 
 | Layer | Original | Contributors |
 |---|---|---|

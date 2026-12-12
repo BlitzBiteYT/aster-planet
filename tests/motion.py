@@ -55,3 +55,21 @@ assert lod[1]<.1
 assert grain<.5
 assert sum(sea)/len(sea)>22
 assert abs(light(up)-light(down))<24
+
+# In the fixed nadir view the north shore should move in proportion to zoom.
+capture("reset",action=1)
+prev=1
+scales=[]
+for zoom in (6,7,8,10,12):
+    data=capture('rail'+str(zoom),z=zoom/prev)
+    distances=[]
+    for x in range(528,560):
+        def blue(y):
+            return data[4*(y*w+x)+2]-data[4*(y*w+x)+1]
+        sea_start=next(j for j in range(252,h) if blue(j)>10)
+        land_start=next(j for j in range(sea_start+1,h) if blue(j)<0)
+        distances.append(land_start-h//2)
+    scales.append(sorted(distances)[16]/zoom)
+    prev=zoom
+print('Shore distance per zoom',scales)
+assert max(scales)/min(scales)<1.12

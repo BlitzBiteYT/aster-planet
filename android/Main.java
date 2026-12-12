@@ -16,6 +16,7 @@ public final class Main extends Activity implements GLSurfaceView.Renderer {
     private static native int clearance();
     private static native int frame(int w,int h,float dx,float dy,float scale,float ms,int reset);
     private GLSurfaceView view;
+    private final Zoom zoom = new Zoom();
     private TextView stats;
     private final Object input = new Object();
     private float dx, dy, scale=1, lastX, lastY;
@@ -37,7 +38,6 @@ public final class Main extends Activity implements GLSurfaceView.Renderer {
         view.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->resize());
         setContentView(view);
         stats=new TextView(this);
-        stats.setTextColor(0xffb6e7fa);
         stats.setTextSize(11);
         stats.setLetterSpacing(0.09f);
         stats.setShadowLayer(5,0,1,0xff000000);
@@ -119,7 +119,7 @@ public final class Main extends Activity implements GLSurfaceView.Renderer {
             x=dx; y=dy; s=scale; r=reset;
             dx=dy=0; scale=1; reset=0;
         }
-        quality=frame(width,height,x,y,s,ms,r);
+        quality=frame(width,height,x,y,zoom.step(s,ms,r),ms,r);
         if(quality!=requested){requested=quality;view.post(this::resize);}
         if(start==0){ start=now; frames=0; }
         frames++;
