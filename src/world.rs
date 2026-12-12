@@ -84,3 +84,54 @@ pub fn bake(w: usize, h: usize, seed: u32) -> Vec<u8> {
     }
     out
 }
+
+/// RG8. Sea level at 128, moisture in green.
+pub fn relief(w: usize, h: usize, seed: u32) -> Vec<u8> {
+    let mut data = Vec::with_capacity(w * h * 2);
+    for j in 0..h {
+        let (y, r) = (((j as f32 + 0.5) / h as f32 - 0.5) * std::f32::consts::PI).sin_cos();
+        for i in 0..w {
+            let (x, z) = (((i as f32 + 0.5) / w as f32 - 0.5) * std::f32::consts::TAU).sin_cos();
+            let p = [x * r, y, z * r];
+            data.push((128. + height(p, seed) * 110.).round() as u8);
+            data.push((128. + fbm(p, 6., seed ^ 57, 5) * 80.).round() as u8);
+        }
+    }
+    data
+}
+
+// Wrap lattice indices before interpolation so both edges share gradients.
+fn tile(x: f32, y: f32, n: i32, seed: u32) -> f32 {
+    let (x, y) = (x * n as f32, y * n as f32);
+    let sample = |i, j| {
+        let a = (x.floor() as i32 + i as i32).rem_euclid(n);
+        let b = (y.floor() as i32 + j as i32).rem_euclid(n);
+        hash((a + b * 7919) as u32 + seed)
+    };
+    let ease = |t: f32| {
+        let f = t - t.floor();
+        f * f * (3. - 2. * f)
+    };
+    mix(
+        mix(sample(0, 0), sample(1, 0), ease(x)),
+        mix(sample(0, 1), sample(1, 1), ease(x)),
+        ease(y),
+    )
+}
+pub fn ridge(x: f32, y: f32) -> [u8; 2] {
+    let (x, y) = (x.rem_euclid(1.), y.rem_euclid(1.));
+    let a = x + 0.06 * tile(x, y, 4, 12) + 0.014 * tile(x, y, 17, 21);
+    let b = y + 0.06 * tile(x, y, 5, 34) + 0.014 * tile(x, y, 15, 76);
+    let (mut sum, mut weight, mut amp) = (0., 1., 0.48);
+    for i in 0..6 {
+        let r = 1. - tile(a, b, 8 << i, 234 + i * 139).abs();
+        let v = r * r * weight;
+        sum += v * amp;
+        weight = (v * 1.65 + 0.12).min(1.);
+        amp *= 0.56;
+    }
+    [
+        (sum * 255.) as u8,
+        (128. + tile(a, b, 31, 2345) * 86. + tile(x, y, 111, 457) * 39.) as u8,
+    ]
+}

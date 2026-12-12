@@ -4,11 +4,19 @@ Explore a seeded planet on Android 6+ with OpenGL ES 3.0 and an ARMv7 or ARM64 C
 
 <img src="docs/orbit.png" width="40%" alt="Orbit view"> <img src="docs/region.png" width="40%" alt="Regional view">
 
-Both images come from the native renderer on Mesa. Android adds the text overlay.
+### 12× comparison
+
+Version 0.1 on the left and 0.2 on the right, at the same coordinates.
+
+<img src="docs/previous.png" width="40%" alt="Old summit"> <img src="docs/summit.png" width="40%" alt="New summit">
+
+All images come from the native renderer on Mesa. Android adds the text overlay. At the center of these images, mean adjacent green-channel difference increased from 2.01 to 5.28 on a 0–255 scale. This measures local contrast in one region. It cannot measure FPS or distinguish detail from artifacts, so inspect the full images as well.
 
 ## Engine
 
-Rust owns the world, orbit camera, frame budget and GL rendering. Java forwards gestures and manages the Android surface. Change seed 734 in build.rs to bake another planet. Spherical noise generates a 2048 × 1024 RGBA atlas with shaded biomes in RGB and clouds in alpha. The GPU samples it in a single full-screen triangle with a separate cloud offset and extra detail at higher zoom. This is a spherical surface with baked relief. Zoom stops at regional scale and there is no ground traversal.
+Rust owns the world, orbit camera, frame budget and GL rendering. Java forwards gestures and manages the Android surface. Change seed 734 in build.rs to bake another planet. Spherical noise generates a 2048 × 1024 RGBA atlas with shaded biomes in RGB and clouds in alpha. The GPU samples it in a single full-screen triangle with a separate cloud offset and extra detail at higher zoom. This is a spherical surface with simulated relief. Zoom stops at regional scale and there is no ground traversal.
+
+At 1.35× the shader starts blending in a second 2048 × 1024 elevation and moisture atlas plus a 512 × 512 tile of ridges with wrapped slope data. At 3.9× the detailed surface fully replaces the base colors. The shader samples ridges at two scales, lights the slopes and separates moving cloud shadows from the cloud layer. At orbit these extra texture reads are skipped. The two new textures add about 6.7 MiB including mipmaps.
 
 ## Test and build on Linux x86-64
 
@@ -35,4 +43,4 @@ The plan and test commits precede implementation. Rust contracts cover seeded wo
 
 60 FPS is a device target. The renderer caps the surface at 850,000 pixels and adjusts each dimension between 55% and 100% of that capped size in response to 90-frame timing windows. The counter measures draw callbacks, which may differ from presented frames.
 
-To measure on an entry-level phone, set the display to 60 Hz, warm up for a minute, then record 60 seconds each at orbit and maximum zoom while dragging. Use Android System Trace FrameTimeline on Android 12+ to check presented FPS, missed deadlines and the 95th percentile frame time against 16.67 ms. Record phone model, OS and internal resolution. Repeat after five minutes to check thermal throttling. No physical phone result is available yet.
+To measure on an entry-level phone, set the display to 60 Hz, warm up for a minute, then record 60 seconds each at orbit and maximum zoom while dragging. Use Android System Trace FrameTimeline on Android 12+ to check presented FPS, missed deadlines and the 95th percentile frame time against 16.67 ms. Record phone model, OS and internal resolution. Repeat after five minutes to check thermal throttling. The reported phone baseline for 0.1 was 60–90 FPS on a 90 Hz display. Version 0.2 still needs a phone measurement.

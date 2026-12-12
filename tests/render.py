@@ -32,3 +32,17 @@ assert sum(b[1::4])>sum(a[1::4])
 assert draw("rotate",0.4,1,0)!=b
 assert draw("reset",0,1,1)==a
 print("EGL render, zoom, drag and reset passed")
+
+def contrast(pixels, stride):
+    # Mean absolute green-channel difference on the central mountain.
+    samples=[abs(pixels[i]-pixels[i+4*stride])
+             for y in range(240,560) for x in range(160,480)
+             for i in [4*(y*w+x)+1]]
+    return sum(samples)/len(samples)
+
+close=draw("summit",0,12,0)
+draw("home",0,1,1)
+assert draw("repeat",0,12,0)==close
+fine,medium=contrast(close,1),contrast(close,6)
+print("12x local contrast",fine,medium)
+assert fine>4 and medium>10

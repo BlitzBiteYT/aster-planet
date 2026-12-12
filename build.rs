@@ -7,4 +7,32 @@ fn main() {
         world::bake(2048, 1024, 734),
     )
     .unwrap();
+    let dir = std::path::PathBuf::from(std::env::var_os("OUT_DIR").unwrap());
+    std::fs::write(dir.join("relief"), world::relief(2048, 1024, 734)).unwrap();
+    let mut ridges = Vec::with_capacity(512 * 512 * 4);
+    for y in 0..512 {
+        for x in 0..512 {
+            ridges.extend(world::ridge(
+                (x as f32 + 0.5) / 512.,
+                (y as f32 + 0.5) / 512.,
+            ));
+        }
+    }
+    // Bake central differences before texture filtering, including the wrapped edges.
+    let height = |x: usize, y: usize| ridges[2 * ((y % 512) * 512 + x % 512)] as f32;
+    let mut normals = Vec::with_capacity(512 * 512 * 4);
+    for y in 0..512 {
+        for x in 0..512 {
+            let dx = height(x + 1, y) - height(x + 511, y);
+            let dy = height(x, y + 1) - height(x, y + 511);
+            let i = 2 * (y * 512 + x);
+            normals.extend([
+                ridges[i],
+                ridges[i + 1],
+                (128. + dx * 1.65) as u8,
+                (128. + dy * 1.65) as u8,
+            ]);
+        }
+    }
+    std::fs::write(dir.join("ridges"), normals).unwrap();
 }

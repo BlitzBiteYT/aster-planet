@@ -1,5 +1,5 @@
 mod world;
-pub use world::bake;
+pub use world::{bake, relief, ridge};
 pub struct Camera {
     pub yaw: f32,
     pub pitch: f32,
