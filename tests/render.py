@@ -1,0 +1,34 @@
+"""Exercise the shipped native entry points with a real ES context."""
+import ctypes as c, sys, os
+os.environ.setdefault("EGL_PLATFORM","surfaceless")
+E,G,A=map(c.CDLL,["libEGL.so.1","libGLESv2.so.2",sys.argv[1]])
+P,I,F=c.c_void_p,c.c_int,c.c_float
+def attrs(*args):
+    return (I*(len(args)+1))(*args,0x3038)
+for fn in (E.eglGetDisplay,E.eglCreatePbufferSurface,E.eglCreateContext):
+    fn.restype=P
+d=P(E.eglGetDisplay(None))
+assert E.eglInitialize(d,None,None)
+cfg,n=P(),I()
+assert E.eglChooseConfig(d,attrs(0x3033,1,0x3040,4,0x3024,8,0x3023,8,0x3022,8),c.byref(cfg),1,c.byref(n)) and n.value
+w,h=640,800
+s=P(E.eglCreatePbufferSurface(d,cfg,attrs(0x3057,w,0x3056,h)))
+ctx=P(E.eglCreateContext(d,cfg,None,attrs(0x3098,2)))
+assert E.eglMakeCurrent(d,s,s,ctx)
+assert A.Java_space_aster_Main_init(None,None)==1
+def draw(name,x,zoom,reset):
+    q=A.Java_space_aster_Main_frame(None,None,w,h,F(x),F(0),F(zoom),F(16.67),reset)
+    assert q==100
+    buf=c.create_string_buffer(w*h*4)
+    G.glReadPixels(0,0,w,h,0x1908,0x1401,buf)
+    assert G.glGetError()==0
+    pixels=buf.raw
+    assert max(pixels[::4])>140 and len(set(pixels[1::4]))>100
+    with open(name+".rgba","wb") as f: f.write(pixels)
+    return pixels
+a=draw("orbit",0,1,1)
+b=draw("region",0,5,0)
+assert sum(b[1::4])>sum(a[1::4])
+assert draw("rotate",0.4,1,0)!=b
+assert draw("reset",0,1,1)==a
+print("EGL render, zoom, drag and reset passed")
