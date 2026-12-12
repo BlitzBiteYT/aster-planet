@@ -96,6 +96,7 @@ unsafe extern "system" fn Java_space_aster_Main_init(_: Ptr, _: Ptr) -> i32 {
         VERT,
         concat!(
             "#version 300 es\nprecision highp float;\n",
+            include_str!("climate.glsl"),
             include_str!("palette.glsl"),
             include_str!("planet.frag")
         ),
@@ -138,6 +139,14 @@ unsafe extern "system" fn Java_space_aster_Main_init(_: Ptr, _: Ptr) -> i32 {
             512,
             RGBA,
             include_bytes!(concat!(env!("OUT_DIR"), "/ridges")).as_slice(),
+        ),
+        (
+            3,
+            c"climateMap",
+            256,
+            256,
+            RGBA,
+            include_bytes!(concat!(env!("OUT_DIR"), "/climate")).as_slice(),
         ),
         (
             5,
@@ -189,7 +198,7 @@ unsafe extern "system" fn Java_space_aster_Main_frame(
 ) -> i32 {
     STATE.with_borrow_mut(|e| {
         e.budget.tick(ms);
-        if matches!(reset, 1 | 6 | 7) {
+        if matches!(reset, 1 | 6..=12) {
             e.cam = Camera::default();
             e.solar = Solar::default();
             if reset == 6 {
@@ -202,6 +211,25 @@ unsafe extern "system" fn Java_space_aster_Main_frame(
                     heading: 0.44,
                 };
                 e.solar.select(1);
+            } else if reset >= 8 {
+                // Metres east/north, heading in radians. All tour stops are
+                // real locations on the same navigable planet.
+                let (east, north, heading) = [
+                    (-5400., 2880., 2.86),
+                    (3400., -4960., 2.15),
+                    (750., -4510., -0.12),
+                    (5660., 3130., -0.05),
+                    (4850., -1330., 0.42),
+                ][(reset - 8) as usize];
+                e.cam = Camera {
+                    yaw: east / 100000.,
+                    pitch: north / 100000.,
+                    heading,
+                    zoom: 512.,
+                };
+                if reset == 12 {
+                    e.solar.select(1);
+                }
             }
             e.time = 0.;
         } else {

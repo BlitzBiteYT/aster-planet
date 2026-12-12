@@ -52,3 +52,11 @@ The playtest shows a doubled coastline during the first pinch sequence, shape ch
 2. Keep the Android window at its layout-dependent pixel cap. Draw reduced frames into a reusable color/depth target, restore it after reflections, and scale to the entire window in the same GL frame. Keep the 100% path direct and report the actual internal resolution.
 3. Scatter seeded, faceted trees, boulders and wind-blown grass in world space. Sample the terrain under each cluster, vary silhouettes and colors, keep water clear and preserve sightlines across the starting bay. Use solid colors under the existing solar clock.
 4. Target 16.67 ms. Bound instance counts, reject distant and off-screen work, trim grass under load, and skip detail at altitude. Compare visual captures and render costs on Mesa, run the Rust, Java, EGL and APK checks and build both Android ABIs. Verify sustained 60 FPS separately on a phone.
+
+## 0.8 • Wild Worlds
+
+1. Give the planet a seeded climate field driven by latitude, elevation and moisture. Blend regional climates across the starting islands. Add tropical palms, evergreen forests, golden savanna, red sandstone mesas, an alpine ice basin and volcanic lava. Keep the shared solid palette across the regional map, terrain and objects.
+2. Stream world-space chunks of terrain samples and vegetation around the player. Generate the next ring on a worker, bound the cache and queues, and generate missing visible cells immediately on jumps. Preserve the continuous terrain rings and full-window presentation from 0.7.
+3. Batch instanced meshes by species, cull outside the camera, simplify distant trees to silhouettes and scale back distant detail with the existing 16.67 ms controller. Use the same seed for the world and placement. Add a long-press tour so each landscape is easy to visit.
+4. Test deterministic regeneration, cache limits, travel, biome contrast, skyline stability, light, resolution changes and both APK variants. Compare host timing to 0.7 and leave sustained Android performance for device testing.
+5. Verify signing continuity, publish a tagged GitHub prerelease with pinned downloads on android-builds and update the roadmap and contributor handoff on main.

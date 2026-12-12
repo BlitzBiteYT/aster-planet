@@ -18,7 +18,10 @@ extern "C" {
 }
 type Point = [f32; 3];
 type Vertex = [f32; 7];
-type Root = [f32; 4];
+// Position, rotation, variation, terrain height, biome, slope, reserved.
+type Root = [f32; 8];
+#[path = "stream.rs"]
+mod stream;
 
 fn triangle(dst: &mut Vec<Vertex>, a: Point, b: Point, c: Point, material: f32) {
     let sub = |p: Point| [p[0] - a[0], p[1] - a[1], p[2] - a[2]];
@@ -59,7 +62,7 @@ fn solid(dst: &mut Vec<Vertex>, sides: usize, material: f32, rings: &[[f32; 4]])
     }
 }
 
-fn meshes() -> (Vec<Vertex>, [i32; 4]) {
+fn meshes() -> (Vec<Vertex>, [i32; 9]) {
     let mut v = Vec::new();
     solid(
         &mut v,
@@ -132,8 +135,115 @@ fn meshes() -> (Vec<Vertex>, [i32; 4]) {
             3.,
         );
     }
+    let palm = v.len() as i32;
+    solid(
+        &mut v,
+        5,
+        0.,
+        &[
+            [0., -0.6, 0., 0.3],
+            [0.15, 2.3, 0., 0.2],
+            [0.9, 5.2, 0., 0.145],
+        ],
+    );
+    // Folded fronds droop from the crown in alternating tiers.
+    for i in 0..10 {
+        let (s, c) = (i as f32 * 2.4).sin_cos();
+        let leaf = |r: f32, y: f32, w: f32| [0.9 + c * r - w * s, y, s * r + w * c];
+        let top = i % 2 == 0;
+        let a = leaf(0., 5.1, 0.);
+        let b = leaf(1.4, if top { 6.25 } else { 5.55 }, 0.);
+        let t = leaf(
+            if top { 2.5 } else { 3.2 },
+            if top { 5.6 } else { 3.78 },
+            0.,
+        );
+        for sign in [-1., 1.] {
+            let edge = leaf(1.38, b[1] - 0.27, sign * 0.54);
+            triangle(&mut v, a, b, edge, 1.);
+            triangle(&mut v, b, t, edge, 1.);
+        }
+    }
+    solid(&mut v, 8, -1., &[[0., 0., 0., 0.], [0., 1., 0., 2.6]]);
+    let pine = v.len() as i32;
+    solid(&mut v, 5, 0., &[[0., -0.75, 0., 0.31], [0., 6., 0., 0.12]]);
+    for (y, r) in [(1.6, 2.2), (3.55, 1.85), (5.45, 1.42)] {
+        solid(
+            &mut v,
+            7,
+            1.,
+            &[
+                [0., y - 0.25, 0., 0.],
+                [0., y, 0., r],
+                [0., y + 3.65, 0., 0.],
+            ],
+        );
+    }
+    solid(&mut v, 8, -1., &[[0., 0., 0., 0.], [0., 1., 0., 2.75]]);
+    let acacia = v.len() as i32;
+    solid(
+        &mut v,
+        5,
+        0.,
+        &[
+            [0., -0.7, 0., 0.39],
+            [0.35, 2.6, 0., 0.23],
+            [-1.6, 4.5, 0., 0.12],
+        ],
+    );
+    solid(&mut v, 4, 0., &[[0.3, 2.2, 0., 0.21], [2.1, 4.2, 0., 0.12]]);
+    for (x, y, r) in [(-1.4, 4.65, 3.1), (1.8, 4.23, 2.56)] {
+        solid(
+            &mut v,
+            7,
+            1.,
+            &[
+                [x, y - 0.5, 0., 0.],
+                [x, y, 0., r],
+                [x, y + 0.84, 0., r * 0.6],
+                [x, y + 1., 0., 0.],
+            ],
+        );
+    }
+    solid(&mut v, 9, -1., &[[0., 0., 0., 0.], [0., 1., 0., 4.1]]);
+    let cactus = v.len() as i32;
+    solid(
+        &mut v,
+        6,
+        1.,
+        &[
+            [0., -0.45, 0., 0.29],
+            [0., 2.9, 0., 0.28],
+            [0., 3.2, 0., 0.],
+        ],
+    );
+    for (x, y) in [(-0.65, 1.85), (0.68, 2.4)] {
+        solid(
+            &mut v,
+            5,
+            1.,
+            &[
+                [0., 0.85, 0., 0.19],
+                [x, 1.14, 0., 0.21],
+                [x, y, 0., 0.19],
+                [x, y + 0.2, 0., 0.],
+            ],
+        );
+    }
+    solid(&mut v, 6, -1., &[[0., 0., 0., 0.], [0., 1., 0., 1.2]]);
+    let distant = v.len() as i32;
+    // Camera-facing trunk and faceted crown. No alpha texture or overdraw quad.
+    triangle(&mut v, [-0.38, -1., 0.], [0.38, -1., 0.], [0., 5., 0.], 4.);
+    for sign in [-1., 1.] {
+        let edge = [sign * 2.6, 4., 0.];
+        triangle(&mut v, [0., 2.4, 0.], edge, [0., 6.6, 0.], 5.);
+        triangle(&mut v, edge, [sign * 1.75, 5.94, 0.], [0., 6.6, 0.], 5.);
+    }
     let end = v.len() as i32;
-    (v, [0, rock, grass, end])
+    (
+        v,
+        [0, rock, grass, palm, pine, acacia, cactus, distant, end],
+    )
 }
 
 fn hash(x: i32, y: i32, seed: u32) -> u32 {
@@ -142,6 +252,7 @@ fn hash(x: i32, y: i32, seed: u32) -> u32 {
     h ^ (h >> 13)
 }
 
+#[derive(Clone, Copy, PartialEq)]
 struct View {
     position: [f32; 2],
     east_scale: f32,
@@ -149,66 +260,14 @@ struct View {
     half_width: f32,
 }
 
-impl View {
-    fn collect(&self, roots: &mut Vec<Root>, species: usize) {
-        roots.clear();
-        self.collect_layer(roots, species);
-        // Sparse tall grass beyond the near carpet shares its instance stream.
-        if species == 2 {
-            self.collect_layer(roots, 3);
-        }
-    }
-
-    fn collect_layer(&self, roots: &mut Vec<Root>, layer: usize) {
-        let (step, radius, margin, density) = [
-            (12., 132., 6., 0.56),
-            (4.8, 48., 2.5, 0.32),
-            (0.4, 13., 0.55, 0.86),
-            (1.65, 34., 1., 0.72),
-        ][layer];
-        let [sn, cs] = self.direction;
-        let [x, y] = self.position;
-        let cx = x / step;
-        let cy = y / step;
-        let rows = (radius / step).ceil() as i32;
-        let cols = (radius / (step * self.east_scale)).ceil() as i32;
-        for j in cy.floor() as i32 - rows..=cy.floor() as i32 + rows {
-            for i in cx.floor() as i32 - cols..=cx.floor() as i32 + cols {
-                let h = hash(i, j, [3523, 8653, 16572, 24853][layer]);
-                let byte = |n: u32| ((h >> n) & 255) as f32 / 256.;
-                if byte(24) > density {
-                    continue;
-                }
-                let dx = (i as f32 - cx + 0.12 + byte(0) * 0.76) * step * self.east_scale;
-                let dz = (j as f32 - cy + 0.12 + byte(8) * 0.76) * step;
-                let depth = dx * sn + dz * cs;
-                if dx * dx + dz * dz > radius * radius
-                    || depth < -margin
-                    || (dx * cs - dz * sn).abs()
-                        > self.half_width * depth.max(0.) + margin * (1. + self.half_width)
-                {
-                    continue;
-                }
-                // Thin the outer meadow in irregular clumps, leaving some taller tufts.
-                let variation = byte(24) / density;
-                if layer == 2
-                    && variation < 0.45
-                    && hash(i.div_euclid(5), j.div_euclid(5), 79) % 3 == 0
-                {
-                    continue;
-                }
-                let rotation = if layer == 3 { -1. - byte(16) } else { byte(16) };
-                roots.push([dx, dz, rotation, variation]);
-            }
-        }
-    }
-}
 #[derive(Default)]
 pub(super) struct Scatter {
     shader: u32,
-    buffers: [u32; 2],
-    offsets: [i32; 4],
-    roots: Vec<Root>,
+    buffers: [u32; 9],
+    uploaded: Option<(View, f32, bool)>,
+    offsets: [i32; 9],
+    stream: stream::Stream,
+    batches: [Vec<Root>; 8],
     view: i32,
     origin: i32,
     angles: i32,
@@ -241,7 +300,8 @@ impl Scatter {
         glUniform1i(loc(c"ridges"), 2);
         let (vertices, offsets) = meshes();
         self.offsets = offsets;
-        glGenBuffers(2, self.buffers.as_mut_ptr());
+        self.uploaded = None;
+        glGenBuffers(self.buffers.len() as i32, self.buffers.as_mut_ptr());
         glBindBuffer(ARRAY, self.buffers[0]);
         glBufferData(
             ARRAY,
@@ -262,7 +322,7 @@ impl Scatter {
     ) {
         let [x, y, eye, quality] = view;
         let [s, c, sn, cs] = angles;
-        if eye >= 100. || cam.pitch.abs() > 1.1 {
+        if eye >= 215. || cam.pitch.abs() > 1.1 {
             return;
         }
         let scene = View {
@@ -271,6 +331,13 @@ impl Scatter {
             direction: [sn, cs],
             half_width: x / (c - s.abs() * y).max(0.5),
         };
+        // Motion changes visibility. Lighting and wind only need new uniforms.
+        let key = (scene, eye, quality > 75.);
+        let changed = self.uploaded != Some(key);
+        if changed {
+            self.stream.collect(&scene, eye, quality, &mut self.batches);
+            self.uploaded = Some(key);
+        }
         glUseProgram(self.shader);
         set_origin(self.origin);
         glUniform4f(self.view, x, y, eye, quality);
@@ -280,23 +347,19 @@ impl Scatter {
         glBindBuffer(ARRAY, self.buffers[0]);
         glVertexAttribPointer(0, 3, 0x1406, 0, 28, std::ptr::null_mut());
         glVertexAttribPointer(1, 4, 0x1406, 0, 28, 12 as Ptr);
-        glBindBuffer(ARRAY, self.buffers[1]);
-        glVertexAttribPointer(2, 4, 0x1406, 0, 16, std::ptr::null_mut());
+        glVertexAttribDivisor(3, 1);
         glVertexAttribDivisor(2, 1);
-        for i in 0..3 {
+        for i in 0..4 {
             glEnableVertexAttribArray(i);
         }
         glEnable(BLEND);
         glBlendFunc(0x302, 0x303);
-        for (species, limit) in [100., 36., 12.].into_iter().enumerate() {
-            if species == 2 {
+        for species in [0, 1, 3, 4, 5, 6, 7, 2] {
+            if species == 7 {
                 glDisable(BLEND);
             }
-            if eye >= limit {
-                continue;
-            }
-            scene.collect(&mut self.roots, species);
-            if self.roots.is_empty() {
+            let roots = &self.batches[species];
+            if roots.is_empty() {
                 continue;
             }
             let first = self.offsets[species];
@@ -304,18 +367,24 @@ impl Scatter {
             if species == 2 && quality <= 75. {
                 count /= 2;
             }
-            glBufferData(
-                ARRAY,
-                (self.roots.len() * size_of::<Root>()) as isize,
-                self.roots.as_ptr() as Ptr,
-                0x88e0,
-            );
-            glDrawArraysInstanced(4, first, count, self.roots.len() as i32);
+            glBindBuffer(ARRAY, self.buffers[species + 1]);
+            glVertexAttribPointer(2, 4, 0x1406, 0, 32, std::ptr::null_mut());
+            glVertexAttribPointer(3, 4, 0x1406, 0, 32, 16 as Ptr);
+            if changed {
+                glBufferData(
+                    ARRAY,
+                    (roots.len() * size_of::<Root>()) as isize,
+                    roots.as_ptr() as Ptr,
+                    0x88e0,
+                );
+            }
+            glDrawArraysInstanced(4, first, count, roots.len() as i32);
         }
-        for i in 0..3 {
+        for i in 0..4 {
             glDisableVertexAttribArray(i);
         }
         glVertexAttribDivisor(2, 0);
+        glVertexAttribDivisor(3, 0);
         glBindBuffer(ARRAY, 0);
     }
 }
@@ -326,7 +395,7 @@ mod tests {
     #[test]
     fn bounded_batches_and_stable_roots() {
         let (vertices, offsets) = meshes();
-        assert_eq!(vertices.len(), offsets[3] as usize);
+        assert_eq!(vertices.len(), offsets[8] as usize);
         assert!(vertices.iter().flatten().all(|x| x.is_finite()));
         let mut scene = View {
             position: [0., 0.],
@@ -334,25 +403,29 @@ mod tests {
             direction: [0., 1.],
             half_width: 1.3,
         };
-        let mut roots = Vec::new();
+        let mut batches = Default::default();
+        let mut stream = stream::Stream::default();
+        stream.collect(&scene, 2., 100., &mut batches);
+        let original = batches.clone();
         let mut total = 0;
-        for species in 0..3 {
-            scene.collect(&mut roots, species);
+        for (species, roots) in original.iter().enumerate() {
             let count = offsets[species + 1] - offsets[species];
             assert_eq!(count % 3, 0);
             total += count as usize * roots.len();
-            if species == 2 {
-                assert!(roots.len() > 600);
-            }
-            let fixed = *roots
-                .iter()
-                .find(|p| p[1] > 3. && p[0].abs() < p[1] * 0.3)
-                .unwrap();
-            scene.direction = [0.6, 0.8];
-            scene.collect(&mut roots, species);
-            assert!(roots.contains(&fixed));
-            scene.direction = [0., 1.];
         }
+        assert!(original[2].len() > 600 && !original[3].is_empty());
         assert!(total < 60000, "{total} scatter vertices");
+        scene.direction = [0.6, 0.8];
+        stream.collect(&scene, 2., 100., &mut batches);
+        assert!(original[2].iter().any(|p| batches[2].contains(p)));
+        scene.direction = [0., 1.];
+        for i in 1..12 {
+            scene.position = [i as f32 * 15243., -21000.];
+            stream.collect(&scene, 2., 100., &mut batches);
+            assert!(stream.len() < 400);
+        }
+        scene.position = [0., 0.];
+        stream.collect(&scene, 2., 100., &mut batches);
+        assert_eq!(batches, original);
     }
 }

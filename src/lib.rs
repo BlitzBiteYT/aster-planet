@@ -1,5 +1,5 @@
 mod world;
-pub use world::{archipelago, bake, island, relief, ridge};
+pub use world::{archipelago, bake, climate, island, relief, ridge};
 pub struct Camera {
     pub heading: f32,
     pub yaw: f32,

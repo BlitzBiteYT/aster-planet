@@ -18,6 +18,10 @@ public final class Main extends Activity implements GLSurfaceView.Renderer {
     private GLSurfaceView view;
     private final Zoom zoom = new Zoom();
     private TextView stats;
+    private static final String[] STOPS={
+        "Palm Strand", "Western Caldera", "Pine Valley", "Golden Savanna",
+        "Red Mesa", "Glacier Lake", "Ember Basin"
+    };
     private final Object input = new Object();
     private float dx, dy, scale=1, lastX, lastY;
     private int reset=6, width, height, quality=100, frames;
@@ -40,13 +44,23 @@ public final class Main extends Activity implements GLSurfaceView.Renderer {
         stats.setTextSize(11);
         stats.setLetterSpacing(0.09f);
         stats.setShadowLayer(5,0,1,0xff000000);
-        stats.setText("Tap for light  ·  Hold for next view  ·  Double tap for orbit\nDrag to explore  ·  Pinch to zoom  ·  Two-finger tap for FPS");
+        stats.setText("Tap for light  ·  Hold for next biome  ·  Double tap for orbit\nDrag to explore  ·  Pinch to zoom  ·  Two-finger tap for FPS");
         stats.setTextColor(0xffffffff);
         stats.postDelayed(()->{ if(!showStats) stats.animate().alpha(0f).setDuration(600); },5800);
         stats.setGravity(Gravity.CENTER);
         FrameLayout.LayoutParams params=new FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM);
         params.bottomMargin=(int)(48*getResources().getDisplayMetrics().density);
         addContentView(stats,params);
+        TextView place=new TextView(this);
+        place.setTextSize(15);
+        place.setGravity(Gravity.CENTER);
+        place.setLetterSpacing(.11f);
+        place.setTextColor(0xffffffff);
+        place.setShadowLayer(6,0,2,0xcc000000);
+        place.setAlpha(0);
+        FrameLayout.LayoutParams label=new FrameLayout.LayoutParams(-1,-2,Gravity.TOP);
+        label.topMargin=(int)(28*getResources().getDisplayMetrics().density);
+        addContentView(place,label);
         ScaleGestureDetector pinch=new ScaleGestureDetector(this,new ScaleGestureDetector.SimpleOnScaleGestureListener(){
             public boolean onScale(ScaleGestureDetector d){
                 synchronized(input){ scale*=(float)Math.pow(d.getScaleFactor(),1.45); }
@@ -58,14 +72,20 @@ public final class Main extends Activity implements GLSurfaceView.Renderer {
             public boolean onDown(MotionEvent e){return true;}
             public boolean onDoubleTap(MotionEvent e){
                 synchronized(input){reset=1;}
+                place.animate().cancel();
+                place.setAlpha(0);
                 nextView=6;
                 nextLight=3;
                 return true;
             }
             public void onLongPress(MotionEvent e){
                 synchronized(input){reset=nextView;}
-                nextLight=nextView==7?4:3;
-                nextView=nextView==7?6:7;
+                place.animate().cancel();
+                place.setText(STOPS[nextView-6]);
+                place.setAlpha(1);
+                place.animate().alpha(0).setStartDelay(1550).setDuration(500).start();
+                nextLight=(nextView==7 || nextView==12)?4:3;
+                nextView=6+(nextView-5)%STOPS.length;
             }
             public boolean onSingleTapConfirmed(MotionEvent e){
                 synchronized(input){reset=nextLight;}

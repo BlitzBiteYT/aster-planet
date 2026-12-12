@@ -17,6 +17,11 @@ public final class ZoomTest {
             assert zoom.step(1,16,0)==1;
             assert zoom.step(1,16,6)==1;
             assert zoom.step(2,16,0)==1;
+            for(int stop=8;stop<=12;stop++){
+                assert zoom.step(1,16,stop)==1;
+                assert zoom.step(2,16,0)==1;
+                assert zoom.step(.9f,16,0)<1;
+            }
             assert zoom.step(1,16,7)==1;
             assert zoom.step(2,16,0)>1;
         }

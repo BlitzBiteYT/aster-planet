@@ -32,7 +32,7 @@ if [[ "${SIDE_BY_SIDE:-0}" == 1 ]]; then
  manifest="$tmp/AndroidManifest.xml"
  sed -e 's/package="space.aster"/package="space.aster.preview"/' \
      -e 's/android:name=".Main"/android:name="space.aster.Main"/' \
-     -e 's/android:label="Aster"/android:label="Aster 0.7"/' android/AndroidManifest.xml > "$manifest"
+     -e 's/android:label="Aster"/android:label="Aster 0.8"/' android/AndroidManifest.xml > "$manifest"
  apk="$dir/Aster-preview.apk"
 fi
 "$BT/aapt2" link -I "$ANDROID_JAR" --manifest "$manifest" -o "$tmp/base.apk" "$tmp/resources.zip"

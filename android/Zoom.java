@@ -5,8 +5,8 @@ final class Zoom {
     private double target, current;
 
     float step(float pinch, float ms, int action) {
-        if(action==1 || action==6 || action==7){
-            target=current=Math.log(action==6?512:action==7?112:1);
+        if(action==1 || (action>=6 && action<=12)){
+            target=current=Math.log(action==1?1:action==7?112:512);
             return 1;
         }
         if(pinch>0 && !Float.isInfinite(pinch))

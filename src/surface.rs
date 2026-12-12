@@ -40,7 +40,11 @@ pub(super) struct Surface {
 impl Surface {
     pub(super) unsafe fn init(&mut self) -> bool {
         self.land = program(
-            concat!(include_str!("heights.glsl"), include_str!("land.vert")),
+            concat!(
+                include_str!("heights.glsl"),
+                include_str!("climate.glsl"),
+                include_str!("land.vert")
+            ),
             concat!(
                 "#version 300 es\nprecision highp float;\n",
                 include_str!("palette.glsl"),
@@ -70,6 +74,7 @@ impl Surface {
         glUniform1i(loc(self.sky, c"ridges"), 2);
         glUseProgram(self.land);
 
+        glUniform1i(loc(self.land, c"climateMap"), 3);
         glUniform1i(loc(self.land, c"isles"), 5);
         glUniform1i(loc(self.land, c"reflection"), 6);
         glUniform1i(loc(self.land, c"terrain"), 1);

@@ -1,15 +1,18 @@
 #[path = "src/world.rs"]
 mod world;
 fn main() {
+    const SEED: u32 = 734;
+    println!("cargo:rustc-env=ASTER_SEED={SEED}");
     println!("cargo:rerun-if-changed=src/world.rs");
     std::fs::write(
         std::path::PathBuf::from(std::env::var_os("OUT_DIR").unwrap()).join("map"),
-        world::bake(2048, 1024, 734),
+        world::bake(2048, 1024, SEED),
     )
     .unwrap();
     let dir = std::path::PathBuf::from(std::env::var_os("OUT_DIR").unwrap());
-    std::fs::write(dir.join("isles"), world::archipelago(1024, 734)).unwrap();
-    std::fs::write(dir.join("relief"), world::relief(2048, 1024, 734)).unwrap();
+    std::fs::write(dir.join("isles"), world::archipelago(1024, SEED)).unwrap();
+    std::fs::write(dir.join("relief"), world::relief(2048, 1024, SEED)).unwrap();
+    std::fs::write(dir.join("climate"), world::climate(256, SEED)).unwrap();
     let mut ridges = Vec::with_capacity(512 * 512 * 4);
     for y in 0..512 {
         for x in 0..512 {

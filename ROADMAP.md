@@ -1,0 +1,33 @@
+# Aster roadmap
+
+Aster is an offline planet explorer for Android. The goal is to pick a place from orbit, descend to the surface and find a landscape worth exploring. Keep the solid colors, readable silhouettes and continuous camera journey.
+
+[Latest Wild Worlds build](https://github.com/BlitzBiteYT/aster-planet/releases/tag/v0.8.0) · [Engine history](PLAN.md) · [Contributor handoff](AGENTS.md)
+
+## 0.8 · Wild Worlds
+
+![The Sunward Isles from above](docs/aerial.png)
+
+The 0.8 prerelease adds a seven-stop tour, six biome landscapes, background chunk preparation and distant tree silhouettes. It keeps both 0.7 Android package IDs.
+
+### Next field test
+
+- [ ] On an ARM phone, run for ten minutes with screen recording off. Note device, refresh rate, temperature, FPS and resolution on Palm Strand, Pine Valley and Golden Savanna. Check the 16.67 ms target with frame timing data where available.
+- [ ] Travel continuously through a forest, turn in place, then jump between destinations. Check for visible changes in tree shape, floating roots and slow frames on arrival.
+- [ ] Descend from orbit at a new longitude and repeat the 49 m lagoon resolution test. Confirm the screen stays filled during quality changes.
+
+## Planned releases
+
+These milestones describe the proposed order. Timing depends on playtests and performance.
+
+| Version | What players will notice | First engineering milestone |
+| --- | --- | --- |
+| **0.9 · Weather and sky** | Moving cloud banks, valley fog, local rain and lightning visible from the ground and above | Build a seeded weather field shared by the map and surface. Start with one front crossing the lagoon. Add quality settings for cloud shadows and particles. |
+| **1.0 · Waterways** | Rivers feeding lakes, waterfalls, a livelier ocean and underwater views | Bake drainage and lake levels into terrain data. Follow one river across chunk boundaries and verify that it reaches the sea. |
+| **1.1 · Wildlife** | Birds over the shore, fish in shallow water, insects and grazing herds | Add bounded animal groups tied to climate and time of day. Keep them continuous across streamed cells and simplify distant flocks. |
+| **1.2 · Exploration** | Walking with collision, free flight, a compass, named places, bookmarks and photo mode | Save and restore a location using seed, version and camera pose. Test walking on steep ground and returning from orbit. |
+| **1.3 · Settlements** | Villages, roads and regional architecture | Select buildable land near water. Connect two settlements with a stable road that survives unloading and revisiting. |
+
+## Across every release
+
+Keep the game playable offline and preserve deterministic generation. Compare the same viewpoints under full and reduced quality. Report host timings separately from Android measurements. Keep screenshots, tests, setup notes and the next known limitations in GitHub alongside the source.

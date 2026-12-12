@@ -14,6 +14,7 @@ in vec2 tex;
 in vec3 biome;
 in float shade;
 in vec3 terrainSlope;
+in vec3 climate;
 out vec4 color;
 
 void main(){
@@ -43,6 +44,7 @@ void main(){
  vec3 sunlight=mix(vec3(1.,.91,.75),vec3(1.,.74,.32),low);
  vec3 mist=mix(vec3(.09,.173,.304),vec3(.42,.686,.83),day);
  mist=mix(mist,vec3(.32,.55,.59),glow*.72);
+
  vec3 surface;
  if(height<=0.){
     if(mirror)discard;
@@ -78,10 +80,11 @@ void main(){
     // A broken line of froth touches the wet sand as the outer ring recedes.
     foam+=.58*(1.-smoothstep(.0,fringe*.7,-height))*(.23+breaks.g);
     surface=mix(sea,vec3(.96,.99,1.)*(.29+.71*day),clamp(foam+.15*bottom*breaks.g,0.,1.));
+    surface=waterBiome(surface,m,climate,day,breaks.r+.065*sin(wind*480.+stone.r*11.));
  }else{
     float slope=1.-n.y;
     float beach=1.-smoothstep(1.3,8.5,height);
-    vec3 base=terrainColor(height,slope,biome.y,abs(tex.y-.5),island);
+    vec3 base=terrainColor(height,slope,climate);
     float diffuse=dot(n,sun);
     float direct=(.25*smoothstep(-.036,.088,diffuse)+.19*smoothstep(.46,.68,diffuse)+.56*max(0.,diffuse))*shade;
     vec3 shadow=mix(vec3(.11,.12,.18),vec3(.18,.275,.33),n.y);
@@ -92,6 +95,8 @@ void main(){
     lit+=edge*(1.-beach)*vec3(1.,.966,.66)*low*smoothstep(-.09,.14,diffuse)*shade*.87;
     lit=min(lit,vec3(.78))+.22*(1.-exp(-max(vec3(0.),lit-.78)*3.8));
     surface=mix(nightLand(base,n,sun),lit,day);
+    float embers=climate.z*(1.-smoothstep(0.,52.,height));
+    surface+=vec3(1.,.19,.02)*embers*(.16+.84*smoothstep(.52,.63,stone.r));
  }
  float fog=1.-exp(-max(0.,d-view.z)*(.000083+.000243*low));
  fog*=1.-smoothstep(1100.,11000.,view.z);
