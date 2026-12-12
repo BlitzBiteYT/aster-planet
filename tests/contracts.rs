@@ -42,3 +42,19 @@ fn world() {
         assert!(seam < 235);
     }
 }
+
+#[test]
+fn relief_layers() {
+    let data = relief(128, 64, 734);
+    assert_eq!(data.len(), 128 * 64 * 2);
+    let heights: Vec<_> = data.iter().step_by(2).copied().collect();
+    assert!(heights.iter().any(|&h| h < 80));
+    assert!(heights.iter().any(|&h| h > 200));
+    assert_eq!(data, relief(128, 64, 734));
+    for j in 0..32 {
+        let t = j as f32 / 32.;
+        assert_eq!(ridge(0., t), ridge(1., t));
+        assert_eq!(ridge(t, 0.), ridge(t, 1.));
+    }
+    assert_ne!(ridge(0.1, 0.3), ridge(0.7, 0.6));
+}
