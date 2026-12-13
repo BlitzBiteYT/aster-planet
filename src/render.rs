@@ -288,3 +288,23 @@ unsafe extern "system" fn Java_space_aster_Main_clearance(_: Ptr, _: Ptr) -> i32
         }
     })
 }
+
+// Host capture metadata. Read the live camera after replaying the Android
+// entry points, so the test never needs a second copy of the tour poses.
+#[cfg(not(target_os = "android"))]
+#[no_mangle]
+unsafe extern "C" fn aster_capture_state(out: *mut [f32; 8]) -> u32 {
+    STATE.with_borrow(|e| {
+        *out = [
+            e.cam.yaw,
+            e.cam.pitch,
+            e.cam.heading,
+            e.cam.zoom,
+            e.solar.phase,
+            e.time,
+            e.weather.mode as f32,
+            e.weather.seconds,
+        ];
+    });
+    env!("ASTER_SEED").parse().unwrap()
+}

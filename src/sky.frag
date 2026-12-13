@@ -1,5 +1,3 @@
-#version 300 es
-precision highp float;
 uniform vec4 storm,front;
 uniform highp sampler2D cloudsTex;
 uniform vec4 sky;
@@ -18,15 +16,16 @@ void main(){
  float z=angles.y+p.y*angles.x;
  vec3 ray=normalize(vec3(p.x*angles.w+z*angles.z,p.y*angles.y-angles.x,z*angles.w-p.x*angles.z));
  float day=smoothstep(-.20,.18,sun.y);
- float twilight=exp(-abs(sun.y+.035)*6.);
+ float twilight=1.-smoothstep(.015,.46,abs(sun.y));
  float h=max(0.,ray.y);
  float dotSun=clamp(dot(ray,sun),0.,1.);
- vec3 horizon=mix(vec3(.091,.177,.326),vec3(.48,.73,.85),day);
- horizon=mix(horizon,vec3(.98,.68,.32),twilight*(.28+.43*dotSun));
- vec3 zenith=mix(vec3(.009,.023,.094),vec3(.075,.33,.59),day);
- zenith=mix(zenith,vec3(.009,.145,.172),twilight*.68);
+ vec3 horizon=mix(vec3(.091,.177,.326),horizonBlue,day);
+ horizon=mix(horizon,apricot,twilight*(.56+.43*dotSun));
+ vec3 zenith=mix(vec3(.009,.023,.094),vec3(.092,.461,.768),day);
+ zenith=mix(zenith,vec3(.464,.305,.553),twilight*.84);
  vec3 air=mix(zenith,horizon,exp(-h*4.1));
- air+=vec3(.16,.147,.071)*pow(dotSun,8.)*day;
+ air+=vec3(.125,.112,.052)*pow(dotSun,8.)*day;
+ air+=vec3(.379,.087,.008)*pow(dotSun,4.)*twilight;
  if(day<.98){
  // Sparse, stable star positions on the celestial sphere.
  vec2 grid=vec2(atan(ray.x,ray.z),asin(ray.y))*76.;
@@ -50,9 +49,9 @@ void main(){
     vec2 bank=texture(cloudsTex,uv).rg;
     float detail=abs(front.w)>.5?texture(cloudsTex,uv*3.-front.z/90.).r:.5;
     float mass=bank.x+.34*(detail-.5);
-    float density=smoothstep(.85,1.02,mass+storm.x*.72);
+    float density=smoothstep(.79,.947,mass+storm.x*.72);
     float rim=smoothstep(.08,.31,bank.x-bank.y);
-    vec3 base=mix(vec3(.49,.645,.79),vec3(.94,.966,.97),.31+rim*.69);
+    vec3 base=mix(vec3(.639,.762,.877),vec3(.996,.984,.953),.38+rim*.62);
     base=mix(base,vec3(.89,.48,.31)+rim*vec3(.11,.37,.23),twilight*.85);
     base=mix(base,vec3(.12,.175,.28)+.29*bank.y,storm.y*.93);
     base*=.19+.81*day;

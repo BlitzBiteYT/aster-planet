@@ -57,7 +57,14 @@ impl Surface {
             ),
         );
         self.rain = program(include_str!("rain.vert"), include_str!("rain.frag"));
-        self.sky = program(VERT, include_str!("sky.frag"));
+        self.sky = program(
+            VERT,
+            concat!(
+                "#version 300 es\nprecision highp float;\n",
+                include_str!("palette.glsl"),
+                include_str!("sky.frag")
+            ),
+        );
         if self.rain == 0 || !self.scatter.init() || self.land == 0 || self.sky == 0 {
             return false;
         }

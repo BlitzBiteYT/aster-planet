@@ -1,0 +1,281 @@
+{
+  "device": {
+    "architecture": "x86_64",
+    "system": "Linux",
+    "renderer": "llvmpipe (LLVM 19.1.7, 256 bits)",
+    "gl": "OpenGL ES 3.2 Mesa 25.0.7-2+deb13u1"
+  },
+  "window_px": [
+    1088,
+    500
+  ],
+  "frame_ms": 0,
+  "weather_action": 21,
+  "scenes": {
+    "palm-strand": {
+      "route": [
+        {
+          "action": 6
+        }
+      ],
+      "pose": {
+        "yaw_rad": 0.0,
+        "pitch_rad": 0.0,
+        "heading_rad": 0.0,
+        "zoom": 512.0,
+        "clearance_m": 2,
+        "solar_phase": 0.0,
+        "wind_clock": 0.0,
+        "weather": "Clear",
+        "weather_s": 0.0
+      },
+      "frames": {
+        "100": {
+          "file": "palm-strand-100.png",
+          "rgba_sha256": "d614f861696e00ff16e852149ba8447aa872d34fa30e0e7c60f106e18fbcfb3c"
+        },
+        "55": {
+          "file": "palm-strand-55.png",
+          "rgba_sha256": "42f2a96c65784ef217a3f3d939fc1fa0b7de9b3bdcecdd0527b29f6b8b21702b"
+        }
+      }
+    },
+    "western-caldera": {
+      "route": [
+        {
+          "action": 7
+        }
+      ],
+      "pose": {
+        "yaw_rad": -0.03929999843239784,
+        "pitch_rad": -0.038100000470876694,
+        "heading_rad": 0.4399999976158142,
+        "zoom": 112.0,
+        "clearance_m": 80,
+        "solar_phase": 0.19499999284744263,
+        "wind_clock": 0.0,
+        "weather": "Clear",
+        "weather_s": 0.0
+      },
+      "frames": {
+        "100": {
+          "file": "western-caldera-100.png",
+          "rgba_sha256": "014d508cda2fe6212b1673440a66b6b12540f40fcc4e9aac9373ff34f6cae174"
+        },
+        "55": {
+          "file": "western-caldera-55.png",
+          "rgba_sha256": "ac0b246d82e67aafb34db6ef90a74820e41c47e89d82f64cf92d07275b4d5f78"
+        }
+      }
+    },
+    "pine-valley": {
+      "route": [
+        {
+          "action": 8
+        }
+      ],
+      "pose": {
+        "yaw_rad": -0.05400000140070915,
+        "pitch_rad": 0.02879999950528145,
+        "heading_rad": 2.859999895095825,
+        "zoom": 512.0,
+        "clearance_m": 2,
+        "solar_phase": 0.0,
+        "wind_clock": 0.0,
+        "weather": "Clear",
+        "weather_s": 0.0
+      },
+      "frames": {
+        "100": {
+          "file": "pine-valley-100.png",
+          "rgba_sha256": "b7f00d39aaccf7909dc9e0fb227336779d55c32b5afc64b7dbd66d859dc8eaf8"
+        },
+        "55": {
+          "file": "pine-valley-55.png",
+          "rgba_sha256": "3957994854ce4108aefea67e376aae83c8626b88a5977d1b7c04fc4c629f046a"
+        }
+      }
+    },
+    "golden-savanna": {
+      "route": [
+        {
+          "action": 9
+        }
+      ],
+      "pose": {
+        "yaw_rad": 0.03400000184774399,
+        "pitch_rad": -0.04960000142455101,
+        "heading_rad": 2.1500000953674316,
+        "zoom": 512.0,
+        "clearance_m": 2,
+        "solar_phase": 0.0,
+        "wind_clock": 0.0,
+        "weather": "Clear",
+        "weather_s": 0.0
+      },
+      "frames": {
+        "100": {
+          "file": "golden-savanna-100.png",
+          "rgba_sha256": "70ed49ddac2dbf6163014be37ae464bee9f38fe7e31b1f03d9212e70a775bb02"
+        },
+        "55": {
+          "file": "golden-savanna-55.png",
+          "rgba_sha256": "23e263f327c90d5343701a605da0570a23f43d70649ef4af556b6a5199446d15"
+        }
+      }
+    },
+    "red-mesa": {
+      "route": [
+        {
+          "action": 10
+        }
+      ],
+      "pose": {
+        "yaw_rad": 0.007499999832361937,
+        "pitch_rad": -0.045099999755620956,
+        "heading_rad": -0.11999999731779099,
+        "zoom": 512.0,
+        "clearance_m": 2,
+        "solar_phase": 0.0,
+        "wind_clock": 0.0,
+        "weather": "Clear",
+        "weather_s": 0.0
+      },
+      "frames": {
+        "100": {
+          "file": "red-mesa-100.png",
+          "rgba_sha256": "8299b195d3ce1f065843871412ca92904100836e708fec9d512240fb7334f37d"
+        },
+        "55": {
+          "file": "red-mesa-55.png",
+          "rgba_sha256": "44b7ccbc9b7e59a3a4fdb3937ead284164296ff3a6c8ab06861cc894a6b0f007"
+        }
+      }
+    },
+    "glacier-lake": {
+      "route": [
+        {
+          "action": 11
+        }
+      ],
+      "pose": {
+        "yaw_rad": 0.05660000070929527,
+        "pitch_rad": 0.031300000846385956,
+        "heading_rad": -0.05000000074505806,
+        "zoom": 512.0,
+        "clearance_m": 2,
+        "solar_phase": 0.0,
+        "wind_clock": 0.0,
+        "weather": "Clear",
+        "weather_s": 0.0
+      },
+      "frames": {
+        "100": {
+          "file": "glacier-lake-100.png",
+          "rgba_sha256": "bda24b11cde16e242eb81be01952009c194b684fb6649f53cadd99a3b6eae2ca"
+        },
+        "55": {
+          "file": "glacier-lake-55.png",
+          "rgba_sha256": "ffd7a92c28540b20f5602616e279b8969e72b7a36e98e452692009e5a836c0f3"
+        }
+      }
+    },
+    "ember-basin": {
+      "route": [
+        {
+          "action": 12
+        }
+      ],
+      "pose": {
+        "yaw_rad": 0.048500001430511475,
+        "pitch_rad": -0.013299999758601189,
+        "heading_rad": 0.41999998688697815,
+        "zoom": 512.0,
+        "clearance_m": 2,
+        "solar_phase": 0.19499999284744263,
+        "wind_clock": 0.0,
+        "weather": "Clear",
+        "weather_s": 0.0
+      },
+      "frames": {
+        "100": {
+          "file": "ember-basin-100.png",
+          "rgba_sha256": "9741385f2d059531822dab96c0b4f2942481d9634c6cc67b599859818a292139"
+        },
+        "55": {
+          "file": "ember-basin-55.png",
+          "rgba_sha256": "2762dc59eadbb9058099fb0063416220334b24cb52db61f3182b6e21223363e4"
+        }
+      }
+    },
+    "grove": {
+      "route": [
+        {
+          "action": 6
+        },
+        {
+          "x": 0.31
+        },
+        {
+          "x": 0.58
+        },
+        {
+          "y": 0.75
+        }
+      ],
+      "pose": {
+        "yaw_rad": -1.7404556274414062e-05,
+        "pitch_rad": -0.0006542186602018774,
+        "heading_rad": 3.1681854724884033,
+        "zoom": 512.0,
+        "clearance_m": 2,
+        "solar_phase": 0.0,
+        "wind_clock": 0.0,
+        "weather": "Clear",
+        "weather_s": 0.0
+      },
+      "frames": {
+        "100": {
+          "file": "grove-100.png",
+          "rgba_sha256": "4b29054b464f0ba7480b58173441fea78d7caf6795ae7534d1dd8e948e40369b"
+        },
+        "55": {
+          "file": "grove-55.png",
+          "rgba_sha256": "a2504347d516d978d212e9f10be11480d3823e35b28e6be642c21c11ae3743fd"
+        }
+      }
+    },
+    "lagoon-49m": {
+      "route": [
+        {
+          "action": 6
+        },
+        {
+          "zoom": 0.26822365295033557
+        }
+      ],
+      "pose": {
+        "yaw_rad": 0.0,
+        "pitch_rad": 0.0,
+        "heading_rad": 0.0,
+        "zoom": 137.33050537109375,
+        "clearance_m": 49,
+        "solar_phase": 0.0,
+        "wind_clock": 0.0,
+        "weather": "Clear",
+        "weather_s": 0.0
+      },
+      "frames": {
+        "100": {
+          "file": "lagoon-49m-100.png",
+          "rgba_sha256": "730b36d0b24b9fbc3291fed9168d3cafc70edf436a67c3d6dd84a8c427f6372f"
+        },
+        "55": {
+          "file": "lagoon-49m-55.png",
+          "rgba_sha256": "8cf56ee2324aa395971c356f890842fb8eae3ef43eeb51fd891caa2b1c4800c0"
+        }
+      }
+    }
+  },
+  "seed": 734
+}

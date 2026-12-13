@@ -7,7 +7,7 @@ fn navigation() {
     assert!(c.pitch > 0. && c.yaw != 0.);
     c.input(1000., 500., 1000.);
     assert_eq!(c.zoom, 512.);
-    assert!(c.pitch <= 1.571 && c.yaw.abs() <= 3.142);
+    assert!(c.pitch.abs() <= std::f32::consts::FRAC_PI_2 && c.yaw.abs() <= std::f32::consts::PI);
     c.input(0., 0., 0.001);
     assert_eq!(c.zoom, 1.);
     c.input(f32::NAN, 0., f32::INFINITY);

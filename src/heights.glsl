@@ -82,3 +82,12 @@ vec3 elevation(vec2 uv){
  vec3 unused;
  return elevationAndSlope(uv,unused);
 }
+
+// Same perspective and square-root depth as the ground below 7300 m.
+vec4 projectLocal(vec3 p){
+ float z=dot(p.xz,angles.zw);
+ float x=dot(p.xz,vec2(angles.w,-angles.z));
+ float depth=z*angles.y-p.y*angles.x;
+ float nearZ=max(.24,view.z*.022);
+ return vec4(x/view.x,(z*angles.x+p.y*angles.y)/view.y,depth-2.*sqrt(nearZ*max(nearZ,depth)),depth);
+}

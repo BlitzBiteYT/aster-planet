@@ -1,3 +1,14 @@
+// Display-space swatches shared by the map, terrain, vegetation and sky.
+const vec3 lagoon = vec3(.13,.746,.706);
+const vec3 deepSea = vec3(.031,.265,.467);
+const vec3 canopy = vec3(.502,.725,.31);
+const vec3 slate = vec3(.263,.345,.443);
+const vec3 sand = vec3(.965,.812,.518);
+const vec3 horizonBlue = vec3(.605,.863,.948);
+const vec3 apricot = vec3(1.,.59,.365);
+vec3 coast(float height){
+ return mix(deepSea,lagoon,exp(min(0.,height*.036)));
+}
 float iceCover(vec3 climate){return 1.-smoothstep(.12,.21,climate.x);}
 float lavaBasin(vec2 m,vec3 climate){
  return climate.z*(1.-smoothstep(680.,820.,length(m-vec2(4920.,-1050.))));
@@ -12,23 +23,23 @@ vec3 waterBiome(vec3 water,vec2 m,vec3 climate,float day,float vein){
 vec3 terrainColor(float h, float slope, vec3 climate){
  float meadow=smoothstep(90.,315.,h);
  float alpine=smoothstep(340.,680.,h);
- vec3 leaf=mix(vec3(.46,.722,.193),vec3(.118,.562,.226),meadow);
- leaf=mix(leaf,vec3(.056,.381,.241),alpine);
+ vec3 leaf=mix(canopy,vec3(.153,.545,.322),meadow);
+ leaf=mix(leaf,vec3(.094,.385,.321),alpine);
  float heat=climate.x-h*.00029;
  float pine=1.-smoothstep(.35,.58,heat);
  float gold=smoothstep(.43,.59,climate.y)*smoothstep(.29,.57,heat);
  float desert=smoothstep(.73,.87,climate.y)*smoothstep(.29,.56,heat);
  leaf=mix(leaf,vec3(.105,.39,.265),pine*.85);
  leaf=mix(leaf,vec3(.91,.64,.16),gold);
- vec3 rock=mix(vec3(.54,.365,.271),vec3(.35,.296,.34),meadow);
+ vec3 rock=mix(vec3(.52,.444,.362),slate,meadow);
  vec3 base=mix(leaf,rock,smoothstep(.192,.309,slope+.044*alpine));
  float strata=smoothstep(.44,.52,fract(h/48.));
  vec3 red=mix(vec3(.72,.235,.115),vec3(.95,.425,.16),strata);
  base=mix(base,mix(vec3(.94,.56,.25),red,smoothstep(.018,.17,slope)),desert);
  base=mix(base,mix(vec3(.195,.157,.219),vec3(.35,.22,.224),slope),climate.z);
  float grassline=smoothstep(1.3,8.5,h);
- vec3 sand=mix(vec3(.526,.393,.205),vec3(.82,.592,.236),smoothstep(.012,.31,h));
- base=mix(sand,base,max(grassline,climate.z));
+ vec3 shore=mix(vec3(.57,.397,.244),sand*vec3(.96,.823,.834),smoothstep(.012,.33,h));
+ base=mix(shore,base,max(grassline,climate.z));
  float snow=max(smoothstep(1320.,1490.,h-430.*slope),1.-smoothstep(.09,.23,heat+.17*slope));
  return mix(base,mix(vec3(.775,.857,.955),vec3(.235,.287,.394),smoothstep(.22,.45,slope)),snow);
 }
