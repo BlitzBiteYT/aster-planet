@@ -1,32 +1,23 @@
 """Replay camera changes and reproject skyline pixels between two headings."""
 from pathlib import Path
-from math import sin, cos
+from projection import turn_pixel
 exec(Path(__file__).with_name("landscape.py").read_text().split("capture('start'")[0])
 
 def skyline(frame,x):
-    for j in range(h-1,0,-1):
-        i=4*(j*w+x)
-        r,g,b=frame[i:i+3]
-        if b<118 or b-r<32:
-            return j
+    # Start on the lower slope. The first blue sky above it separates
+    # the continuous mountain from the three suspended islands.
+    for j in range(200,h):
+        if frame[4*(j*w+x)+2]>174:
+            return j-1
     raise AssertionError(x)
 
 def drift(a,b,yaw):
-    t=-.11620367
-    f=h/(2*.526)
     errors=[]
     # Exclude the canopy overhanging the left edge of the beach.
     for x in range(280,862):
         y=skyline(a,x)
-        right=(x+.5-w/2)/f
-        up=(y+.5-h/2)/f
-        z=cos(t)+up*sin(t)
-        vertical=up*cos(t)-sin(t)
-        u=right*cos(yaw)-z*sin(yaw)
-        v=right*sin(yaw)+z*cos(yaw)
-        depth=v*cos(t)-vertical*sin(t)
-        xx=int(w/2+u*f/depth)
-        yy=h/2+(v*sin(t)+vertical*cos(t))*f/depth-.5
+        u,v=turn_pixel(x,y,yaw,w,h)
+        xx,yy=int(u),v-.5
         if 0<=xx<w:
             errors.append(abs(skyline(b,xx)-yy))
     return sum(errors)/len(errors),sorted(errors)[int(.95*len(errors))]

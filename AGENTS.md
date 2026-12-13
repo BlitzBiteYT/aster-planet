@@ -12,8 +12,10 @@ Use GitHub repository `BlitzBiteYT/aster-planet` as the shared project record. F
 
 ## Verification and next steps
 
-Run the locked Rust tests, release build and six Python EGL checks listed in README.md. Run the Python checks from target to keep generated files out of Git. The APK script runs Java gesture and APK packaging tests. Keep signing keys private and APKs on android-builds. Merge the tested main commit there and pin the APK, video and checksum links in GitHub Releases to the resulting build commit. Keep binaries off main.
+Run the locked Rust tests, release build and eight Python EGL checks listed in README.md. Run the Python checks from target to keep generated files out of Git. The APK script runs Java gesture and APK packaging tests. Keep signing keys private and APKs on android-builds. Merge the tested main commit there and pin the APK, video and checksum links in GitHub Releases to the resulting build commit. Keep binaries off main.
 
-For 0.9, host tests passed. The next priority is sustained Android testing. Compare the beach and inland grove with the FPS overlay, then hover near 49 m over the lagoon during quality changes. Watch for black edges and record device, resolution and frame times. Profile dense grass if the grove misses 16.67 ms. The objects have no collision or mirror pass.
+For rework stages 0 and 1, keep docs/rework/0.9 immutable. tests/reference.py reads host-only capture metadata and writes nine views per tier. tests/bay.py checks the two opening shots. src/islands.rs and src/islands.vert build and draw the hanging islands in one batch before the vegetation altitude cutoff. Keep their sky gaps clear for stage 2 and match the terrain depth curve in heights.glsl.
+
+The next priority is sustained Android testing. Use tests/phone.sh on both APKs as described in docs/rework/README.md, then run the ten-minute in-app test. Compare the beach and inland grove with the FPS overlay, then hover near 49 m over the lagoon during quality changes. Watch for black edges and record device, resolution and frame times. Profile dense grass if the grove misses 16.67 ms. The objects have no collision or mirror pass.
 
 Both 0.9 packages retain their 0.7 signing certificate. The side-by-side build uses `space.aster.preview`. Its signing key differs from the old 0.6 build. Updates require the same package ID and original signing key. A fresh checkout generates a different local test key unless one is provisioned securely.

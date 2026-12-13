@@ -20,6 +20,8 @@ type Point = [f32; 3];
 type Vertex = [f32; 7];
 // Position, rotation, variation, terrain height, biome, slope, reserved.
 type Root = [f32; 8];
+#[path = "islands.rs"]
+mod islands;
 #[path = "stream.rs"]
 mod stream;
 
@@ -142,24 +144,27 @@ fn meshes() -> (Vec<Vertex>, [i32; 9]) {
         0.,
         &[
             [0., -0.6, 0., 0.3],
-            [0.15, 2.3, 0., 0.2],
-            [0.9, 5.2, 0., 0.145],
+            [0.09, 1.14, 0.14, 0.251],
+            [0.21, 2.36, 0.18, 0.2],
+            [0.58, 3.78, 0.08, 0.173],
+            [0.9, 5.2, 0., 0.132],
         ],
     );
     // Folded fronds droop from the crown in alternating tiers.
-    for i in 0..10 {
+    for i in 0..12 {
         let (s, c) = (i as f32 * 2.4).sin_cos();
         let leaf = |r: f32, y: f32, w: f32| [0.9 + c * r - w * s, y, s * r + w * c];
         let top = i % 2 == 0;
+        let sweep = (i as f32 * 1.7).sin();
         let a = leaf(0., 5.1, 0.);
-        let b = leaf(1.4, if top { 6.25 } else { 5.55 }, 0.);
+        let b = leaf(1.36, if top { 6.15 } else { 5.46 }, 0.13 * sweep);
         let t = leaf(
-            if top { 2.5 } else { 3.2 },
-            if top { 5.6 } else { 3.78 },
-            0.,
+            if top { 2.45 } else { 3.23 } + 0.25 * sweep,
+            if top { 5.6 } else { 3.95 } + 0.35 * sweep,
+            0.38 * sweep,
         );
         for sign in [-1., 1.] {
-            let edge = leaf(1.38, b[1] - 0.27, sign * 0.54);
+            let edge = leaf(1.38, b[1] - 0.27, sign * 0.68);
             triangle(&mut v, a, b, edge, 1.);
             triangle(&mut v, b, t, edge, 1.);
         }
@@ -262,6 +267,7 @@ struct View {
 
 #[derive(Default)]
 pub(super) struct Scatter {
+    islands: islands::Islands,
     air: [i32; 2],
     shader: u32,
     buffers: [u32; 9],
@@ -285,7 +291,7 @@ impl Scatter {
             ),
             include_str!("scatter.frag"),
         );
-        if id == 0 {
+        if id == 0 || !self.islands.init() {
             return false;
         }
         self.shader = id;
@@ -325,6 +331,7 @@ impl Scatter {
     ) {
         let [x, y, eye, quality] = view;
         let [s, c, sn, cs] = angles;
+        self.islands.draw(cam, view, angles, sun, air, &set_origin);
         if eye >= 215. || cam.pitch.abs() > 1.1 {
             return;
         }

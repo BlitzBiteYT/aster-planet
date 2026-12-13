@@ -1,8 +1,12 @@
-# Aster 0.9 · Weather and Sky
+# Aster · Palm Strand rework
 
-A procedural planet explorer built in Rust and OpenGL ES 3.0 for Android 6+ on ARMv7 and ARM64. Open it in landscape for a wide view of the volcanic bay. The scene below is the opening view.
+A procedural planet explorer built in Rust and OpenGL ES 3.0 for Android 6+ on ARMv7 and ARM64. Open it in landscape to see the three floating islands above the volcanic bay.
 
-![The Sunward Isles in daylight](docs/beach.png)
+![Palm Strand on main with faceted cliffs, floating islands and turquoise shallows](docs/rework/stage-1/strand-noon-100.png)
+
+**On main** · [Rework plan](rework.md) · [Stage 0 references and stage 1 gallery](docs/rework/README.md) · [Build from source](#test-and-build-on-linux-x86-64)
+
+The screenshots above and in the rework gallery are from the development renderer. The published APK and the original tour images below show 0.9. Waterfalls are planned for stage 2.
 
 **[Download 0.9 and read install notes](https://github.com/BlitzBiteYT/aster-planet/releases/tag/v0.9.0) · [Roadmap](ROADMAP.md) · [Contributor handoff](AGENTS.md)** · [Engine plan](PLAN.md) · [Motion checks](tests/motion.py)
 
@@ -75,17 +79,17 @@ All frames come from the native shaders on Mesa at 1088 × 500. The Android gest
 
 Rust owns generation, camera motion, the solar clock, geometry and rendering. The Android activity forwards gestures and manages the GL surface. Everything runs offline. Change seed 734 in build.rs to regenerate the planet. The opening region uses designed landmark positions, with procedural warping, ridgelines and shorelines.
 
-- **Orbit** uses a 2048 × 1024 global atlas, elevation and moisture data and a 512 × 512 ridge tile. The same 1024 × 1024 local elevation and slope field supplies the archipelago to the orbit and ground shaders. From 6× to 8× the regional map blends into a scale-matched overhead terrain mesh. Perspective and tilt follow after 12×. Android applies pinch changes in log space to smooth large input steps.
+- **Orbit** shades the globe and amber satellite with triangular facets. The globe uses a 2048 × 1024 global atlas, elevation and moisture data and a 512 × 512 ridge tile. The same 1024 × 1024 local elevation and slope field supplies the archipelago to the orbit and ground shaders. From 6× to 8× the regional map blends into a scale-matched overhead terrain mesh. Perspective and tilt follow after 12×. Android applies pinch changes in log space to smooth large input steps.
 - **Terrain** uses nested world-space grids. The center spans 76 × 76 cells at about 4.88 m spacing. Outer rings double the spacing and join their parents along the boundary. Camera turns leave the underlying vertices in place. The reflection uses the same technique with 48 × 48 cells per level.
-- **Color** comes from a shared shader palette for sand, grass, rock and snow. Broad slope normals, warm sun, blue skylight and moonlight give the mountains depth. The old [photo materials](assets/README.md) remain in the source archive for prior versions and are excluded from the app.
+- **Color** comes from a shared shader palette for sand, grass, rock and snow. Triangle normals on cliffs blend back into broad slope normals with distance. Warm sun, blue skylight and moonlight give the mountains depth. The old [photo materials](assets/README.md) remain in the source archive for prior versions and are excluded from the app.
 - **Water** combines a mirrored terrain draw, distorted reflections, sky light, glints, shallow color and a thin foam band. Reflections fade out between 115 and 240 m clearance. The sea is a flat surface with animated shading. The distant ocean, terrain shadows and atmosphere are approximations.
 - **Climate** combines latitude, altitude and moisture with a 256 × 256 field of local temperature, aridity and geothermal activity. Designed landmarks in the starting islands showcase the biomes. Ice and lava use stylized shading on the sea-level plane.
 - **Streaming** groups terrain samples and plant and rock placements into chunks of 16 × 16 cells per layer. A worker prepares an extra ring. The render thread fills missing visible chunks on jumps and evicts distant data. The base terrain stays available through the baked atlases and nested grids. An unchanged camera reuses instance buffers while the light and wind move.
-- **Surface detail** uses instanced trees, cacti, rocks and grass. Distant trees switch to five-triangle silhouettes at 80–110 m. They fade by 360 m at full quality or 255 m at reduced quality. Rocks reach 48 m and grass reaches 13 m with taller tufts out to 34 m. Objects fade with altitude. The mirror draws terrain only.
-- **Performance** targets 16.67 ms with a cap of 850,000 pixels. The sky draws last to avoid shading hidden pixels. Every 90 frames the controller can adjust internal dimensions from 55% to 100%. At 75% or lower it halves the reflection dimensions and reduces each tuft from six blades to three. The terrain mesh stays the same. The surface uses at most twelve draws including the mirror and rain.
+- **Surface detail** uses instanced trees, cacti, rocks and grass. Crown width follows each seed, with contact shading centered on the roots. The three floating rock meshes above Palm Strand share a static buffer. They shrink out of view between 4.6 and 6.6 km from the camera. Distant trees switch to five-triangle silhouettes at 80–110 m. They fade by 360 m at full quality or 255 m at reduced quality. Rocks reach 48 m and grass reaches 13 m with taller tufts out to 34 m. Objects fade with altitude. The mirror draws terrain only.
+- **Performance** targets 16.67 ms with a cap of 850,000 pixels. The sky draws last to avoid shading hidden pixels. Every 90 frames the controller can adjust internal dimensions from 55% to 100%. At 75% or lower it halves the reflection dimensions and reduces each tuft from six blades to three. The terrain mesh stays the same. The surface uses at most thirteen draws including the floating islands, mirror and rain.
 - **Presentation** keeps the Android window size stable during quality changes. Full quality renders directly. Lower settings use a reusable color and depth buffer followed by a linear blit to the entire window. This avoids a frame with a smaller viewport and black borders while Android resizes the surface.
 
-The camera follows sampled terrain without a collision controller. Tree silhouettes can change visibly on approach. Surface objects stop beyond about 63° latitude, where the local projection stretches, and distant reflections can diverge from their silhouettes. The regional map shares the current solar phase and gradually returns to fixed lighting as the entire globe comes into view. The FPS readout measures draw callbacks. A physical device is needed for frame pacing and sustained performance measurements.
+The camera follows sampled terrain without a collision controller. Tree silhouettes can change visibly on approach. Surface objects stop beyond about 63° latitude, where the local projection stretches, and distant reflections can diverge from their silhouettes. The regional map and globe now follow the selected solar phase. The amber satellite is decorative. The floating islands have no collision or water reflections. The FPS readout measures draw callbacks. A physical device is needed for frame pacing and sustained performance measurements.
 
 ## Test and build on Linux x86-64
 
@@ -105,6 +109,8 @@ cargo build --release --locked
 (cd target && python3 ../tests/presentation.py release/libaster.so)
 (cd target && python3 ../tests/wild.py release/libaster.so)
 (cd target && python3 ../tests/weather.py release/libaster.so)
+(cd target && python3 ../tests/reference.py release/libaster.so)
+(cd target && python3 ../tests/bay.py release/libaster.so)
 ./build-apk.sh
 adb install -r target/apk/Aster.apk
 ```
@@ -117,11 +123,13 @@ The Rust tests cover deterministic seeds, landmarks, lighting phases, mesh bound
 
 The presentation test holds the camera at 49 m and checks the whole frame at 85%, 70%, 55%, 65%, 75%, 85%, 95% and 100%. The landscape test walks inland twice and checks the canopy, beach rocks and moving blades.
 
-The motion test projects the beach skyline into the camera after a 0.22-radian turn. On Mesa at 1088 × 500 the 95th percentile vertical error was 0.96 px over 582 columns clear of the foreground canopy. Switching quality gave 0.00 px at matched internal resolution. The test also compares the rescaled frame with the original full-resolution image.
+The motion test projects the beach skyline into the camera after a 0.22-radian turn. On Mesa at 1088 × 500 the 95th percentile vertical error was 0.88 px over 582 columns clear of the foreground canopy. Switching quality gave 0.00 px at matched internal resolution. The test also compares the rescaled frame with the original full-resolution image.
 
 The Wild Worlds test checks all seven stops, returns after eviction, checks night glow and crosses streamed cells. The Rust tests include the longitude seam, cache bounds and stable placement across quality tiers.
 
-### Host measurements
+The reference suite repeats nine fixed views after eviction at 100% and 55%. The bay suite checks noon, sunset and night in orbit and on the beach, reprojects the three silhouettes during a turn and follows the coast from 6× to 18×. See the [captured frames and phone profiling instructions](docs/rework/README.md).
+
+### Host measurements for 0.9
 
 Run `(cd target && python3 ../tests/timing.py release/libaster.so)` for synchronized Mesa timings. These are medians over 20 warm frames at a 1088 × 500 window. They exclude initial chunk creation.
 

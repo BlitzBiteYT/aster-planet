@@ -4,6 +4,13 @@ Aster is an offline planet explorer for Android. The goal is to pick a place fro
 
 [Latest Weather and Sky build](https://github.com/BlitzBiteYT/aster-planet/releases/tag/v0.9.0) · [Engine history](PLAN.md) · [Contributor handoff](AGENTS.md)
 
+## In development · Palm Strand
+
+[Rework plan](rework.md) · [Native comparison frames and phone checks](docs/rework/README.md)
+
+- Stage 0 preserves all seven 0.9 tour stops, the grove and the 49 m lagoon at two resolutions. Measure the baseline and current build on the same ARM phone before changing frame budgets.
+- Stage 1 brings the selected light into orbit and adds faceted slopes, varied palms, turquoise water and three hanging islands. Check the sky gaps under the islands before adding falling water in stage 2.
+
 ## 0.9 · Weather and Sky
 
 ![Forked lightning over Palm Strand](docs/bolt.png)

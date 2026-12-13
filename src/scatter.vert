@@ -39,7 +39,8 @@ void main(){
  vec3 base;
  if(shadow){
     // Feather a contact patch under the canopy or stone. The fan's y stores radius.
-    p.xz-=sun.xz*(tree?1.8:.56);
+    // Keep the fan center at the trunk. Only the outer rim leans away from the light.
+    p.xz-=sun.xz*point.y*(tree?(kind==6?.75:1.45):.56);
     p.y=0.;
     base=vec3(0.);
  }else if(grass){
@@ -47,17 +48,29 @@ void main(){
     p.xz+=max(0.,p.y)*vec2(.16*sin(960.*wind+6.*b),.075);
     p.xz=mat2(angles.w,-angles.z,angles.z,angles.w)*p.xz;
     base=mix(vec3(.22,.51,.095),vec3(.66,.79,.19),b);
-    if(h<9.)base=mix(base,vec3(.85,.68,.24),.48);
-    base*=p.y<0.?.49:1.03;
+    if(h<9.)base=mix(base,vec3(.86,.72,.27),.58);
+    base*=p.y<0.?.66:1.03;
     base=mix(base,vec3(.54,.74,.17),smoothstep(4.,13.,d)*.48);
     n=vec3(0.,1.,0.);
     if(kind==5)base*=vec3(1.55,.94,.79);
     if(kind==4)base*=vec3(.47,.71,1.15);
  }else{
-    p.xz=rot*p.xz;
-    n.xz=rot*n.xz;
+    // Distant crowns are billboards. Rotating them into the depth axis
+    // and then discarding depth would turn some trees edge-on.
+    if(!farTree){
+        p.xz=rot*p.xz;
+        n.xz=rot*n.xz;
+    }
     if(tree){
         bool wood=face.w<.5||face.w==4.;
+        // Stable crown proportions per root, carried into the distant mesh.
+        float spread=.81+.36*fract(7.31*b+2.17*a);
+        if(!wood){
+            vec2 pivot=kind==3 && !farTree?rot*vec2(.9,0.):vec2(0.);
+            p.xz=mix(pivot,p.xz,spread);
+            n.xz/=spread;
+            n=normalize(n);
+        }
         if(farTree){
             if(kind==4){p.x*=1.-smoothstep(3.,6.6,p.y)*.88;p.y*=1.32;}
             if(kind==5){p.x*=1.4;p.y=p.y>2.?3.+p.y*.38:p.y;}
@@ -66,9 +79,13 @@ void main(){
             p.xz=p.x*vec2(angles.w,-angles.z);
             n=vec3(.0,.47,-.88);
         }
-        base=wood?vec3(.42,.22,.12):mix(vec3(.082,.46,.24),vec3(.54,.78,.135),a*a);
+        base=wood?vec3(.64,.368,.19):mix(vec3(.082,.46,.24),vec3(.54,.78,.135),a*a);
         if(!wood){
-            if(kind==3){base=mix(vec3(.026,.44,.23),vec3(.47,.82,.15),a);n.y=abs(n.y);}
+            if(kind==3){
+                base=mix(vec3(.043,.378,.22),canopy,a*.82);
+                n.y=abs(n.y);
+                base*=.84+.13*b;
+            }
             if(kind==4)base=mix(vec3(.035,.24,.194),vec3(.13,.55,.37),a);
             if(kind==5)base=mix(vec3(.27,.43,.08),vec3(.68,.66,.11),a);
             if(kind==6)base=vec3(.17,.53,.32);
@@ -76,7 +93,7 @@ void main(){
         }
         base*=.86+.32*max(n.y,0.)+.21*max(n.z,0.);
         p.y*=.82+.43*a;
-        base+=vec3(.058,.095,.021)*smoothstep(2.8,5.,point.y);
+        base+=vec3(.044,.054,.021)*smoothstep(2.8,5.,point.y);
     }else{
         base=mix(vec3(.29,.265,.32),vec3(.61,.49,.39),a);
         if(kind==6)base=vec3(.77,.27,.14);
@@ -88,20 +105,17 @@ void main(){
  if(shadow)p.y=elevation(uv+p.xz*origin.zw).z-h+.036;
  p.xz+=pos;
  p.y+=h-elevation(origin.xy).z-view.z-dot(pos,pos)/200000.;
- float z=dot(p.xz,angles.zw);
- float x=dot(p.xz,vec2(angles.w,-angles.z));
- float depth=z*angles.y-p.y*angles.x;
- float nearZ=max(.24,view.z*.022);
- gl_Position=vec4(x/view.x,(z*angles.x+p.y*angles.y)/view.y,depth-2.*sqrt(nearZ*max(nearZ,depth)),depth);
+ gl_Position=projectLocal(p);
  float day=smoothstep(-.19,.2,sun.y);
  float low=1.-smoothstep(.03,.57,sun.y);
  float diffuse=max(0.,dot(n,sun));
  vec3 light=mix(vec3(1.,.94,.8),vec3(1.,.68,.34),low);
  vec3 lit=base*(vec3(.34,.43,.52)+light*(.75*diffuse+.24*smoothstep(.12,.26,diffuse)))+vec3(.02,.025,.045);
+ if(tree && face.w==0.)lit+=vec3(.18,.092,.032)*max(0.,-n.x);
  tint=vec4(mix(nightLand(base,n,sun),lit,day),1.);
  if(farTree)tint.rgb=mix(tint.rgb*.86,vec3(.43,.65,.78)*(.3+.7*day),smoothstep(90.,370.,d)*.26);
  tint.rgb*=1.-storm.y*.42;
  tint.rgb=mix(tint.rgb,vec3(.68,.765,.825)*(.24+.76*day),storm.z*(1.-exp(-d*.0027)));
  tint.rgb+=vec3(.17,.205,.29)*storm.w;
- if(shadow)tint=vec4(.055,.078,.13,(1.-point.y)*(.32+.38*day)*fade);
+ if(shadow)tint=vec4(.055,.078,.13,(1.-point.y)*(.35+.36*day)*fade);
 }

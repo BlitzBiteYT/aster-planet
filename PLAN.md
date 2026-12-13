@@ -67,3 +67,10 @@ The playtest shows a doubled coastline during the first pinch sequence, shape ch
 2. Keep the solid palette. Shade cloud banks with daylight and sunset colors, project cloud shadows, attenuate ground fog by distance and altitude, and light the landscape during lightning. Add delayed procedural thunder on Android.
 3. Offer automatic weather and manual presets without changing the camera or solar controls. Keep precipitation in one bounded draw, reduce detail at 75% quality and preserve the 16.67 ms target.
 4. Check transitions, cloud motion, rain, fog, lightning and altitude alongside existing regression tests. Compare host timing, verify both APK signatures, publish pinned downloads and update the GitHub roadmap. Confirm sustained FPS separately on hardware.
+
+## Palm Strand • Rework stages 0 and 1
+
+1. Freeze seed 734, Clear weather and each stop's solar preset. Record the native camera state and capture nine views per quality, then replay after leaving each region. Preserve the original 0.9 pixels in [the comparison gallery](docs/rework/README.md).
+2. Keep the same terrain and projection. Shade cliff faces from world-space triangles, blend to broad normals at distance and bring the selected solar phase and shared sea colors through the orbital view.
+3. Reshape palm fronds, vary crowns per root and keep the contact patch at the base. Put three floating islands in one static buffer, including their undersides, crystals and groves.
+4. Verify the silhouettes in motion, clear sky beneath them, the map handover and the tilt. Keep the existing adaptive budget while ARM timing, peak memory and first arrivals await device measurement. Follow [stage 2](rework.md) for drainage and waterfalls.

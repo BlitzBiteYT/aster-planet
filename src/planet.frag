@@ -14,22 +14,38 @@ float hash(vec2 p){
  a+=dot(a,a.yzx+33.33);
  return fract((a.x+a.y)*a.z);
 }
+// Subdivide each octant into triangles in planet space. A triangle's
+// centroid supplies its lighting normal, leaving coast coordinates untouched.
+vec3 facets(vec3 n,float divisions){
+ vec3 a=abs(n);
+ vec3 cell=floor(a*(divisions/(a.x+a.y+a.z)));
+ float side=clamp(divisions-cell.x-cell.y-cell.z,1.,2.);
+ return normalize((cell+side/3.)*(2.*step(vec3(0.),n)-1.));
+}
 void main(){
  vec2 p=(gl_FragCoord.xy-.5*screen.xy)/(.413*min(screen.x,screen.y)*screen.z);
  float r=length(p);
  float px=2.42/(min(screen.x,screen.y)*screen.z);
- vec3 blue=vec3(.21,.62,1.);
+ vec3 blue=vec3(.224,.705,.956);
  if(r>1.){
    vec2 cell=p*screen.z*68.;
    float s=hash(floor(cell));
    float star=smoothstep(.91,1.,s)*(1.-smoothstep(0.,.19,length(fract(cell)-.5)));
-   float sun=max(0.,.38+dot(normalize(p),vec2(-.54,.47)));
+   float limb=max(0.,.33+dot(normalize(p),sun.xz));
    vec2 q=p*screen.z;
    float band=exp(-abs(q.y-q.x*.59-.7)*2.2);
    float dust=textureLod(ridges,q*.1,1.).r;
-   vec3 sky=vec3(.003,.008,.028)+vec3(.082,.098,.18)*band*dust;
+   vec3 sky=vec3(.016,.04,.103)+vec3(.043,.125,.236)*band*dust;
+   // A small amber satellite sits clear of the limb in landscape.
+   vec2 disk=(p-vec2(1.54,.64))/.149;
+   if(dot(disk,disk)<1.){
+      vec3 mn=vec3(disk,sqrt(max(0.,1.-dot(disk,disk))));
+      float light=dot(facets(mn,5.),normalize(vec3(sun.x,sun.z,.24)));
+      sky=mix(vec3(.26,.131,.157),vec3(1.,.766,.372),clamp(.41+.76*light,.0,1.));
+      star=0.;
+   }
    sky+=star*mix(vec3(.58,.75,1.),vec3(1.,.86,.68),hash(floor(cell)+17.));
-   color=vec4(sky+blue*sun*(.46*exp((1.-r)*70.)+.13*exp((1.-r)*10.)),1.);
+   color=vec4(sky+blue*limb*(.46*exp((1.-r)*70.)+.13*exp((1.-r)*10.)),1.);
    return;
  }
  vec3 n=vec3(p,sqrt(max(0.,1.-r*r)));
@@ -43,17 +59,33 @@ void main(){
  if(uv.y<0.||uv.y>1.){uv.y=1.-abs(1.-abs(uv.y));uv.x+=.5;}
  uv.x=fract(uv.x);
  float lod=max(0.,log2(326.*px/max(.15,n.z)));
+ float distant=1.-smoothstep(1.15,3.3,screen.z);
  vec4 ground=vec4(0.);
- if(screen.z<3.9) ground=textureLod(globe,uv,lod);
+ if(screen.z<3.9) ground=textureLod(globe,uv,lod+.75*distant);
+ vec3 lightingNormal=n;
+ if(distant>0.){
+    // Rotate to east/up/north and back so the facets follow a dragged globe.
+    mat2 yaw=mat2(cos(pose.x),-sin(pose.x),sin(pose.x),cos(pose.x));
+    vec3 world=vec3(n.x,y,z);
+    world.xz=yaw*world.xz;
+    vec3 plane=facets(world,11.);
+    plane.xz=transpose(yaw)*plane.xz;
+    plane.yz=mat2(pose.z,pose.w,-pose.w,pose.z)*plane.yz;
+    lightingNormal=mix(n,plane,distant*.94);
+ }
  float region=smoothstep(1.8,6.,screen.z);
- vec3 light=normalize(mix(vec3(-.79,.52,.54),sun.xzy,region));
+ vec3 light=normalize(sun.xzy*mix(vec3(1.36,1.36,.78),vec3(1.),region));
  vec3 moon=vec3(.024,.079,.164);
  float d=mix(dot(n,light),light.z,region);
  float day=smoothstep(-.19,.21,d);
  float ocean=smoothstep(.035,.16,ground.b-ground.r);
+ // Remap the baked ocean without tinting the snow caps.
+ ground.rgb=mix(ground.rgb,mix(deepSea,lagoon,smoothstep(.135,.67,ground.g)),
+                ocean*(1.-smoothstep(.41,.69,ground.r)));
+ ground.rgb+=distant*vec3(.025,.117,.057)*(1.-ocean);
  vec2 wind=vec2(pose.y,0.);
  float clouds=0.;
- if(screen.z<3.9) clouds=textureLod(globe,uv+wind,lod).a;
+ if(screen.z<3.9) clouds=textureLod(globe,uv+wind,lod+1.45*distant).a;
  float shadow=clouds;
  float terrainHeight=0.;
  float detail=smoothstep(1.35,3.9,screen.z);
@@ -71,9 +103,9 @@ void main(){
    float peaks=textureLod(ridges,uv*vec2(7.,3.5)+vec2(.522,.306),lod).r;
    float massif=smoothstep(0.,.26,h);
    float height=h*230.+massif*(h*h*890.+pow(peaks,3.)*1130.+ridge*195.+spine*70.);
-   terrainHeight=height;
+   terrainHeight=height*detail;
    float land=smoothstep(-1.,1.,height);
-   vec3 sea=mix(vec3(.022,.152,.34),vec3(.065,.63,.71),exp(min(0.,height*.06)));
+   vec3 sea=coast(height);
    sea+=.24*exp(-abs(height)*.4);
    // Shading follows the same relief scales used on the ground.
    vec2 slope=(hills.ba-.502)+.52*(stone.ba-.502);
@@ -99,8 +131,8 @@ void main(){
  vec2 m=(uv-.5)*vec2(628318.53,314159.27);
  float local=0.;
  if(length(m)<9930.){
-   float coast=textureLod(ridges,m/17300.,lod).r;
-   local=1.-smoothstep(6850.+coast*1610.,9860.,length(m)+coast*480.);
+   float warp=textureLod(ridges,m/17300.,lod).r;
+   local=1.-smoothstep(6850.+warp*1610.,9860.,length(m)+warp*480.);
  }
  if(local>0.){
    vec4 data=textureLod(isles,m/20000.+.5,max(1.35,log2(5120.*px)));
@@ -109,10 +141,12 @@ void main(){
    vec3 normal=normalize(vec3(slope,1.));
    vec3 climate=climateAt(uv,.32,local);
    vec3 soil=terrainColor(h,1.-normal.z,climate);
-   local=smoothstep(0.,.20,local);
+   // The landing atlas has finer shading and different shoreline data.
+   // Feather the lighting boundary over the outer islands at globe scale.
+   local=mix(smoothstep(0.,.20,local),local*(1.-smoothstep(4700.,9000.,length(m))),distant);
    moon=mix(moon,mix(vec3(.012,.054,.149),nightLand(soil,normal.xzy,sun),step(0.,h)),local);
    float shade=clamp(.46+1.14*dot(normal,light),.26,1.43);
-   vec3 water=mix(vec3(.019,.135,.31),vec3(.12,.72,.81),exp(min(h*.054,0.)));
+   vec3 water=coast(h);
    water=waterBiome(water,m,climate,1.,.5);
    water+=.36*exp(-abs(h)*.16);
    float land=smoothstep(-1.,1.,h);
@@ -123,16 +157,20 @@ void main(){
  float bank=textureLod(cloudsTex,m/12566.37+drift,max(0.,log2(4050.*px))).r;
  float cover=storm.x;
  if(front.w<0.) cover=.66-.34*cos(front.z*.06981317-dot(m,vec2(.00034,.00016)));
- clouds=max(clouds*(1.-.93*region)*min(1.,cover*3.),.56*smoothstep(.85,1.02,bank+cover*.72));
+ clouds=max(clouds*(1.-.93*region)*min(1.,cover*3.),region*.56*smoothstep(.85,1.02,bank+cover*.72));
  shadow*=1.-region;
  vec2 weather=uv+wind;
  float curl=textureLod(ridges,weather*vec2(7.,4.),lod+1.).g;
- clouds=clamp(clouds*(.92+.38*curl),0.,1.);
- float glitter=(1.-region)*pow(max(0.,dot(n,normalize(light+vec3(0.,0.,1.)))),55.);
- vec3 surface=ground.rgb*(1.-.41*shadow)+ocean*glitter*vec3(.79,.77,.66);
+ clouds=mix(clamp(clouds*(.92+.38*curl),0.,1.),smoothstep(.22,.65,clouds),distant*.83);
+ float glitter=(1.-region)*pow(max(0.,dot(lightingNormal,normalize(light+vec3(0.,0.,1.)))),55.);
+ vec3 surface=ground.rgb*(1.-.41*shadow)+ocean*glitter*vec3(.55,.56,.46);
  surface=mix(surface,mix(vec3(.60,.71,.83),vec3(1.,.994,.95),.45+.55*curl),.97*clouds);
  vec3 twilight=mix(vec3(.99,.44,.23),vec3(1.06,1.025,1.),smoothstep(-.045,.35,d));
- vec3 lit=surface*(vec3(.028,.045,.084)+day*twilight*(.28+.93*max(0.,d)));
+ // Only the ground catches faceted light. The atmosphere and day/night
+ // boundary stay smooth all the way around the limb.
+ float diffuse=mix(dot(lightingNormal,light),light.z,region);
+ vec3 lit=surface*(vec3(.047,.082,.128)+day*twilight*(.28+.93*max(0.,diffuse)));
+ lit+=distant*vec3(.015,.045,.081)*(1.-day);
  float rim=1.-n.z;
  lit+=blue*(.04+.56*rim*rim+.38*pow(rim,7.))*(.09+day);
  lit+=vec3(.83,.27,.06)*exp(-abs(d)*18.)*(.16+rim*.9);
