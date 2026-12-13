@@ -4,6 +4,8 @@ Explore a procedural planet from orbit to the water's edge. Aster runs offline o
 
 ![Three hanging springs over the Palm Strand lagoon](docs/rework/stage-3/palm-strand-100.png)
 
+**[Download Stage 3 APKs](https://github.com/BlitzBiteYT/aster-planet/releases/tag/v0.9.0-rework.3)** · [20-second gameplay preview](https://github.com/BlitzBiteYT/aster-planet/raw/a04b4e80819c5467a5b0f670481ca2cf6808ba97/Aster-Stage-3.mp4)
+
 **[Explore the new gallery](docs/rework/stage-3/README.md)** · [Build the current source](#test-and-build-on-linux-x86-64) · [Previous public build and install notes, Stage 1](https://github.com/BlitzBiteYT/aster-planet/releases/tag/v0.9.0-rework.1)
 
 Open **Settings** at the top left and scroll to **Explore the river**. Start at **River mouth** and follow the white water uphill to **Spring lake**. **Valley from above** shows the route back to the lagoon. These shortcuts move the camera on one continuous planet. The orange roofs and flags mark the bends. They are scenery. Construction and walking with collisions are planned for later stages.
