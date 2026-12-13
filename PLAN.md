@@ -74,3 +74,10 @@ The playtest shows a doubled coastline during the first pinch sequence, shape ch
 2. Keep the same terrain and projection. Shade cliff faces from world-space triangles, blend to broad normals at distance and bring the selected solar phase and shared sea colors through the orbital view.
 3. Reshape palm fronds, vary crowns per root and keep the contact patch at the base. Put three floating islands in one static buffer, including their undersides, crystals and groves.
 4. Verify the silhouettes in motion, clear sky beneath them, the map handover and the tilt. Keep the existing adaptive budget while ARM timing, peak memory and first arrivals await device measurement. Follow [stage 2](rework.md) for drainage and waterfalls.
+
+## Waterfalls and wildlife • Rework stages 2 and 3
+
+1. Solve drainage before terrain baking. Interpolate the same 10 m rows in map, terrain, placement and sound code. Preserve a level lake, downhill flow and the foamy lagoon impacts. Keep underwater depth testing in the host renderer.
+2. Use stable home cells and a shared clock for nearby creatures, rare visitors and distant silhouettes. Keep hand-placed landmarks on the starter islands. Add layered ambience with directional surf and falls, independent rain volume, focus handling and ducking during thunder.
+3. Build denser near meshes, preserve distant silhouettes and expose independent range, model, mirror, shadow, cloud and resolution settings. Check replay after quality changes, including the 49 m hover. Keep camera precision when stationary.
+4. Compare the [current gallery](docs/rework/stage-3/README.md) with the previous versions. Field-test ARM frame pacing, touch targets, audio and settings persistence before recommending a device profile. The next player-facing milestone is stage 4 in [rework.md](rework.md).

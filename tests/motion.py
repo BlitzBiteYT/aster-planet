@@ -13,13 +13,17 @@ def skyline(frame,x):
 
 def drift(a,b,yaw):
     errors=[]
-    # Exclude the canopy overhanging the left edge of the beach.
+    # Limit the mountain test to unobstructed rock. Blue waterfalls can
+    # otherwise register as sky. river.py reprojects those ribbons separately.
     for x in range(280,862):
+        if 351 <= x <= 383 or 713 <= x <= 800:
+            continue
         y=skyline(a,x)
         u,v=turn_pixel(x,y,yaw,w,h)
         xx,yy=int(u),v-.5
         if 0<=xx<w:
             errors.append(abs(skyline(b,xx)-yy))
+    assert len(errors)>450
     return sum(errors)/len(errors),sorted(errors)[int(.95*len(errors))]
 
 a=capture('steady',action=6)

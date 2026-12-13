@@ -18,6 +18,7 @@ impl Air {
     }
     pub unsafe fn slots(id: u32) -> [i32; 2] {
         glUseProgram(id);
+        glUniform1i(glGetUniformLocation(id, c"riverMap".as_ptr().cast()), 8);
         glUniform1i(glGetUniformLocation(id, c"cloudsTex".as_ptr().cast()), 4);
         [c"storm", c"front"].map(|s| glGetUniformLocation(id, s.as_ptr().cast()))
     }
@@ -28,11 +29,11 @@ fn ramp(x: f32) -> f32 {
 }
 impl Weather {
     pub fn tick(&mut self, cam: &Camera, ms: f32, action: i32, quality: i32) -> Air {
-        if (20..=25).contains(&action) {
+        if (20..=26).contains(&action) {
             self.mode = action - 20;
             self.seconds = 0.;
         }
-        if matches!(action, 1 | 6..=12) {
+        if matches!(action, 1 | 6..=15) {
             self.seconds = 0.;
         }
         let prev = self.seconds;
@@ -56,6 +57,8 @@ impl Weather {
                 ramp((wet - 0.79) * 5.),
             ),
         };
+        // Calm follows the same moving rain front with no electrical events.
+        let charge = if self.mode == 6 { 0. } else { charge };
         let age = t % 9.;
         let flash = charge * low * ramp((age - 1.25) / 0.055) * (1. - ramp((age - 1.34) / 0.36));
         self.thunder = charge * low > 0.45 && age >= 2.3 && prev % 9. < 2.3;
@@ -65,7 +68,12 @@ impl Weather {
                 x,
                 z,
                 t,
-                (if quality > 75 { 1. } else { 0.25 }) * (if self.mode == 0 { -1. } else { 1. }),
+                (if quality > 75 { 1. } else { 0.25 })
+                    * (if self.mode == 0 || self.mode == 6 {
+                        -1.
+                    } else {
+                        1.
+                    }),
             ],
         }
     }
@@ -78,6 +86,23 @@ unsafe extern "system" fn Java_space_aster_Main_thunder(_: Ptr, _: Ptr) -> i32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn calm_keeps_the_front_but_has_no_flash_or_thunder() {
+        let mut weather = Weather::default();
+        let cam = Camera {
+            zoom: 512.,
+            ..Default::default()
+        };
+        weather.tick(&cam, 0., 26, 100);
+        let mut peak = 0_f32;
+        for _ in 0..7200 {
+            let air = weather.tick(&cam, 50., 0, 100);
+            assert_eq!(air.values[3], 0.);
+            assert!(!weather.thunder && air.field[3] < 0.);
+            peak = peak.max(air.values[1]);
+        }
+        assert!(peak > 0.9);
+    }
     #[test]
     fn front_crosses_lagoon_and_thunder_follows_lightning() {
         let mut w = Weather::default();

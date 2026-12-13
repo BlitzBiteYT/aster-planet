@@ -1,3 +1,4 @@
+#[allow(dead_code)]
 #[path = "src/world.rs"]
 mod world;
 fn main() {
@@ -10,7 +11,15 @@ fn main() {
     )
     .unwrap();
     let dir = std::path::PathBuf::from(std::env::var_os("OUT_DIR").unwrap());
-    std::fs::write(dir.join("isles"), world::archipelago(1024, SEED)).unwrap();
+    println!("cargo:rerun-if-changed=src/drainage.rs");
+    let channel = world::drainage::route(|x, z| world::island(x, z, SEED));
+    let bytes: Vec<_> = channel
+        .iter()
+        .flatten()
+        .flat_map(|v| v.to_le_bytes())
+        .collect();
+    std::fs::write(dir.join("river"), bytes).unwrap();
+    std::fs::write(dir.join("isles"), world::with_channel(1024, SEED, &channel)).unwrap();
     std::fs::write(dir.join("relief"), world::relief(2048, 1024, SEED)).unwrap();
     std::fs::write(dir.join("climate"), world::climate(256, SEED)).unwrap();
     std::fs::write(dir.join("clouds"), world::clouds(SEED)).unwrap();

@@ -17,11 +17,15 @@ public final class ZoomTest {
             assert zoom.step(1,16,0)==1;
             assert zoom.step(1,16,6)==1;
             assert zoom.step(2,16,0)==1;
-            for(int stop=8;stop<=12;stop++){
+            for(int stop=8;stop<=14;stop++){
                 assert zoom.step(1,16,stop)==1;
                 assert zoom.step(2,16,0)==1;
                 assert zoom.step(.9f,16,0)<1;
             }
+            assert zoom.step(1,16,15)==1;
+            float fromValley=59;
+            for(int i=0;i<hz*2;i++) fromValley*=zoom.step(i==0?12:1,1000f/hz,0);
+            assert Math.abs(fromValley-512)<.01f;
             assert zoom.step(1,16,7)==1;
             assert zoom.step(2,16,0)>1;
         }

@@ -50,3 +50,14 @@ vec3 nightLand(vec3 base,vec3 n,vec3 sun){
  return vec3(.019,.041,.097)+base*vec3(.098,.194,.32)*(.38+light)
        +vec3(.054,.114,.175)*light*light;
 }
+
+// An immersed ray is extinguished by water before it reaches distant terrain.
+// The sky and ground use the same limit so no silhouette survives the haze.
+vec3 submergedLight(vec3 ray,float depth,float clock,float day){
+ float light=exp(-.064*depth)*(.22+.78*day);
+ vec2 p=ray.xz/max(.14,ray.y);
+ float caustic=sin(19.*p.x+7.*p.y+clock*500.)*sin(23.*p.y-9.*p.x+clock*390.);
+ float window=smoothstep(.48,.81,ray.y+caustic*.04);
+ vec3 scatter=mix(vec3(.012,.104,.169),vec3(.112,.54,.555),light*(.53+.42*ray.y));
+ return mix(scatter,vec3(.42,.908,.875),light*window*(.83+.13*caustic));
+}

@@ -1,8 +1,16 @@
 # Palm Strand renderer checks
 
+## Stages 2 and 3 • Waterfalls and wildlife
+
+[Current native gallery, model counts and test instructions](stage-3/README.md)
+
+[![The river at the foot of the volcano](stage-3/estuary-100.png)](stage-3/README.md)
+
+The galleries below preserve the previous builds. Use the matching Git revision when comparing against old captures. To include the current build in the ARM comparison, run `tests/phone.sh target/apk/Aster.apk > target/phone-stage-3.txt` after building.
+
 ## Stage 1 • Orbit to Palm Strand
 
-These frames come from the native renderer with seed 734, Auto weather at zero seconds and fixed solar presets. The two shots match the opening beats of the [storyboard](../rework-storyboard.png). The green rims and crystal seams mark three floating islands. Stage 2 will add water after the mountain-to-lagoon drainage route is continuous.
+These frames come from the native renderer with seed 734, Auto weather at zero seconds and fixed solar presets. The two shots match the opening beats of the [storyboard](../rework-storyboard.png). The green rims and crystal seams mark three floating islands. These captures predate the falls.
 
 | Solar preset | 01 · Choose a coast | 02 · Land on Palm Strand |
 | --- | --- | --- |
@@ -77,13 +85,15 @@ done
 
 ## Measuring on an ARM phone
 
-Use a Linux host with the project's NDK, Android platform tools and a connected test phone. With screen recording off, run the same commands for the [0.9 APK](https://github.com/BlitzBiteYT/aster-planet/releases/tag/v0.9.0) and a new local build. Set `ANDROID_SERIAL` if multiple devices are connected.
+Use a Linux host with the project's NDK, Android platform tools and a connected test phone. Download the [0.9 APK](https://github.com/BlitzBiteYT/aster-planet/releases/tag/v0.9.0) and the [Stage 1 APK](https://github.com/BlitzBiteYT/aster-planet/releases/tag/v0.9.0-rework.1) into separate directories. Turn off screen recording and set `ANDROID_SERIAL` if multiple devices are connected.
 
 ```sh
-./build-apk.sh
+mkdir -p target
 tests/phone.sh /path/to/0.9/Aster.apk > target/phone-0.9.txt
-tests/phone.sh target/apk/Aster.apk > target/phone-current.txt
+tests/phone.sh /path/to/stage-1/Aster.apk > target/phone-stage-1.txt
 ```
+
+To compare a local build, run `./build-apk.sh` and pass `target/apk/Aster.apk` to the same script.
 
 The script extracts the phone's ABI from each APK and runs the native library with a small test executable in a temporary directory on the device. No APK installation or signing key is needed to profile an existing build. Review the model, GL driver and APK digest in the report. Repeat on a cool device and reverse run order to check thermal bias.
 

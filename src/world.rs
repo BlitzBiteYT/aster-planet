@@ -1,3 +1,5 @@
+#[path = "drainage.rs"]
+pub mod drainage;
 fn mix(a: f32, b: f32, t: f32) -> f32 {
     a + (b - a) * t
 }
@@ -290,15 +292,30 @@ pub fn island(x: f32, z: f32, seed: u32) -> f32 {
     mix(shore, h, blend * blend * (3. - 2. * blend)).max(-192.)
 }
 pub fn archipelago(size: usize, seed: u32) -> Vec<u8> {
+    let channel = drainage::route(|x, z| island(x, z, seed));
+    with_channel(size, seed, &channel)
+}
+
+pub fn with_channel(size: usize, seed: u32, channel: &drainage::Route) -> Vec<u8> {
     let step = 20000. / size as f32;
     let mut heights = Vec::with_capacity(size * size);
     for y in 0..size {
+        let z = (y as f32 + 0.5) * step - 10000.;
+        let section = drainage::sample(z, |j| channel[j]);
         for x in 0..size {
-            heights.push(island(
-                (x as f32 + 0.5) * step - 10000.,
-                (y as f32 + 0.5) * step - 10000.,
-                seed,
-            ));
+            let x = (x as f32 + 0.5) * step - 10000.;
+            let mut h = island(x, z, seed);
+            if (1280. ..2820.).contains(&z) && (0. ..1760.).contains(&x) {
+                h = drainage::carve(x, z, h, section);
+            }
+            // A shallow plunge pool under each spring connects to the lagoon.
+            if (500. ..1400.).contains(&z) {
+                for [east, north] in drainage::PLUNGE {
+                    let t = ((85. - (x - east).hypot(z - north)) / 44.).clamp(0., 1.);
+                    h = mix(h, -6., t * t * (3. - 2. * t));
+                }
+            }
+            heights.push(h);
         }
     }
     let mut out = Vec::with_capacity(size * size * 4);

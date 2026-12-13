@@ -1,26 +1,41 @@
-# Aster · Palm Strand rework
+# Aster · Waterfalls and wildlife
 
-A procedural planet explorer built in Rust and OpenGL ES 3.0 for Android 6+ on ARMv7 and ARM64. Open it in landscape to see the three floating islands above the volcanic bay.
+Explore a procedural planet from orbit to the water's edge. Aster runs offline on Android 6+ (ARMv7 or ARM64) using Rust and OpenGL ES 3.0. This branch includes rework stages 2 and 3.
 
-![Palm Strand on main with faceted cliffs, floating islands and turquoise shallows](docs/rework/stage-1/strand-noon-100.png)
+![Three hanging springs over the Palm Strand lagoon](docs/rework/stage-3/palm-strand-100.png)
 
-**On main** · [Rework plan](rework.md) · [Stage 0 references and stage 1 gallery](docs/rework/README.md) · [Build from source](#test-and-build-on-linux-x86-64)
+**[Explore the new gallery](docs/rework/stage-3/README.md)** · [Build the current source](#test-and-build-on-linux-x86-64) · [Previous public build and install notes, Stage 1](https://github.com/BlitzBiteYT/aster-planet/releases/tag/v0.9.0-rework.1)
 
-The screenshots above and in the rework gallery are from the development renderer. The published APK and the original tour images below show 0.9. Waterfalls are planned for stage 2.
+Open **Settings** at the top left and scroll to **Explore the river**. Start at **River mouth** and follow the white water uphill to **Spring lake**. **Valley from above** shows the route back to the lagoon. These shortcuts move the camera on one continuous planet. The orange roofs and flags mark the bends. They are scenery. Construction and walking with collisions are planned for later stages.
 
-**[Download 0.9 and read install notes](https://github.com/BlitzBiteYT/aster-planet/releases/tag/v0.9.0) · [Roadmap](ROADMAP.md) · [Contributor handoff](AGENTS.md)** · [Engine plan](PLAN.md) · [Motion checks](tests/motion.py)
+<img src="docs/rework/stage-3/estuary-100.png" width="49%" alt="River mouth and a lodge on the bank"> <img src="docs/rework/stage-3/valley-100.png" width="49%" alt="River draining from the mountain">
 
-## Weather and Sky
+[Rework plan](rework.md) · [Roadmap](ROADMAP.md) · [Contributor handoff](AGENTS.md) · [Engine history](PLAN.md)
 
-Tap **Sky · Auto** in the top-right corner to cycle through **Clear → Clouds → Rain → Storm → Fog → Auto** without moving the camera. The solar controls work independently. Auto moves a front over the lagoon every 90 seconds. Jumping to a tour stop or resetting to orbit restarts the weather clock and keeps your mode.
+## Graphics settings
 
-**Lightning and sound** — Auto and Storm can produce a bright flash and delayed thunder. Choose Clear, Clouds, Rain or Fog to avoid lightning. Thunder uses Android media volume.
+Choose **Auto**, **Light**, **Balanced**, **High** or **Ultra**. Auto starts at High and adjusts to frame times. Ultra starts at native resolution with the widest range. To see the new geometry up close on a slower device, keep **Plants & rocks** on **Detailed** and try a shorter **Loading distance** or a lower **Resolution**.
+
+| Loading distance | Trees and wildlife groups | Stones | Close grass | Tall tufts |
+| --- | ---: | ---: | ---: | ---: |
+| Near | 160 m | 30 m | 7 m | 20 m |
+| Medium | 255 m | 40 m | 10 m | 27 m |
+| Far | 360 m | 48 m | 13 m | 34 m |
+| Wide | 640 m | 82 m | 18 m | 51 m |
+
+Distances are outer limits. Trees simplify with distance and ground cover fades with altitude. Terrain, the river and major landmarks remain visible beyond those limits. Override resolution (55%, 70%, 85% or native), model detail, reflections, shadows and weather detail independently. Select **Preset** on any row to follow quality again. The frame limit targets 30 or 60 fps. Settings persist between sessions. **Restore defaults** resets all choices, including sound.
+
+## Weather and sound
+
+Tap **Sky** at the top right to cycle through Auto, Clear, Clouds, Rain, Storm, Fog and Calm. Auto moves a front through the bay every 90 seconds. Calm follows the same front without lightning or thunder. To keep the storm and remove flashes and thunder, turn **Lightning & thunder** off. Switching tour stops resets the clock and preserves the weather mode.
+
+Listen for surf at the strand, rushing water near the channel, birds in the trees and chimes near lodges and ice. Turn to hear water move across the stereo field. **Ambience** controls the landscape. **Weather** controls rain and thunder. Both follow the Android media volume.
 
 <img src="docs/cloudy.png" width="49%" alt="Moving clouds over Palm Strand"> <img src="docs/rain.png" width="49%" alt="Rain crossing the bay">
 
 <img src="docs/bolt.png" width="49%" alt="Lightning over the lagoon"> <img src="docs/fog.png" width="49%" alt="Fog veiling the foothills">
 
-The sky, cloud shadows and overhead map sample a moving seeded cloud texture. The cloud deck and screen-space rain are visual approximations. Fog thickens with distance and settles in low areas. Rain and lightning fade out between 380 and 1,280 m clearance. Below or at 75% quality the renderer skips the second cloud layer and moving cloud shadows and reduces rain from 1,152 to 512 streaks in one draw.
+The sky, cloud shadows and overhead map sample a moving seeded cloud texture. The cloud deck and screen-space rain are visual approximations. Fog thickens with distance and settles in low areas. Rain and lightning fade out between 380 and 1,280 m clearance. Light weather detail skips the second cloud layer and moving cloud shadows and reduces rain from 1,152 to 512 streaks. The weather images above are from 0.9.
 
 ## Exploring the planet
 
@@ -39,27 +54,27 @@ Hold one finger still, then lift and hold again to advance. Each stop is a locat
 
 | Stop | What to look for |
 | --- | --- |
-| Palm Strand | Folded palm fronds, wind-blown grass and shallow water |
-| Western Caldera | Sunset over the twin lakes |
-| Pine Valley | Layered evergreen crowns and cool green slopes |
-| Golden Savanna | Flat-topped acacias and yellow grass |
-| Red Mesa | Sandstone bands, cacti and three wind-cut towers |
-| Glacier Lake | A frozen basin below a snowy ridge |
-| Ember Basin | A glowing lava field at sunset. Tap twice with a pause between taps to see it at night. |
+| Palm Strand | Gliding rays between the hanging springs |
+| Western Caldera | Drifting ribs of rock above the lakes |
+| Pine Valley | Lantern moths and a mossy arch |
+| Golden Savanna | Long-legged grazers passing a wind harp |
+| Red Mesa | Floating sandstone shards and a flock circling the towers |
+| Glacier Lake | Ice shelves, a warm spring and northern lights after dark |
+| Ember Basin | Cinders rising through obsidian petals |
 
-<img src="docs/pine.png" width="49%" alt="Pine Valley"> <img src="docs/gold.png" width="49%" alt="Golden Savanna">
+<img src="docs/rework/stage-3/pine-valley-100.png" width="49%" alt="Pine Valley"> <img src="docs/rework/stage-3/golden-savanna-100.png" width="49%" alt="Grazers in Golden Savanna">
 
-<img src="docs/mesa.png" width="49%" alt="Red Mesa"> <img src="docs/ice.png" width="49%" alt="Glacier Lake">
+<img src="docs/rework/stage-3/red-mesa-100.png" width="49%" alt="Red Mesa"> <img src="docs/rework/stage-3/glacier-lake-100.png" width="49%" alt="Glacier Lake">
 
-![Ember Basin at sunset](docs/fire.png)
+![Ember Basin at sunset](docs/rework/stage-3/ember-basin-100.png)
 
 ### Inland grove
 
 Turn around at the beach and drag vertically to walk inland. The tufts thin out near the tide line. Trees and boulders stay in the same places when you turn or return.
 
-![Sunlit trees, rocks and two layers of grass behind the beach](docs/grove.png)
+![Sunlit trees, rocks and two layers of grass behind the beach](docs/rework/stage-3/grove-100.png)
 
-### Western caldera
+### Earlier views from 0.9 · Western caldera
 
 The same viewpoint at sunset, twilight and night. The sun moves more slowly near the horizon.
 
@@ -67,7 +82,7 @@ The same viewpoint at sunset, twilight and night. The sun moves more slowly near
 
 <img src="docs/afterglow.png" width="49%" alt="Twilight in the caldera"> <img src="docs/stars.png" width="49%" alt="Stars over the mountain pass">
 
-### From the strand to the sky
+### Earlier views from 0.9 · From the strand to the sky
 
 <img src="docs/sunset.png" width="49%" alt="Late sun reflected at the shoreline"> <img src="docs/lagoon.png" width="49%" alt="Above the lagoon">
 
@@ -85,11 +100,12 @@ Rust owns generation, camera motion, the solar clock, geometry and rendering. Th
 - **Water** combines a mirrored terrain draw, distorted reflections, sky light, glints, shallow color and a thin foam band. Reflections fade out between 115 and 240 m clearance. The sea is a flat surface with animated shading. The distant ocean, terrain shadows and atmosphere are approximations.
 - **Climate** combines latitude, altitude and moisture with a 256 × 256 field of local temperature, aridity and geothermal activity. Designed landmarks in the starting islands showcase the biomes. Ice and lava use stylized shading on the sea-level plane.
 - **Streaming** groups terrain samples and plant and rock placements into chunks of 16 × 16 cells per layer. A worker prepares an extra ring. The render thread fills missing visible chunks on jumps and evicts distant data. The base terrain stays available through the baked atlases and nested grids. An unchanged camera reuses instance buffers while the light and wind move.
-- **Surface detail** uses instanced trees, cacti, rocks and grass. Crown width follows each seed, with contact shading centered on the roots. The three floating rock meshes above Palm Strand share a static buffer. They shrink out of view between 4.6 and 6.6 km from the camera. Distant trees switch to five-triangle silhouettes at 80–110 m. They fade by 360 m at full quality or 255 m at reduced quality. Rocks reach 48 m and grass reaches 13 m with taller tufts out to 34 m. Objects fade with altitude. The mirror draws terrain only.
-- **Performance** targets 16.67 ms with a cap of 850,000 pixels. The sky draws last to avoid shading hidden pixels. Every 90 frames the controller can adjust internal dimensions from 55% to 100%. At 75% or lower it halves the reflection dimensions and reduces each tuft from six blades to three. The terrain mesh stays the same. The surface uses at most thirteen draws including the floating islands, mirror and rain.
+- **Waterways** use a regional drainage solve with a fixed lake spill level. The ground, orbital map, roots and audio sample the same 151 cross-sections. Waterfalls have separate meshes and impact foam. Reflections can be disabled, rendered at half size for terrain, or include the hanging islands and falls. Underwater rendering is a host test only.
+- **Surface detail** uses instanced trees, cacti, rocks and grass. Close models have folded leaves, tiered crowns and irregular stone faces. Trees switch to five-triangle silhouettes at 80–110 m. Nine groups of wildlife and effects use fixed home cells and seeded loops. Distant flocks use three silhouettes. The landmarks and wildlife share a draw.
+- **Performance** uses a base limit of 850,000 pixels for Auto through High. Light and Balanced use 65% and 85% of the capped dimensions. Auto evaluates 90 frames at a time against the selected 16.67 or 33.33 ms target. Manual settings take precedence. Ultra or a manual native resolution can exceed the base cap.
 - **Presentation** keeps the Android window size stable during quality changes. Full quality renders directly. Lower settings use a reusable color and depth buffer followed by a linear blit to the entire window. This avoids a frame with a smaller viewport and black borders while Android resizes the surface.
 
-The camera follows sampled terrain without a collision controller. Tree silhouettes can change visibly on approach. Surface objects stop beyond about 63° latitude, where the local projection stretches, and distant reflections can diverge from their silhouettes. The regional map and globe now follow the selected solar phase. The amber satellite is decorative. The floating islands have no collision or water reflections. The FPS readout measures draw callbacks. A physical device is needed for frame pacing and sustained performance measurements.
+The camera follows sampled terrain without a collision controller. Tree silhouettes can change visibly on approach. Surface objects stop beyond about 63° latitude, where the local projection stretches, and distant reflections can diverge from their silhouettes. The regional map and globe now follow the selected solar phase. The amber satellite is decorative. Mirrors omit foliage, wildlife and lodges. The floating islands have no collision. The FPS readout measures draw callbacks. A physical device is needed for frame pacing and sustained performance measurements.
 
 ## Test and build on Linux x86-64
 
@@ -111,11 +127,13 @@ cargo build --release --locked
 (cd target && python3 ../tests/weather.py release/libaster.so)
 (cd target && python3 ../tests/reference.py release/libaster.so)
 (cd target && python3 ../tests/bay.py release/libaster.so)
+(cd target && python3 ../tests/river.py release/libaster.so)
+(cd target && python3 ../tests/settings.py release/libaster.so)
 ./build-apk.sh
 adb install -r target/apk/Aster.apk
 ```
 
-The build signs with a local test key and runs tests/apk.sh. Keep target/apk/debug.p12 to install updates over a previous local build. If the previous key is unavailable, run `SIDE_BY_SIDE=1 ./build-apk.sh` to install `target/apk/Aster-preview.apk` as a separate app named Aster 0.9. Do not distribute the key or use it for store releases.
+The build signs with a local test key and runs tests/apk.sh. Keep target/apk/debug.p12 to install updates over a previous local build. If the previous key is unavailable, run `SIDE_BY_SIDE=1 ./build-apk.sh` to install `target/apk/Aster-preview.apk` as a separate app named Aster Preview. An update requires a matching package and certificate. For an x86_64 emulator, add the Rust target x86_64-linux-android and use `EMULATOR=1 ./build-apk.sh` to produce Aster-emulator.apk. Do not distribute the key or use it for store releases.
 
 ## Validation
 
@@ -123,11 +141,13 @@ The Rust tests cover deterministic seeds, landmarks, lighting phases, mesh bound
 
 The presentation test holds the camera at 49 m and checks the whole frame at 85%, 70%, 55%, 65%, 75%, 85%, 95% and 100%. The landscape test walks inland twice and checks the canopy, beach rocks and moving blades.
 
-The motion test projects the beach skyline into the camera after a 0.22-radian turn. On Mesa at 1088 × 500 the 95th percentile vertical error was 0.88 px over 582 columns clear of the foreground canopy. Switching quality gave 0.00 px at matched internal resolution. The test also compares the rescaled frame with the original full-resolution image.
+The motion test projects the beach skyline into the camera after a 0.22-radian turn. On Mesa at 1088 × 500 the 95th percentile vertical error was 0.91 px over 461 columns clear of the foreground canopy and falls. Switching quality gave 0.00 px at matched internal resolution. The test also compares the rescaled frame with the original full-resolution image.
 
 The Wild Worlds test checks all seven stops, returns after eviction, checks night glow and crosses streamed cells. The Rust tests include the longitude seam, cache bounds and stable placement across quality tiers.
 
 The reference suite repeats nine fixed views after eviction at 100% and 55%. The bay suite checks noon, sunset and night in orbit and on the beach, reprojects the three silhouettes during a turn and follows the coast from 6× to 18×. See the [captured frames and phone profiling instructions](docs/rework/README.md).
+
+The river suite checks waterfall alignment, the continuous map trace, returns from orbit, depth fade and fog at both resolutions. The settings suite switches presets, distances and meshes while stationary, cycles all mirror tiers at 49 m and checks flash, thunder and sound levels. On Android also verify saved preferences, audio focus and pause/resume.
 
 ### Host measurements for 0.9
 
@@ -143,7 +163,7 @@ The storm sample measures steady rain before the flash. The weather suite checks
 
 The software renderer missed the 16.67 ms target. Sustained Android performance remains unmeasured. See the [field test](ROADMAP.md#next-field-test) for the device checklist.
 
-To record the seven-stop tour with FFmpeg, use the release library from the build above.
+To record the seven-stop tour with FFmpeg, use the release library from the build above. Add `--river` after the library path for the 20-second Ultra tour including the river.
 
 ```bash
 python3 tests/tour.py target/release/libaster.so | ffmpeg -f rawvideo -pix_fmt rgba -s 1088x500 -framerate 24 -i pipe:0 -vf vflip -c:v libx264 -crf 16 -pix_fmt yuv420p -movflags faststart target/Aster-tour.mp4

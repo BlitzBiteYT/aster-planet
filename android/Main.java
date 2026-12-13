@@ -15,9 +15,32 @@ public final class Main extends Activity implements GLSurfaceView.Renderer {
     private static native int init();
     private static native int clearance();
     private static native int thunder();
-    private static final String[] WEATHER={"Auto","Clear","Clouds","Rain","Storm","Fog"};
-    private int weatherMode, sound;
-    private android.media.SoundPool audio;
+    private static native void configure(int preset,int distance,int resolution,int foliage,
+        int reflections,int shadows,int clouds,int slow,int noFlash,int weather);
+    private Options options;
+    private volatile int[] settings;
+    private int[] applied;
+    private static native long soundscape();
+    private Soundscape audio;
+    private long soundTick;
+    private long nextFrame;
+    private final Choreographer.FrameCallback scheduler=new Choreographer.FrameCallback(){
+        public void doFrame(long now){
+            long period=settings[7]==0 ? 16666667L : 33333333L;
+            if(now+750000L>=nextFrame){
+                view.requestRender();
+                if(nextFrame==0 || now-nextFrame>period) nextFrame=now;
+                nextFrame+=period;
+            }
+            Choreographer.getInstance().postFrameCallback(this);
+        }
+    };
+    void applySettings(int[] snapshot){settings=snapshot; nextFrame=0;}
+    void visitRiver(int stop){
+        synchronized(input){reset=stop; dx=dy=0; scale=1;}
+        nextLight=3;
+        nextView=6;
+    }
     private static native int frame(int w,int h,float dx,float dy,float scale,float ms,int reset);
     private GLSurfaceView view;
     private final Zoom zoom = new Zoom();
@@ -37,12 +60,15 @@ public final class Main extends Activity implements GLSurfaceView.Renderer {
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
+        audio=new Soundscape(this);
         view=new GLSurfaceView(this);
         view.setEGLContextClientVersion(3);
         view.setEGLConfigChooser(8,8,8,0,16,0);
         view.setPreserveEGLContextOnPause(true);
         view.setRenderer(this);
-        view.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->resize());
+        view.setRenderMode(GLSurfaceView.RENDERMODE_WHEN_DIRTY);
+        TextView weather=new TextView(this);
+        options=new Options(this,weather);
         setContentView(view);
         stats=new TextView(this);
         stats.setTextSize(11);
@@ -65,14 +91,7 @@ public final class Main extends Activity implements GLSurfaceView.Renderer {
         FrameLayout.LayoutParams label=new FrameLayout.LayoutParams(-1,-2,Gravity.TOP);
         label.topMargin=(int)(28*getResources().getDisplayMetrics().density);
         addContentView(place,label);
-        audio=new android.media.SoundPool.Builder().setMaxStreams(1).build();
-        try(android.content.res.AssetFileDescriptor wav=getAssets().openFd("thunder.wav")){
-            sound=audio.load(wav,1);
-        }catch(java.io.IOException ex){
-            android.util.Log.w("Aster","Thunder unavailable",ex);
-        }
         float dp=getResources().getDisplayMetrics().density;
-        TextView weather=new TextView(this);
         weather.setGravity(Gravity.CENTER);
         weather.setTextSize(12);
         weather.setLetterSpacing(.045f);
@@ -81,12 +100,17 @@ public final class Main extends Activity implements GLSurfaceView.Renderer {
         panel.setColor(0x99203b53);
         panel.setCornerRadius(24*dp);
         weather.setBackground(panel);
-        weather.setText("Sky · Auto");
-        weather.setOnClickListener(v->{
-            weatherMode=(weatherMode+1)%WEATHER.length;
-            synchronized(input){reset=20+weatherMode;}
-            weather.setText("Sky · "+WEATHER[weatherMode]);
-        });
+        TextView menu=new TextView(this);
+        menu.setGravity(Gravity.CENTER);
+        menu.setTextSize(13);
+        menu.setTextColor(0xffffffff);
+        menu.setText("Settings");
+        menu.setBackground(panel.getConstantState().newDrawable().mutate());
+        menu.setOnClickListener(v->options.show());
+        FrameLayout.LayoutParams startButton=new FrameLayout.LayoutParams((int)(92*dp),(int)(48*dp),Gravity.TOP|Gravity.START);
+        startButton.topMargin=(int)(12*dp);
+        startButton.setMarginStart((int)(12*dp));
+        addContentView(menu,startButton);
         FrameLayout.LayoutParams control=new FrameLayout.LayoutParams((int)(104*dp),(int)(48*dp),Gravity.TOP|Gravity.END);
         control.topMargin=(int)(12*dp);
         control.setMarginEnd((int)(12*dp));
@@ -147,18 +171,21 @@ public final class Main extends Activity implements GLSurfaceView.Renderer {
         });
     }
 
-    private void resize(){
-        int w=view.getWidth(), h=view.getHeight();
-        if(w*h==0)return;
-        float ratio=(float)Math.min(1,Math.sqrt(850000.0/w/h));
-        view.getHolder().setFixedSize(Math.max(1,Math.round(w*ratio)),Math.max(1,Math.round(h*ratio)));
+    @Override public void onConfigurationChanged(android.content.res.Configuration cfg){
+        super.onConfigurationChanged(cfg);
+        options.dismiss();
     }
     public void onSurfaceCreated(GL10 gl,EGLConfig cfg){
         if(init()!=1)throw new IllegalStateException("Aster needs OpenGL ES 3.0");
-        last=start=0;
+        last=start=0; applied=null;
     }
     public void onSurfaceChanged(GL10 gl,int w,int h){ width=w; height=h; }
     public void onDrawFrame(GL10 gl){
+        int[] values=settings;
+        if(values!=applied){
+            configure(values[0],values[1],values[2],values[3],values[4],values[5],values[6],values[7],values[8],values[9]);
+            applied=values;
+        }
         long now=System.nanoTime();
         float ms=last==0?16.67f:(now-last)/1e6f;
         last=now;
@@ -169,7 +196,11 @@ public final class Main extends Activity implements GLSurfaceView.Renderer {
             dx=dy=0; scale=1; reset=0;
         }
         quality=frame(width,height,x,y,zoom.step(s,ms,r),ms,r);
-        if(thunder()!=0 && sound!=0) audio.play(sound,.8f,.8f,1,0,1f);
+        boolean roll=thunder()!=0;
+        if(roll || now-soundTick>=95000000L){
+            audio.update(now,soundscape(),roll,values);
+            soundTick=now;
+        }
         if(start==0){ start=now; frames=0; }
         frames++;
         if(now-start>1000000000L){
@@ -181,7 +212,18 @@ public final class Main extends Activity implements GLSurfaceView.Renderer {
         }
     }
 
-    protected void onPause(){super.onPause();view.onPause();audio.autoPause();}
-    protected void onDestroy(){audio.release();super.onDestroy();}
-    protected void onResume(){super.onResume();view.onResume();}
+    protected void onPause(){
+        Choreographer.getInstance().removeFrameCallback(scheduler);
+        view.onPause();
+        audio.pause();
+        super.onPause();
+    }
+    protected void onDestroy(){options.dismiss();audio.release();super.onDestroy();}
+    protected void onResume(){
+        super.onResume();
+        nextFrame=0;
+        audio.resume();
+        view.onResume();
+        Choreographer.getInstance().postFrameCallback(scheduler);
+    }
 }

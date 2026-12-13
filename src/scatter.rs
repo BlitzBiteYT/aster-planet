@@ -20,10 +20,27 @@ type Point = [f32; 3];
 type Vertex = [f32; 7];
 // Position, rotation, variation, terrain height, biome, slope, reserved.
 type Root = [f32; 8];
+use crate::quality::Detail;
+type Batches = [Vec<Root>; 15];
+#[path = "life.rs"]
+mod life;
+#[path = "models.rs"]
+mod models;
+#[cfg(test)]
+fn test_detail(distance: i32) -> Detail {
+    crate::quality::Settings {
+        distance,
+        foliage: 1,
+        ..Default::default()
+    }
+    .resolve(100, 1088, 500)
+    .detail
+}
 #[path = "islands.rs"]
 mod islands;
+pub(super) use islands::Pass;
 #[path = "stream.rs"]
-mod stream;
+pub(super) mod stream;
 
 fn triangle(dst: &mut Vec<Vertex>, a: Point, b: Point, c: Point, material: f32) {
     let sub = |p: Point| [p[0] - a[0], p[1] - a[1], p[2] - a[2]];
@@ -64,7 +81,7 @@ fn solid(dst: &mut Vec<Vertex>, sides: usize, material: f32, rings: &[[f32; 4]])
     }
 }
 
-fn meshes() -> (Vec<Vertex>, [i32; 9]) {
+fn meshes() -> (Vec<Vertex>, [i32; 16]) {
     let mut v = Vec::new();
     solid(
         &mut v,
@@ -244,11 +261,14 @@ fn meshes() -> (Vec<Vertex>, [i32; 9]) {
         triangle(&mut v, [0., 2.4, 0.], edge, [0., 6.6, 0.], 5.);
         triangle(&mut v, edge, [sign * 1.75, 5.94, 0.], [0., 6.6, 0.], 5.);
     }
-    let end = v.len() as i32;
-    (
-        v,
-        [0, rock, grass, palm, pine, acacia, cactus, distant, end],
-    )
+    let mut offsets = [0; 16];
+    offsets[..8].copy_from_slice(&[0, rock, grass, palm, pine, acacia, cactus, distant]);
+    for index in 0..7 {
+        offsets[8 + index] = v.len() as i32;
+        models::detailed(&mut v, index);
+    }
+    offsets[15] = v.len() as i32;
+    (v, offsets)
 }
 
 fn hash(x: i32, y: i32, seed: u32) -> u32 {
@@ -267,31 +287,29 @@ struct View {
 
 #[derive(Default)]
 pub(super) struct Scatter {
-    islands: islands::Islands,
+    life: life::Life,
+    pub(super) islands: islands::Islands,
     air: [i32; 2],
     shader: u32,
-    buffers: [u32; 9],
-    uploaded: Option<(View, f32, bool)>,
-    offsets: [i32; 9],
+    buffers: [u32; 16],
+    uploaded: Option<(View, f32, Detail)>,
+    offsets: [i32; 16],
     stream: stream::Stream,
-    batches: [Vec<Root>; 8],
+    batches: Batches,
     view: i32,
     origin: i32,
     angles: i32,
     sun: i32,
     time: i32,
+    ranges: i32,
 }
 impl Scatter {
     pub unsafe fn init(&mut self) -> bool {
         let id = program(
-            concat!(
-                include_str!("heights.glsl"),
-                include_str!("palette.glsl"),
-                include_str!("scatter.vert")
-            ),
+            grounded!("palette.glsl", "scatter.vert"),
             include_str!("scatter.frag"),
         );
-        if id == 0 || !self.islands.init() {
+        if id == 0 || !self.islands.init() || !self.life.init() {
             return false;
         }
         self.shader = id;
@@ -302,6 +320,7 @@ impl Scatter {
         self.angles = loc(c"angles");
         self.sun = loc(c"sun");
         self.time = loc(c"wind");
+        self.ranges = loc(c"ranges");
         self.origin = loc(c"origin");
         glUniform1i(loc(c"isles"), 5);
         glUniform1i(loc(c"terrain"), 1);
@@ -323,15 +342,19 @@ impl Scatter {
         &mut self,
         cam: &Camera,
         view: [f32; 4],
+        detail: Detail,
         angles: [f32; 4],
         sun: [f32; 3],
         time: f32,
         air: Air,
         set_origin: impl Fn(i32),
     ) {
-        let [x, y, eye, quality] = view;
+        let [x, y, eye, _] = view;
         let [s, c, sn, cs] = angles;
-        self.islands.draw(cam, view, angles, sun, air, &set_origin);
+        self.islands
+            .draw(cam, view, angles, sun, air, time, Pass::Solid, &set_origin);
+        self.life
+            .draw(view, angles, sun, air, time, detail, &set_origin);
         if eye >= 215. || cam.pitch.abs() > 1.1 {
             return;
         }
@@ -342,16 +365,18 @@ impl Scatter {
             half_width: x / (c - s.abs() * y).max(0.5),
         };
         // Motion changes visibility. Lighting and wind only need new uniforms.
-        let key = (scene, eye, quality > 75.);
+        let key = (scene, eye, detail);
         let changed = self.uploaded != Some(key);
         if changed {
-            self.stream.collect(&scene, eye, quality, &mut self.batches);
+            self.stream.collect(&scene, eye, detail, &mut self.batches);
             self.uploaded = Some(key);
         }
         glUseProgram(self.shader);
         air.bind(self.air);
         set_origin(self.origin);
-        glUniform4f(self.view, x, y, eye, quality);
+        glUniform4f(self.view, x, y, eye, 0.);
+        let [trees, rocks, grass, tufts] = detail.ranges;
+        glUniform4f(self.ranges, trees, rocks, grass, tufts);
         glUniform4f(self.angles, s, c, sn, cs);
         glUniform3f(self.sun, sun[0], sun[1], sun[2]);
         glUniform1f(self.time, time);
@@ -365,7 +390,7 @@ impl Scatter {
         }
         glEnable(BLEND);
         glBlendFunc(0x302, 0x303);
-        for species in [0, 1, 3, 4, 5, 6, 7, 2] {
+        for species in [8, 9, 11, 12, 13, 14, 0, 1, 3, 4, 5, 6, 7, 10, 2] {
             if species == 7 {
                 glDisable(BLEND);
             }
@@ -375,7 +400,7 @@ impl Scatter {
             }
             let first = self.offsets[species];
             let mut count = self.offsets[species + 1] - first;
-            if species == 2 && quality <= 75. {
+            if species == 2 && detail.foliage == 1 {
                 count /= 2;
             }
             glBindBuffer(ARRAY, self.buffers[species + 1]);
@@ -404,9 +429,27 @@ impl Scatter {
 mod tests {
     use super::*;
     #[test]
+    fn close_models_add_real_faces() {
+        let (vertices, offsets) = meshes();
+        for kind in 0..7 {
+            let faces = |i: usize| (offsets[i + 1] - offsets[i]) / 3;
+            let (base, close) = (faces(kind), faces(kind + 8));
+            println!("species {kind}: {base} -> {close} triangles");
+            assert!(close > base);
+            for tri in
+                vertices[offsets[kind + 8] as usize..offsets[kind + 9] as usize].chunks_exact(3)
+            {
+                assert!(
+                    tri[0][3..6].iter().any(|v| v.abs() > 1e-9),
+                    "zero-area face on model {kind}"
+                );
+            }
+        }
+    }
+    #[test]
     fn bounded_batches_and_stable_roots() {
         let (vertices, offsets) = meshes();
-        assert_eq!(vertices.len(), offsets[8] as usize);
+        assert_eq!(vertices.len(), offsets[15] as usize);
         assert!(vertices.iter().flatten().all(|x| x.is_finite()));
         let mut scene = View {
             position: [0., 0.],
@@ -416,7 +459,7 @@ mod tests {
         };
         let mut batches = Default::default();
         let mut stream = stream::Stream::default();
-        stream.collect(&scene, 2., 100., &mut batches);
+        stream.collect(&scene, 2., test_detail(3), &mut batches);
         let original = batches.clone();
         let mut total = 0;
         for (species, roots) in original.iter().enumerate() {
@@ -427,16 +470,16 @@ mod tests {
         assert!(original[2].len() > 600 && !original[3].is_empty());
         assert!(total < 60000, "{total} scatter vertices");
         scene.direction = [0.6, 0.8];
-        stream.collect(&scene, 2., 100., &mut batches);
+        stream.collect(&scene, 2., test_detail(3), &mut batches);
         assert!(original[2].iter().any(|p| batches[2].contains(p)));
         scene.direction = [0., 1.];
         for i in 1..12 {
             scene.position = [i as f32 * 15243., -21000.];
-            stream.collect(&scene, 2., 100., &mut batches);
+            stream.collect(&scene, 2., test_detail(3), &mut batches);
             assert!(stream.len() < 400);
         }
         scene.position = [0., 0.];
-        stream.collect(&scene, 2., 100., &mut batches);
+        stream.collect(&scene, 2., test_detail(3), &mut batches);
         assert_eq!(batches, original);
     }
 }

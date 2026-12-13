@@ -150,6 +150,11 @@ void main(){
    water=waterBiome(water,m,climate,1.,.5);
    water+=.36*exp(-abs(h)*.16);
    float land=smoothstep(-1.,1.,h);
+   float bankDistance=bankAt(m,sectionAt(m));
+   float channel=riverCoverage(bankDistance,px*100000.)*smoothstep(1280.,1430.,m.y);
+   land*=1.-channel;
+   water=mix(water,vec3(.09,.83,.84),channel);
+   moon=mix(moon,vec3(.045,.205,.295),channel*local);
    ground.rgb=mix(ground.rgb,mix(water,soil*shade,land),local);
    ocean=mix(ocean,1.-land,local);
  }
