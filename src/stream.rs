@@ -118,6 +118,10 @@ fn generate(Key(layer, cx, cz): Key) -> Chunk {
             let x = (wrapped as f32 + 0.12 + byte(0) * 0.76) * step
                 + ((i - wrapped) / columns) as f32 * 628318.53;
             let z = (j as f32 + 0.12 + byte(8) * 0.76) * step;
+            // Reserve the connected channel before selecting species or building LODs.
+            if crate::river::bank(x, z) < [2.1, 0.3, 0.18, 0.5][layer] {
+                continue;
+            }
             let (height, grade) = if x * x + z * z < 6900. * 6900. {
                 terrain(x, z)
             } else if x * x + z * z > 9930. * 9930. {
@@ -271,6 +275,23 @@ impl Stream {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn stream_banks_have_no_wet_roots() {
+        for (layer, step) in STEPS.into_iter().enumerate() {
+            for z in (1480..2700).step_by(40) {
+                let side = step * SIDE as f32;
+                let [center, _, width, _] = crate::river::section(z as f32);
+                for x in [center - width, center, center + width] {
+                    let chunk = generate(Key(
+                        layer,
+                        (x / side).floor() as i32,
+                        (z as f32 / side).floor() as i32,
+                    ));
+                    assert!(chunk.iter().all(|p| crate::river::bank(p[0], p[1]) > 0.));
+                }
+            }
+        }
+    }
     #[test]
     fn climates_and_global_seam() {
         for (x, z, expected) in [

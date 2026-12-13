@@ -1,5 +1,3 @@
-#version 300 es
-precision highp float;
 uniform highp sampler2D terrain;
 uniform highp sampler2D ridges;
 uniform highp sampler2D isles;
@@ -76,7 +74,17 @@ vec3 elevationAndSlope(vec2 uv, out vec3 terrainSlope){
    wet=(field.g*255.-128.)/80.;
  }
  if(weight>0.) height=mix(height,islandHeight(m),weight);
- return vec3(height,wet,max(height,0.));
+ float surface=max(height,0.);
+ vec4 channel=sectionAt(m);
+ if(channel.z>0.){
+    float bank=bankAt(m,channel);
+    float fade=smoothstep(1360.,1480.,m.y)*(1.-smoothstep(6.,25.,bank));
+    height=mix(height,channel.y+clamp(bank*.28,-4.,12.),fade);
+    surface=max(height,0.);
+    if(bank<=0.)surface=max(surface,channel.y);
+ }
+ // The offline free camera renders the submerged bed instead of the surface.
+ return vec3(height,wet,view.z<0.?height:surface);
 }
 vec3 elevation(vec2 uv){
  vec3 unused;

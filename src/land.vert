@@ -27,7 +27,7 @@ void main(){
    gl_Position=vec4(x/view.x,z*down/view.y,z*forward,z*forward);
    return;
  }
- float camera=elevation(origin.xy).z;
+ float camera=max(0.,elevation(origin.xy).z);
  tex=origin.xy+offset*origin.zw;
  vec2 uv=tex;
  if(uv.y<0.||uv.y>1.){uv.y=1.-abs(1.-abs(uv.y));uv.x+=.5;}

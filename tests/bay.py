@@ -39,7 +39,7 @@ def islands(day, sunset, night, turned):
                 count += rock
                 matches += rock == (at(turned, xx, yy, 2) < 174)
         assert count > 2400 and matches > .958 * 64 * (bottom + 28 - top), (x, count, matches)
-        # A corridor of sky below each keel leaves room for stage 2's falls.
+        # The cyan water and the gaps around it stay clear of the dark keel.
         assert all(at(day, i, j, 2) > 174 for i in range(x-5, x+6)
                    for j in range(bottom+3, bottom+26))
         # Compare the body and neighboring sky at the same height.

@@ -22,6 +22,7 @@ type Vertex = [f32; 7];
 type Root = [f32; 8];
 #[path = "islands.rs"]
 mod islands;
+pub(super) use islands::Pass;
 #[path = "stream.rs"]
 mod stream;
 
@@ -267,7 +268,7 @@ struct View {
 
 #[derive(Default)]
 pub(super) struct Scatter {
-    islands: islands::Islands,
+    pub(super) islands: islands::Islands,
     air: [i32; 2],
     shader: u32,
     buffers: [u32; 9],
@@ -284,11 +285,7 @@ pub(super) struct Scatter {
 impl Scatter {
     pub unsafe fn init(&mut self) -> bool {
         let id = program(
-            concat!(
-                include_str!("heights.glsl"),
-                include_str!("palette.glsl"),
-                include_str!("scatter.vert")
-            ),
+            grounded!("palette.glsl", "scatter.vert"),
             include_str!("scatter.frag"),
         );
         if id == 0 || !self.islands.init() {
@@ -331,7 +328,8 @@ impl Scatter {
     ) {
         let [x, y, eye, quality] = view;
         let [s, c, sn, cs] = angles;
-        self.islands.draw(cam, view, angles, sun, air, &set_origin);
+        self.islands
+            .draw(cam, view, angles, sun, air, time, Pass::Solid, &set_origin);
         if eye >= 215. || cam.pitch.abs() > 1.1 {
             return;
         }

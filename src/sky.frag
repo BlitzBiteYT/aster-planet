@@ -4,6 +4,7 @@ uniform vec4 sky;
 uniform vec4 angles;
 uniform vec3 sun;
 uniform float wind;
+uniform float submerged;
 uniform highp sampler2D ridges;
 out vec4 color;
 float hash(vec2 p){
@@ -15,6 +16,10 @@ void main(){
  vec2 p=(gl_FragCoord.xy/sky.xy*2.-1.)*sky.zw;
  float z=angles.y+p.y*angles.x;
  vec3 ray=normalize(vec3(p.x*angles.w+z*angles.z,p.y*angles.y-angles.x,z*angles.w-p.x*angles.z));
+ if(submerged>0.){
+    color=vec4(submergedLight(ray,submerged,wind,smoothstep(-.19,.2,sun.y)),1.);
+    return;
+ }
  float day=smoothstep(-.20,.18,sun.y);
  float twilight=1.-smoothstep(.015,.46,abs(sun.y));
  float h=max(0.,ray.y);

@@ -1,6 +1,17 @@
 // The three hanging springs above Palm Strand. Each loft has its own root
 // in east/up/north metres and shares one immutable, non-instanced buffer.
 use super::*;
+use crate::world::drainage::PLUNGE;
+#[path = "springs.rs"]
+mod springs;
+type Packed = [f32; 10];
+
+#[derive(PartialEq, Clone, Copy)]
+pub(in crate::render::surface) enum Pass {
+    Solid,
+    Mirror,
+    Spray,
+}
 
 struct Island {
     center: Point,
@@ -127,9 +138,12 @@ fn mesh(island: &Island) -> Vec<Vertex> {
 }
 
 #[derive(Default)]
-pub(super) struct Islands {
+pub(in crate::render::surface) struct Islands {
     buffer: u32,
     count: i32,
+    splash_count: i32,
+    wind: i32,
+    mirror: i32,
     shader: u32,
     view: i32,
     angles: i32,
@@ -141,12 +155,8 @@ pub(super) struct Islands {
 impl Islands {
     pub(super) unsafe fn init(&mut self) -> bool {
         let id = program(
-            concat!(
-                include_str!("heights.glsl"),
-                include_str!("palette.glsl"),
-                include_str!("islands.vert")
-            ),
-            include_str!("scatter.frag"),
+            grounded!("palette.glsl", "islands.vert"),
+            include_str!("islands.frag"),
         );
         if id == 0 {
             return false;
@@ -155,6 +165,8 @@ impl Islands {
         self.air = Air::slots(id);
         let loc = |s: &std::ffi::CStr| glGetUniformLocation(id, s.as_ptr().cast());
         self.view = loc(c"view");
+        self.wind = loc(c"wind");
+        self.mirror = loc(c"mirrorSign");
         self.angles = loc(c"angles");
         self.origin = loc(c"origin");
         self.sun = loc(c"sun");
@@ -169,7 +181,14 @@ impl Islands {
                 data.push([x * r, y * r, z * r, nx, ny, nz, kind, east, up, north]);
             }
         }
+        for (i, island) in ISLANDS.iter().enumerate() {
+            springs::waterfall(&mut data, island, PLUNGE[i], i == 1);
+        }
         self.count = data.len() as i32;
+        for (i, impact) in PLUNGE.into_iter().enumerate() {
+            springs::splash(&mut data, impact, if i == 1 { 1.11 } else { 0.93 });
+        }
+        self.splash_count = data.len() as i32 - self.count;
         glGenBuffers(1, &mut self.buffer);
         glBindBuffer(ARRAY, self.buffer);
         glBufferData(
@@ -181,19 +200,23 @@ impl Islands {
         true
     }
 
-    pub(super) unsafe fn draw(
+    pub(in crate::render::surface) unsafe fn draw(
         &self,
         cam: &Camera,
         view: [f32; 4],
         angles: [f32; 4],
         sun: Point,
         air: Air,
+        time: f32,
+        pass: Pass,
         set_origin: impl Fn(i32),
     ) {
         if !visible(cam, view[2], angles) {
             return;
         }
         glUseProgram(self.shader);
+        glUniform1f(self.wind, time);
+        glUniform1f(self.mirror, if pass == Pass::Mirror { -1. } else { 1. });
         air.bind(self.air);
         set_origin(self.origin);
         glUniform4f(self.view, view[0], view[1], view[2], RANGE);
@@ -206,7 +229,11 @@ impl Islands {
         for i in 0..3 {
             glEnableVertexAttribArray(i);
         }
-        glDrawArrays(4, 0, self.count);
+        if pass == Pass::Spray {
+            glDrawArrays(4, self.count, self.splash_count);
+        } else {
+            glDrawArrays(4, 0, self.count);
+        }
         for i in 0..3 {
             glDisableVertexAttribArray(i);
         }

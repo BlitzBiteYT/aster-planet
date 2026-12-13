@@ -1,4 +1,12 @@
 use super::*;
+// Every model that follows the ground must share its river and height decoder.
+macro_rules! grounded {
+    ($($source:literal),+) => {
+        concat!("#version 300 es\nprecision highp float;\n",
+                include_str!("waterways.glsl"), include_str!("heights.glsl"),
+                $(include_str!($source)),+)
+    };
+}
 #[path = "display.rs"]
 mod display;
 #[path = "surface.rs"]
@@ -53,6 +61,7 @@ struct Engine {
     weather: weather::Weather,
     air: [i32; 2],
     time: f32,
+    dive: f32,
     screen: i32,
     pose: i32,
     light: i32,
@@ -101,6 +110,7 @@ unsafe extern "system" fn Java_space_aster_Main_init(_: Ptr, _: Ptr) -> i32 {
         VERT,
         concat!(
             "#version 300 es\nprecision highp float;\n",
+            include_str!("waterways.glsl"),
             include_str!("climate.glsl"),
             include_str!("palette.glsl"),
             include_str!("planet.frag")
@@ -196,6 +206,23 @@ unsafe extern "system" fn Java_space_aster_Main_init(_: Ptr, _: Ptr) -> i32 {
         );
         glGenerateMipmap(TEX);
     }
+    let mut river = 0;
+    glActiveTexture(0x84c0 + 8);
+    glGenTextures(1, &mut river);
+    glBindTexture(TEX, river);
+    glTexParameteri(TEX, 0x2801, 0x2600);
+    glTexParameteri(TEX, 0x2800, 0x2600);
+    glTexImage2D(
+        TEX,
+        0,
+        0x8814,
+        1,
+        world::drainage::ROWS as i32,
+        0,
+        RGBA,
+        0x1406,
+        river::DATA.as_ptr(),
+    );
     (glGetError() == 0) as i32
 }
 #[no_mangle]
@@ -212,7 +239,8 @@ unsafe extern "system" fn Java_space_aster_Main_frame(
 ) -> i32 {
     STATE.with_borrow_mut(|e| {
         e.budget.tick(ms);
-        if matches!(reset, 1 | 6..=12) {
+        if matches!(reset, 1 | 6..=15) {
+            e.dive = 0.;
             e.cam = Camera::default();
             e.solar = Solar::default();
             if reset == 6 {
@@ -225,6 +253,18 @@ unsafe extern "system" fn Java_space_aster_Main_frame(
                     heading: 0.44,
                 };
                 e.solar.select(1);
+            } else if (13..=15).contains(&reset) {
+                // Three extra waypoints on one continuous course. No separate level.
+                let (z, heading, zoom) =
+                    [(1490., -0.17, 512.), (1935., 0.13, 512.), (1630., 0., 59.)]
+                        [(reset - 13) as usize];
+                let [x, _, width, _] = river::section(z);
+                e.cam = Camera {
+                    yaw: (x + if reset == 15 { 0. } else { -width - 1.7 }) / 100000.,
+                    pitch: z / 100000.,
+                    heading,
+                    zoom,
+                };
             } else if reset >= 8 {
                 // Metres east/north, heading in radians. All tour stops are
                 // real locations on the same navigable planet.
@@ -272,7 +312,7 @@ unsafe extern "system" fn Java_space_aster_Main_frame(
         }
         if e.cam.zoom > 6. {
             e.surface
-                .draw(&e.cam, &target, e.budget.percent, e.time, sun, air);
+                .draw(&e.cam, &target, e.budget.percent, e.time, sun, air, e.dive);
         }
         e.display.present(&target)
     })
@@ -307,4 +347,29 @@ unsafe extern "C" fn aster_capture_state(out: *mut [f32; 8]) -> u32 {
         ];
     });
     env!("ASTER_SEED").parse().unwrap()
+}
+
+// Free-camera probes are deliberately absent from the Android library.
+// A positive depth immerses the probe below the sea-level surface.
+#[cfg(not(target_os = "android"))]
+#[no_mangle]
+unsafe extern "C" fn aster_probe(
+    x: f32,
+    z: f32,
+    heading: f32,
+    zoom: f32,
+    depth: f32,
+    seconds: f32,
+) {
+    STATE.with_borrow_mut(|e| {
+        e.cam = Camera {
+            yaw: x / 100000.,
+            pitch: z / 100000.,
+            heading,
+            zoom,
+        };
+        e.dive = depth.clamp(0., 100.);
+        e.time = (seconds / 500.).rem_euclid(1.);
+        e.weather.seconds = seconds.rem_euclid(360.);
+    });
 }

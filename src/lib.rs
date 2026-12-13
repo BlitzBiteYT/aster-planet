@@ -1,3 +1,4 @@
+mod river;
 mod world;
 pub use world::{archipelago, bake, climate, clouds, island, relief, ridge};
 pub struct Camera {
