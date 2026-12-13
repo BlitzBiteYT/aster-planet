@@ -1,0 +1,11 @@
+# llvmpipe (LLVM 19.1.7, 256 bits) | OpenGL ES 3.2 Mesa 25.0.7-2+deb13u1 | 1088x500 | Clear
+scene,percent,arrival_ms,warm_median_ms,warm_p95_ms,warm_max_ms,peak_rss_kib
+palm-strand,55,46.81,19.95,25.39,37.26,132968
+western-caldera,55,25.46,21.66,25.20,25.50,133524
+pine-valley,55,26.50,23.04,26.58,32.94,135128
+golden-savanna,55,24.71,23.06,26.21,27.51,135448
+red-mesa,55,22.94,19.66,22.80,41.23,135448
+glacier-lake,55,24.92,21.65,24.39,37.12,135448
+ember-basin,55,21.45,20.25,26.07,39.16,135704
+grove,55,23.74,23.57,27.83,33.41,135960
+lagoon-49m,55,21.59,22.76,25.95,106.47,135960
