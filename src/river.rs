@@ -1,3 +1,8 @@
+pub(crate) const LODGES: [[f32; 3]; 3] = [
+    [934., 1551., 3.72],
+    [951., 1562., 2.58],
+    [992., 2003., 3.52],
+];
 // CPU access to the exact RGBA32F rows used by waterways.glsl. All shipped
 // targets are little-endian. The texture is one texel wide per cross-section.
 use crate::world::drainage::{self, Section, ROWS};

@@ -1,13 +1,19 @@
-"""Write a 14 second, 24 fps bottom-up RGBA tour of the native renderer."""
-from pathlib import Path
+"""Write a native 24 fps RGBA tour. Add --river for three extra stops."""
+import sys
 from math import cos, pi
-exec(Path(__file__).with_name("landscape.py").read_text().split("capture('start'")[0])
+from egl_context import Context
 
-buf=c.create_string_buffer(w*h*4)
-for action,turn in [(6,.24),(7,.28),(8,-.46),(9,.38),(10,-.33),(11,.58),(12,-.26)]:
+ctx = Context(sys.argv[1])
+route = [(6, .24), (7, .28), (8, -.46), (9, .38), (10, -.33), (11, .58), (12, -.26)]
+if "--river" in sys.argv:
+    route = [(6, .13), (13, -.20), (14, -.25), (15, .11), (7, .21),
+             (8, -.28), (9, .29), (10, -.19), (11, .19), (12, -.22)]
+    # Keep the recorded tour at full detail regardless of playback cadence.
+    ctx.app.Java_space_aster_Main_configure(None, None, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+
+for action, turn in route:
     for i in range(48):
-        angle=0 if i==0 else .5*turn*(cos(pi*(i-1)/47)-cos(pi*i/47))
-        A.Java_space_aster_Main_frame(None,None,w,h,F(-angle/3.5),F(0),F(1),F(16.67),action if i==0 else 0)
-        G.glReadPixels(0,0,w,h,0x1908,0x1401,buf)
-        assert G.glGetError()==0
-        sys.stdout.buffer.write(buf.raw)
+        angle = 0 if i == 0 else .5*turn*(cos(pi*(i-1)/47)-cos(pi*i/47))
+        ctx.frame(action if i == 0 else 0, x=-angle/3.5,
+                  ms=1000/24 if "--river" in sys.argv else 16.67)
+        sys.stdout.buffer.write(ctx.pixels())

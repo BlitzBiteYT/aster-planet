@@ -63,6 +63,15 @@ void main(){
     air=mix(air,base,density*smoothstep(.005,.12,h));
     air=mix(air,vec3(.39,.51,.66)*(.24+.76*day),storm.y*.28);
  }
+ // A rippling polar curtain above Glacier Lake, strongest at twilight.
+ float aurora=(1.-smoothstep(590.,1950.,length(front.xy-vec2(5660.,3320.))))*(1.-storm.y);
+ if(aurora>0.){
+    float az=atan(ray.x,ray.z);
+    float arc=.445+.073*sin(5.*az+wind*125.)+.024*sin(14.*az-wind*237.);
+    float curtain=smoothstep(arc-.024,arc+.014,h)*exp(-max(h-arc,0.)*12.);
+    vec3 polar=mix(vec3(.02,.98,.637),vec3(.49,.24,1.),smoothstep(.0,.18,h-arc));
+    air+=polar*curtain*aurora*(.78+.22*sin(82.*az+wind*413.))*(.79-.64*day);
+ }
  vec3 haze=vec3(.68,.765,.825)*(.24+.76*day);
  air=mix(air,haze,storm.z*exp(-h*2.6));
  if(storm.w>0.){

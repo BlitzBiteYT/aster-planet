@@ -4,20 +4,26 @@ Aster is an offline planet explorer for Android. The goal is to pick a place fro
 
 [Stage 1 APKs and install notes](https://github.com/BlitzBiteYT/aster-planet/releases/tag/v0.9.0-rework.1) · [0.9 Weather and Sky](https://github.com/BlitzBiteYT/aster-planet/releases/tag/v0.9.0) · [Engine history](PLAN.md) · [Contributor handoff](AGENTS.md)
 
+## Current source · Rework stages 2 and 3
+
+[Waterfalls and wildlife gallery](docs/rework/stage-3/README.md) · [Controls and quality settings](README.md#graphics-settings)
+
+- Follow the spring through a lake to Palm Strand. The hanging falls land in three foam pools. The same river is visible on the regional map.
+- Revisit all seven stops for wildlife, local landmarks and directional water sounds. Compare close mesh detail, four loading distances and five quality modes.
+- Next up is stage 4, with terrain-aware walking, flight, a map and saved viewpoints. Diving remains a rendering experiment. The river lodges are scenery until settlement gameplay arrives.
+
 ## Stage 1 prerelease · Palm Strand
 
 [Rework plan](rework.md) · [Native comparison frames and phone checks](docs/rework/README.md)
 
 - Stage 0 preserves all seven 0.9 tour stops, the grove and the 49 m lagoon at two resolutions. Measure the baseline and current build on the same ARM phone before changing frame budgets.
-- Stage 1 brings the selected light into orbit and adds faceted slopes, varied palms, turquoise water and three hanging islands. Check the sky gaps under the islands before adding falling water in stage 2.
+- Stage 1 brings the selected light into orbit and adds faceted slopes, varied palms, turquoise water and three hanging islands.
 
 ## 0.9 · Weather and Sky
 
 ![Forked lightning over Palm Strand](docs/bolt.png)
 
 The 0.9 prerelease adds automatic weather fronts, moving clouds and shadows, rain, lightning, delayed thunder and distance fog. The Sky control also lets players choose a fixed weather mode. Both Android variants retain their 0.8 signing certificates.
-
-**Next milestone — 1.0 Waterways.** Trace a drainage path from a mountain to the lagoon. Test continuous flow across chunk boundaries and the handoff between terrain and the regional map before adding waterfalls.
 
 ## 0.8 · Wild Worlds
 
@@ -27,6 +33,9 @@ The 0.8 prerelease adds a seven-stop tour, six biome landscapes, background chun
 
 ## Next field test
 
+- [ ] Change loading distance, model detail and audio levels. Rotate, restart, check saved choices and restore defaults. Visit all three river stops.
+- [ ] Turn toward and away from a waterfall with headphones. Check the left and right channels, thunder ducking, focus loss and pause. Confirm Calm retains rain with no flash or thunder.
+
 - [ ] On Android compare Auto and Storm across the lagoon. Check lightning, delayed thunder, mute and pause/resume, and the Sky button in both orientations. Measure frame pacing during strikes and while moving through rain.
 
 - [ ] On an ARM phone, run for ten minutes with screen recording off. Note device, refresh rate, temperature, FPS and resolution on Palm Strand, Pine Valley and Golden Savanna. Check the 16.67 ms target with frame timing data where available.
@@ -35,7 +44,7 @@ The 0.8 prerelease adds a seven-stop tour, six biome landscapes, background chun
 
 ## Planned releases
 
-These milestones describe the proposed order. Timing depends on playtests and performance.
+These are the original release targets. Stages 2 and 3 cover the first watershed and wildlife across seven regions on the starting planet. The remaining work includes wider procedural coverage and playable underwater exploration. Timing depends on playtests and performance.
 
 | Version | What players will notice | First engineering milestone |
 | --- | --- | --- |

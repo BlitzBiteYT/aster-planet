@@ -1,3 +1,4 @@
+mod quality;
 mod river;
 mod world;
 pub use world::{archipelago, bake, climate, clouds, island, relief, ridge};
@@ -33,9 +34,16 @@ impl Camera {
         };
         let east = -x.clamp(-10., 10.) * (1. - turn) * pan + y * turn * sn * speed;
         let north = y * pan * (1. - turn + turn * cs);
-        self.heading = (self.heading - x * turn * 3.5).rem_euclid(TAU);
+        if x * turn != 0. {
+            self.heading = (self.heading - x * turn * 3.5).rem_euclid(TAU);
+        }
         let scale = 1. - turn + turn * self.pitch.cos().max(0.025);
-        self.yaw = (self.yaw + east / scale + PI).rem_euclid(TAU) - PI;
+        // Adding PI on every frame rounds a stationary camera by up to a
+        // centimetre near the prime meridian. Only wrap at the actual seam.
+        self.yaw += east / scale;
+        if self.yaw.abs() > PI {
+            self.yaw = (self.yaw + PI).rem_euclid(TAU) - PI;
+        }
         self.pitch = (self.pitch + north).clamp(-FRAC_PI_2, FRAC_PI_2);
         self.zoom = (self.zoom * z).clamp(1., 512.);
     }
@@ -76,10 +84,13 @@ impl Default for Budget {
 }
 impl Budget {
     pub fn tick(&mut self, ms: f32) {
+        self.tick_target(ms, false);
+    }
+    fn tick_target(&mut self, ms: f32, slow: bool) {
         self.count += 1;
         self.total += ms.min(50.);
         if self.count >= 90 {
-            let avg = self.total / self.count as f32;
+            let avg = self.total / self.count as f32 / if slow { 2. } else { 1. };
             if avg > 17.2 {
                 self.percent = (self.percent - 15).max(55)
             } else if avg < 16.95 {

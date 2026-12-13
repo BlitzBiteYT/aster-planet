@@ -19,6 +19,14 @@ in vec3 terrainSlope;
 in vec3 climate;
 out vec4 color;
 
+// Large triangular colour planes anchored in the same world as the coast.
+float facets(vec2 v){
+ vec2 p=vec2(v.x+.51*v.y,v.y-.27*v.x);
+ vec2 cell=floor(p);
+ vec2 f=fract(p);
+ float side=step(1.,f.x+f.y);
+ return fract(dot(cell,vec2(.613,.347))+side*.281)-.5;
+}
 void main(){
  float height=biome.x;
  // passInfo.z is +1 for the mirrored mesh, -1 on the reduced surface.
@@ -104,6 +112,7 @@ void main(){
     foam+=.35*(1.-smoothstep(0.,fringe,abs(wave+.145)));
     // A broken line of froth touches the wet sand as the outer ring recedes.
     foam+=.58*(1.-smoothstep(.0,fringe*.7,-height))*(.23+breaks.g);
+    sea+=vec3(.059,.144,.115)*facets(m*.242)*day*(1.-smoothstep(.25,1.95,footprint));
     // The incoming current softens the regular ocean surf at the estuary.
     float mouth=1.-smoothstep(34.,140.,length(m-vec2(channel.x,1450.)));
     foam*=1.-.76*mouth;
@@ -113,6 +122,7 @@ void main(){
     float slope=1.-n.y;
     float beach=1.-smoothstep(1.3,8.5,height);
     vec3 base=terrainColor(height,slope,climate);
+    base*=1.+.072*facets(m*.54)*beach*(1.-smoothstep(.08,.52,footprint));
     float diffuse=dot(n,sun);
     float direct=(.25*smoothstep(-.036,.088,diffuse)+.19*smoothstep(.46,.68,diffuse)+.56*max(0.,diffuse))*shade;
     vec3 shadow=mix(vec3(.25,.30,.44),vec3(.255,.344,.464),n.y);
@@ -135,6 +145,7 @@ void main(){
     float ripple=smoothstep(.51,.87,glint.r+.2*curl);
     float rapid=channel.w*smoothstep(.18,.89,glint.y+curl*.46);
     vec3 jade=mix(vec3(.018,.385,.501),vec3(.08,.818,.774),.27+.47*glint.y+.24*ripple);
+    jade+=vec3(.037,.159,.163)*facets(flow*2.9)*(1.-smoothstep(.25,2.,footprint));
     jade=mix(jade,vec3(.375,.905,.884),smoothstep(-6.,-.5,bank)*.83);
     jade=mix(jade,vec3(.923,.986,.97),clamp(.82*edge+.94*rapid+.12*ripple,0.,1.));
     vec3 riverLight=jade*(.68+.32*shade)*mix(vec3(.17,.3,.445),vec3(1.),day);

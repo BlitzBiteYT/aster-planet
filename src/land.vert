@@ -1,6 +1,7 @@
 uniform vec4 storm,front;
 uniform highp sampler2D cloudsTex;
 uniform vec4 passInfo;
+uniform int shadows;
 out float shade;
 out vec3 terrainSlope;
 out vec3 climate;
@@ -52,7 +53,7 @@ void main(){
  // Sample skyline blockers along the moving light direction.
  shade=1.;
  vec2 m=metres(uv);
- if(terrainSlope.z>.5 && sun.y>-.04 && biome.x>0.){
+ if(shadows>1 && terrainSlope.z>.5 && sun.y>-.04 && biome.x>0.){
     float horizon=-2.;
     for(int j=0;j<6;j++){
       if(j==4 && passInfo.z>.5)break;
@@ -62,7 +63,7 @@ void main(){
     }
     shade=mix(.19,1.,smoothstep(horizon-.13,horizon+.085,sun.y));
  }
- if(abs(front.w)>.5 && storm.x>.1 && sun.y>0.){
+ if(shadows>1 && abs(front.w)>.5 && storm.x>.1 && sun.y>0.){
     vec2 uvCloud=(m+sun.xz*1980.)/12566.37+front.z*vec2(3.,1.)/360.;
     float bank=textureLod(cloudsTex,uvCloud,1.).r;
     shade*=1.-.38*smoothstep(.85,1.02,bank+storm.x*.72);

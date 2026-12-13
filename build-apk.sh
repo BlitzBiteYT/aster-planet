@@ -17,24 +17,30 @@ native(){
 }
 native aarch64-linux-android arm64-v8a
 native armv7-linux-androideabi armeabi-v7a
+if [[ "${EMULATOR:-0}" == 1 ]]; then
+ export CARGO_TARGET_X86_64_LINUX_ANDROID_LINKER="$bin/x86_64-linux-android23-clang"
+ native x86_64-linux-android x86_64
+fi
 compiler=(javac)
 if [[ -n "${ECJ:-}" ]]; then compiler=(java -jar "$ECJ"); fi
 mkdir "$tmp/classes" "$tmp/tests"
 "${compiler[@]}" -source 8 -target 8 -proc:none -bootclasspath "$ANDROID_JAR" -d "$tmp/tests" android/Zoom.java tests/ZoomTest.java
 java -ea -cp "$tmp/tests" space.aster.ZoomTest
-"${compiler[@]}" -source 8 -target 8 -proc:none -bootclasspath "$ANDROID_JAR:$BT/core-lambda-stubs.jar" -d "$tmp/classes" android/Main.java android/Zoom.java
+"${compiler[@]}" -source 8 -target 8 -proc:none -bootclasspath "$ANDROID_JAR:$BT/core-lambda-stubs.jar" -d "$tmp/classes" android/*.java
 "$BT/d8" --min-api 23 --lib "$ANDROID_JAR" --output "$tmp" "$tmp"/classes/space/aster/*.class
 mkdir -p "$tmp/assets"
 python3 tools/thunder.py "$tmp/assets/thunder.wav"
+python3 tools/ambience.py "$tmp/assets"
 "$BT/aapt2" compile --dir android/res -o "$tmp/resources.zip"
 manifest=android/AndroidManifest.xml
 apk="$dir/Aster.apk"
+if [[ "${EMULATOR:-0}" == 1 ]]; then apk="$dir/Aster-emulator.apk"; fi
 if [[ "${SIDE_BY_SIDE:-0}" == 1 ]]; then
  # Keep the Activity and JNI class names while installing under a distinct ID.
  manifest="$tmp/AndroidManifest.xml"
  sed -e 's/package="space.aster"/package="space.aster.preview"/' \
      -e 's/android:name=".Main"/android:name="space.aster.Main"/' \
-     -e 's/android:label="Aster"/android:label="Aster 0.9"/' android/AndroidManifest.xml > "$manifest"
+     -e 's/android:label="Aster"/android:label="Aster Preview"/' android/AndroidManifest.xml > "$manifest"
  apk="$dir/Aster-preview.apk"
 fi
 "$BT/aapt2" link -A "$tmp/assets" -0 wav -I "$ANDROID_JAR" --manifest "$manifest" -o "$tmp/base.apk" "$tmp/resources.zip"

@@ -43,6 +43,7 @@ pub(super) struct Surface {
     sky_time: i32,
     sky_depth: i32,
     land_time: i32,
+    shadows: i32,
 }
 impl Surface {
     pub(super) unsafe fn init(&mut self) -> bool {
@@ -86,6 +87,7 @@ impl Surface {
         self.sky_angles = loc(self.sky, c"angles");
         self.sky_depth = loc(self.sky, c"submerged");
         self.sky_time = loc(self.sky, c"wind");
+        self.shadows = loc(self.land, c"shadows");
         self.land_time = loc(self.land, c"wind");
         glUseProgram(self.sky);
         glUniform1i(loc(self.sky, c"ridges"), 2);
@@ -113,7 +115,7 @@ impl Surface {
         &mut self,
         cam: &Camera,
         target: &super::display::Frame,
-        percent: i32,
+        quality: quality::Quality,
         time: f32,
         sun: [f32; 3],
         air: Air,
@@ -135,7 +137,7 @@ impl Surface {
         let a = ((cam.zoom - 6.) / 2.).clamp(0., 1.);
         glEnable(DEPTH);
         glUseProgram(self.land);
-        let high = percent > 75;
+        let high = quality.reflections == 3;
         // Both quality tiers draw the same terrain. Trim only the outer
         // layers when they lie beyond the horizon.
         let levels = if eye > 8000. {
@@ -161,10 +163,11 @@ impl Surface {
         set_origin(self.origin);
         glUniform4f(self.angles, s, c, sn, cs);
         air.bind(self.land_air);
+        glUniform1i(self.shadows, quality.shadows);
         glUniform1f(self.land_time, time);
         glUniform1f(self.morph, a * a * (3. - 2. * a));
         light(self.land_sun);
-        let reflect = dive == 0. && eye < 240. && w >= 64.;
+        let reflect = quality.reflections > 1 && dive == 0. && eye < 240. && w >= 64.;
         let divisor = if high { 1 } else { 2 };
         if reflect {
             self.mirror.begin(divisor);
@@ -211,18 +214,8 @@ impl Surface {
         glBindBuffer(BUFFER, self.buffers[0]);
         glDrawElements(4, count(n, levels), 0x1403, std::ptr::null_mut());
         glDisable(BLEND);
-        if dive == 0. {
-            self.scatter.draw(
-                cam,
-                [x, y, eye, percent as f32],
-                [s, c, sn, cs],
-                sun,
-                time,
-                air,
-                set_origin,
-            );
-        }
-        // Far-plane sky last so early depth rejection can skip covered fragments.
+        // Fill sky behind land before blending contact patches near a silhouette.
+        // Otherwise transparent fan edges can read stale pixels from the last view.
         if a >= 1. {
             glDepthFunc(0x0203); // LEQUAL
             glUseProgram(self.sky);
@@ -234,6 +227,18 @@ impl Surface {
             glUniform4f(self.sky_angles, s, c, sn, cs);
             glDrawArrays(4, 0, 3);
             glDepthFunc(0x0201); // LESS
+        }
+        if dive == 0. {
+            self.scatter.draw(
+                cam,
+                [x, y, eye, 0.],
+                quality.detail,
+                [s, c, sn, cs],
+                sun,
+                time,
+                air,
+                set_origin,
+            );
         }
         if dive == 0. && eye < 7300. {
             glDepthMask(0);
@@ -259,7 +264,7 @@ impl Surface {
             glUseProgram(self.rain);
             air.bind(self.rain_air);
             glUniform4f(self.rain_size, w, h, 0., 0.);
-            glDrawArrays(4, 0, 3 * if high { 1152 } else { 512 });
+            glDrawArrays(4, 0, 3 * if quality.clouds { 1152 } else { 512 });
             glDisable(BLEND);
             glEnable(DEPTH);
         }
@@ -267,4 +272,12 @@ impl Surface {
 }
 pub(super) unsafe fn background() {
     glDisable(DEPTH);
+}
+
+pub(super) fn audio_height(x: f32, z: f32) -> f32 {
+    if x.hypot(z) < 9800. {
+        scatter::stream::terrain(x, z).0
+    } else {
+        scatter::stream::global_height(x, z)
+    }
 }

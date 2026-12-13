@@ -111,11 +111,17 @@ pub fn distance(x: f32, z: f32, [east, _, width, _]: Section) -> f32 {
 // Incise the atlas as well as the continuous near-field cross-section. The
 // coarsest terrain rings and the orbital map then see the same valley.
 pub fn carve(x: f32, z: f32, h: f32, section: Section) -> f32 {
+    shape_bank(x, z, h, section, 100.)
+}
+
+// The baked atlas uses a broad blend. Roots and GPU vertices use a second,
+// narrower blend on top of the interpolated atlas. See heights.glsl.
+pub fn shape_bank(x: f32, z: f32, h: f32, section: Section, outer: f32) -> f32 {
     let d = distance(x, z, section);
-    if d >= 100. || z <= 1360. {
+    if d >= outer || z <= 1360. {
         return h;
     }
-    let weight = ease((z - 1360.) / 120.) * (1. - ease((d - 6.) / 94.));
+    let weight = ease((z - 1360.) / 120.) * (1. - ease((d - 6.) / (outer - 6.)));
     let bank = section[1] + (d * 0.28).clamp(-4., 12.);
     super::mix(h, bank, weight)
 }

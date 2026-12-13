@@ -14,6 +14,19 @@ fn navigation() {
     assert!(c.yaw.is_finite() && c.zoom == 1.);
 }
 #[test]
+fn stationary_camera_preserves_waypoint_precision() {
+    let mut camera = Camera {
+        heading: -0.12,
+        yaw: -5400. / 100000.,
+        pitch: 2880. / 100000.,
+        zoom: 512.,
+    };
+    let pose = [camera.heading, camera.yaw, camera.pitch];
+    camera.input(0., 0., 1.);
+    assert_eq!([camera.heading, camera.yaw, camera.pitch], pose);
+}
+
+#[test]
 fn budget() {
     let mut q = Budget::default();
     for _ in 0..100 {

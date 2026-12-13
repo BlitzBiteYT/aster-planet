@@ -1,3 +1,5 @@
+#[path = "sound.rs"]
+mod sound;
 use super::*;
 // Every model that follows the ground must share its river and height decoder.
 macro_rules! grounded {
@@ -58,10 +60,12 @@ struct Engine {
     surface: surface::Surface,
     cam: Camera,
     budget: Budget,
+    settings: quality::Settings,
     weather: weather::Weather,
     air: [i32; 2],
     time: f32,
     dive: f32,
+    rain: f32,
     screen: i32,
     pose: i32,
     light: i32,
@@ -238,7 +242,7 @@ unsafe extern "system" fn Java_space_aster_Main_frame(
     reset: i32,
 ) -> i32 {
     STATE.with_borrow_mut(|e| {
-        e.budget.tick(ms);
+        e.budget.tick_target(ms, e.settings.slow);
         if matches!(reset, 1 | 6..=15) {
             e.dive = 0.;
             e.cam = Camera::default();
@@ -256,7 +260,7 @@ unsafe extern "system" fn Java_space_aster_Main_frame(
             } else if (13..=15).contains(&reset) {
                 // Three extra waypoints on one continuous course. No separate level.
                 let (z, heading, zoom) =
-                    [(1490., -0.17, 512.), (1935., 0.13, 512.), (1630., 0., 59.)]
+                    [(1490., 0.29, 512.), (1935., 0.48, 512.), (1630., 0., 59.)]
                         [(reset - 13) as usize];
                 let [x, _, width, _] = river::section(z);
                 e.cam = Camera {
@@ -295,8 +299,16 @@ unsafe extern "system" fn Java_space_aster_Main_frame(
             }
             e.time = (e.time + ms.min(50.) * 0.000002) % 1.;
         }
-        let air = e.weather.tick(&e.cam, ms, reset, e.budget.percent);
-        let target = e.display.begin(w, h, e.budget.percent);
+        let quality = e.settings.resolve(e.budget.percent, w, h);
+        let mut air = e
+            .weather
+            .tick(&e.cam, ms, reset, if quality.clouds { 100 } else { 55 });
+        if e.settings.no_flash {
+            air.values[3] = 0.;
+            e.weather.thunder = false;
+        }
+        e.rain = air.values[1];
+        let target = e.display.begin(w, h, quality.resolution);
         let (w, h) = (target.w, target.h);
         glViewport(0, 0, w, h);
         surface::background();
@@ -312,7 +324,7 @@ unsafe extern "system" fn Java_space_aster_Main_frame(
         }
         if e.cam.zoom > 6. {
             e.surface
-                .draw(&e.cam, &target, e.budget.percent, e.time, sun, air, e.dive);
+                .draw(&e.cam, &target, quality, e.time, sun, air, e.dive);
         }
         e.display.present(&target)
     })
@@ -371,5 +383,45 @@ unsafe extern "C" fn aster_probe(
         e.dive = depth.clamp(0., 100.);
         e.time = (seconds / 500.).rem_euclid(1.);
         e.weather.seconds = seconds.rem_euclid(360.);
+    });
+}
+
+#[no_mangle]
+unsafe extern "system" fn Java_space_aster_Main_configure(
+    _: Ptr,
+    _: Ptr,
+    preset: i32,
+    distance: i32,
+    resolution: i32,
+    foliage: i32,
+    reflections: i32,
+    shadows: i32,
+    clouds: i32,
+    slow: i32,
+    no_flash: i32,
+    weather: i32,
+) {
+    STATE.with_borrow_mut(|e| {
+        let next = quality::Settings {
+            preset: preset.clamp(0, 4),
+            distance: distance.clamp(0, 4),
+            resolution: resolution.clamp(0, 4),
+            foliage: foliage.clamp(0, 3),
+            reflections: reflections.clamp(0, 3),
+            shadows: shadows.clamp(0, 2),
+            clouds: clouds.clamp(0, 2),
+            slow: slow != 0,
+            no_flash: no_flash != 0,
+        };
+        if next.slow != e.settings.slow || next.preset != e.settings.preset {
+            e.budget = Budget::default();
+        }
+        e.settings = next;
+        let mode = weather.clamp(0, 6);
+        if e.weather.mode != mode {
+            e.weather.mode = mode;
+            e.weather.seconds = 0.;
+            e.weather.thunder = false;
+        }
     });
 }

@@ -1,8 +1,16 @@
 # Palm Strand renderer checks
 
+## Stages 2 and 3 • Waterfalls and wildlife
+
+[Current native gallery, model counts and test instructions](stage-3/README.md)
+
+[![The river at the foot of the volcano](stage-3/estuary-100.png)](stage-3/README.md)
+
+The galleries below preserve the previous builds. Use the matching Git revision when comparing against old captures. To include the current build in the ARM comparison, run `tests/phone.sh target/apk/Aster.apk > target/phone-stage-3.txt` after building.
+
 ## Stage 1 • Orbit to Palm Strand
 
-These frames come from the native renderer with seed 734, Auto weather at zero seconds and fixed solar presets. The two shots match the opening beats of the [storyboard](../rework-storyboard.png). The green rims and crystal seams mark three floating islands. Stage 2 will add water after the mountain-to-lagoon drainage route is continuous.
+These frames come from the native renderer with seed 734, Auto weather at zero seconds and fixed solar presets. The two shots match the opening beats of the [storyboard](../rework-storyboard.png). The green rims and crystal seams mark three floating islands. These captures predate the falls.
 
 | Solar preset | 01 · Choose a coast | 02 · Land on Palm Strand |
 | --- | --- | --- |
