@@ -2,9 +2,9 @@
 
 Aster is an offline planet explorer for Android. The goal is to pick a place from orbit, descend to the surface and find a landscape worth exploring. Keep the solid colors, readable silhouettes and continuous camera journey.
 
-[Latest Weather and Sky build](https://github.com/BlitzBiteYT/aster-planet/releases/tag/v0.9.0) · [Engine history](PLAN.md) · [Contributor handoff](AGENTS.md)
+[Stage 1 APKs and install notes](https://github.com/BlitzBiteYT/aster-planet/releases/tag/v0.9.0-rework.1) · [0.9 Weather and Sky](https://github.com/BlitzBiteYT/aster-planet/releases/tag/v0.9.0) · [Engine history](PLAN.md) · [Contributor handoff](AGENTS.md)
 
-## In development · Palm Strand
+## Stage 1 prerelease · Palm Strand
 
 [Rework plan](rework.md) · [Native comparison frames and phone checks](docs/rework/README.md)
 

@@ -4,11 +4,13 @@ A procedural planet explorer built in Rust and OpenGL ES 3.0 for Android 6+ on A
 
 ![Palm Strand on main with faceted cliffs, floating islands and turquoise shallows](docs/rework/stage-1/strand-noon-100.png)
 
-**On main** · [Rework plan](rework.md) · [Stage 0 references and stage 1 gallery](docs/rework/README.md) · [Build from source](#test-and-build-on-linux-x86-64)
+**[Download the Stage 1 APKs and read install notes](https://github.com/BlitzBiteYT/aster-planet/releases/tag/v0.9.0-rework.1)** · [14-second tour](https://github.com/BlitzBiteYT/aster-planet/raw/59bd7c58e1db63be5bd879b4b361acce4f770713/Aster-Palm-Strand.mp4) · [Build from source](#test-and-build-on-linux-x86-64)
 
-The screenshots above and in the rework gallery are from the development renderer. The published APK and the original tour images below show 0.9. Waterfalls are planned for stage 2.
+For a fresh install, choose **Aster.apk**. If you already have the original Aster installed, choose **Aster-preview.apk** to keep both. If you have only the older preview, choose **Aster.apk**. Stage 1 uses a different test certificate from [0.9 Weather and Sky](https://github.com/BlitzBiteYT/aster-planet/releases/tag/v0.9.0), so Android blocks in-place updates.
 
-**[Download 0.9 and read install notes](https://github.com/BlitzBiteYT/aster-planet/releases/tag/v0.9.0) · [Roadmap](ROADMAP.md) · [Contributor handoff](AGENTS.md)** · [Engine plan](PLAN.md) · [Motion checks](tests/motion.py)
+The opening image and [Stage 1 gallery](docs/rework/README.md) show the new renderer. The original tour images below show 0.9. Waterfalls are planned for stage 2.
+
+[Rework plan](rework.md) · [Roadmap](ROADMAP.md) · [Contributor handoff](AGENTS.md) · [Engine plan](PLAN.md) · [Motion checks](tests/motion.py)
 
 ## Weather and Sky
 
