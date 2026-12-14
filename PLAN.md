@@ -80,4 +80,11 @@ The playtest shows a doubled coastline during the first pinch sequence, shape ch
 1. Solve drainage before terrain baking. Interpolate the same 10 m rows in map, terrain, placement and sound code. Preserve a level lake, downhill flow and the foamy lagoon impacts. Keep underwater depth testing in the host renderer.
 2. Use stable home cells and a shared clock for nearby creatures, rare visitors and distant silhouettes. Keep hand-placed landmarks on the starter islands. Add layered ambience with directional surf and falls, independent rain volume, focus handling and ducking during thunder.
 3. Build denser near meshes, preserve distant silhouettes and expose independent range, model, mirror, shadow, cloud and resolution settings. Check replay after quality changes, including the 49 m hover. Keep camera precision when stationary.
-4. Compare the [current gallery](docs/rework/stage-3/README.md) with the previous versions. Field-test ARM frame pacing, touch targets, audio and settings persistence before recommending a device profile. The next player-facing milestone is stage 4 in [rework.md](rework.md).
+4. Compare the [current gallery](docs/rework/stage-3/README.md) with the previous versions. Field-test ARM frame pacing, touch targets, audio and settings persistence before recommending a device profile.
+
+## Planet Atlas • Rework stages 4 and 5
+
+1. [Plan shared terrain and travel](docs/rework/stages-4-5.md) before changing the controller. Preserve Aster’s baked entrance and route. Bind each chunk worker to its planet and keep the previous world live through the last upload.
+2. Use that surface for walking, safe returns and the landing chart. Fold the time, weather and destination controls into the Atlas. Keep the original flight gestures.
+3. Generate other worlds from signed system coordinates and a planet slot. Save the recipe version, named views, last position, safe landing and edit records in a recoverable journal. Compare the [rendered landings and maps](docs/rework/stage-5/README.md) after eviction.
+4. Recreate the GL surface in portrait during travel. Check physical controls, memory and long frame times on Android. Continue with the first playable settlement in [Stage 6](rework.md).

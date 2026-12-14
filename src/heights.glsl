@@ -11,6 +11,16 @@ out vec2 tex;
 out vec3 biome;
 
 vec2 metres(vec2 uv){return (uv-.5)*vec2(628318.53,314159.27);}
+// Inverse tangent projection near the poles. Use atan with the horizontal
+// radius instead of asin to retain precision for the last metres.
+vec2 groundUV(vec2 offset){
+ if(abs(origin.y-.5)<.31830989)return origin.xy+offset*origin.zw;
+ float lat=(origin.y-.5)*3.141592654;
+ vec2 sc=vec2(sin(lat),cos(lat));
+ float a=sc.y*100000.-sc.x*offset.y;
+ float b=sc.x*100000.+sc.y*offset.y;
+ return vec2(fract(origin.x+atan(offset.x,a)*.159154943),clamp(.5+atan(b,length(vec2(offset.x,a)))*.318309886,.0005,.9995));
+}
 float islandWeight(vec2 m){
  float d=length(m);
  if(d<6900.)return 1.;
@@ -22,8 +32,9 @@ float decode(vec2 v){return dot(v,vec2(65280.,255.))/24.-256.;}
 // Decode each texel before interpolation. This avoids banding at byte boundaries.
 float islandHeight(vec2 m){
  vec2 uv=m/20000.+.5;
- vec2 p=uv*1024.-.5;
- ivec2 i=clamp(ivec2(floor(p)),ivec2(0),ivec2(1022));
+ int width=textureSize(isles,0).x;
+ vec2 p=uv*float(width)-.5;
+ ivec2 i=clamp(ivec2(floor(p)),ivec2(0),ivec2(width-2));
  vec2 t=fract(p);
  float a=decode(texelFetch(isles,i,0).rg);
  float b=decode(texelFetch(isles,i+ivec2(1,0),0).rg);
@@ -53,7 +64,7 @@ vec3 elevationAndSlope(vec2 uv, out vec3 terrainSlope){
  terrainSlope=vec3(0.,0.,weight);
  if(weight<1.){
    vec2 base,unused;
-   vec2 field=fieldAt(terrain,uv,ivec2(2048,1024),base).rg;
+   vec2 field=fieldAt(terrain,uv,textureSize(terrain,0),base).rg;
    float h=(field.r*255.-128.)/110.;
    vec2 t=uv*vec2(13.,6.5);
    vec4 summit=fieldAt(ridges,uv*vec2(7.,3.5)+vec2(.522,.306),ivec2(512),unused);

@@ -24,9 +24,9 @@ pub(super) struct Surface {
     land: u32,
     rain: u32,
     rain_size: i32,
-    rain_air: [i32; 2],
-    land_air: [i32; 2],
-    sky_air: [i32; 2],
+    rain_air: [i32; 3],
+    land_air: [i32; 3],
+    sky_air: [i32; 3],
     mirror: mirror::Mirror,
     pass: i32,
     land_sun: i32,
@@ -45,7 +45,12 @@ pub(super) struct Surface {
     land_time: i32,
     shadows: i32,
 }
+pub(super) use scatter::stream::Walk;
 impl Surface {
+    pub(super) fn clear_world(&mut self) {
+        self.scatter.clear_world();
+    }
+
     pub(super) unsafe fn init(&mut self) -> bool {
         self.land = program(
             grounded!("climate.glsl", "land.vert"),
@@ -155,7 +160,7 @@ impl Surface {
             glUniform4f(
                 slot,
                 0.5 + cam.yaw / TAU,
-                (0.5 + cam.pitch / PI).clamp(0.0005, 0.9995),
+                (0.5 + cam.pitch / PI).clamp(0., 1.),
                 1. / (TAU * 100000. * cam.pitch.cos().max(0.025)),
                 1. / (PI * 100000.),
             )
@@ -176,7 +181,7 @@ impl Surface {
             glUniform4f(self.view, x, y, eye, size as f32);
             glBindBuffer(BUFFER, self.buffers[1]);
             glDrawElements(4, count(size, 9), 0x1403, std::ptr::null_mut());
-            if high {
+            if high && planet::home() {
                 self.scatter.islands.draw(
                     cam,
                     [x, y, eye, 0.],
@@ -240,7 +245,7 @@ impl Surface {
                 set_origin,
             );
         }
-        if dive == 0. && eye < 7300. {
+        if planet::home() && dive == 0. && eye < 7300. {
             glDepthMask(0);
             glEnable(BLEND);
             glBlendFunc(0x302, 0x303);
@@ -274,10 +279,4 @@ pub(super) unsafe fn background() {
     glDisable(DEPTH);
 }
 
-pub(super) fn audio_height(x: f32, z: f32) -> f32 {
-    if x.hypot(z) < 9800. {
-        scatter::stream::terrain(x, z).0
-    } else {
-        scatter::stream::global_height(x, z)
-    }
-}
+pub(super) use scatter::stream::height_at as audio_height;

@@ -73,7 +73,7 @@ impl Group {
     }
     fn seed(self) -> u32 {
         let (x, z) = self.owner();
-        hash(x, z, env!("ASTER_SEED").parse().unwrap())
+        hash(x, z, planet::read(|p| p.plants))
     }
     fn encounter(self, t: f32) -> f32 {
         let u = (t + (self.seed() % 45) as f32) % 50.;
@@ -331,7 +331,7 @@ pub(super) struct Life {
     data: Vec<Vertex>,
     shader: u32,
     buffer: u32,
-    air: [i32; 2],
+    air: [i32; 3],
     view: i32,
     angles: i32,
     sun: i32,
@@ -363,6 +363,32 @@ impl Life {
     fn geometry(&mut self, pos: Pos, eye: f32, t: f32, detail: Detail) {
         self.data.clear();
         let distance = |[x, z]: Pos| (x - pos[0]).hypot(z - pos[1]).hypot(eye);
+        if !planet::home() {
+            // Native fauna follow the local climate instead of the starter tour.
+            let region = match planet::read(|p| p.body.seed(planet::VERSION, 1) % 6) {
+                0 => Strand,
+                1 => Pine,
+                2 => Savanna,
+                3 => Mesa,
+                4 => Ice,
+                _ => Ember,
+            };
+            let home = match region {
+                Strand => [0., 225.],
+                Mesa | Ice => [20., 100.],
+                _ => [10., 24.],
+            };
+            let d = distance(home);
+            if d < detail.ranges[0] {
+                populate(
+                    &mut self.data,
+                    Group { region, home },
+                    t,
+                    d > 110. || detail.foliage == 1,
+                );
+            }
+            return;
+        }
         // Resolve by home, never by the cell the moving model is inside.
         for group in GROUPS {
             let d = distance(group.home);

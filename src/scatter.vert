@@ -11,7 +11,7 @@ void main(){
  bool tall=root.z<0.;
  float a=tall?-1.-root.z:root.z,b=root.w;
  float d=length(pos);
- vec2 uv=origin.xy+pos*origin.zw;
+ vec2 uv=groundUV(pos);
  vec3 slope;
  bool farTree=face.w>3.5;
  bool grass=face.w==3.,tree=abs(face.w)<1.5||farTree,shadow=face.w<0.;
@@ -107,7 +107,7 @@ void main(){
     }
  }
  p*=size;
- if(shadow)p.y=elevation(uv+p.xz*origin.zw).z-h+.036;
+ if(shadow)p.y=elevation(groundUV(pos+p.xz)).z-h+.036;
  p.xz+=pos;
  p.y+=h-elevation(origin.xy).z-view.z-dot(pos,pos)/200000.;
  gl_Position=projectLocal(p);
@@ -123,5 +123,6 @@ void main(){
  tint.rgb*=1.-storm.y*.42;
  tint.rgb=mix(tint.rgb,vec3(.68,.765,.825)*(.24+.76*day),storm.z*(1.-exp(-d*.0027)));
  tint.rgb+=vec3(.17,.205,.29)*storm.w;
+ tint.rgb=spectrum(tint.rgb);
  if(shadow)tint=vec4(.055,.078,.13,(1.-point.y)*(.35+.36*day)*fade);
 }

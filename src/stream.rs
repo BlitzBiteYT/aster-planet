@@ -6,42 +6,50 @@ use std::sync::mpsc::{self, Receiver, SyncSender};
 
 const SIDE: i32 = 16;
 const STEPS: [f32; 4] = [12., 4.8, 0.4, 1.65];
-const ISLES: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/isles"));
-const CLIMATE: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/climate"));
-const RIDGES: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/ridges"));
-const RELIEF: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/relief"));
+use crate::{
+    planet::{self, RIDGES},
+    Camera,
+};
+const CIRC: f32 = 628318.53;
+const POLE: f32 = 157079.63;
 #[derive(Clone, Copy, Hash, PartialEq, Eq, Debug)]
 struct Key(usize, i32, i32);
 type Chunk = Vec<Root>;
 
 // Decode before filtering, just like islandHeight in heights.glsl.
 pub(in crate::render) fn terrain(x: f32, z: f32) -> (f32, f32) {
-    let u = x * 0.0512 + 511.5;
-    let v = z * 0.0512 + 511.5;
-    let i = (v as usize * 1024 + u as usize) * 4;
-    let read = |offset| {
-        let p: usize = i + offset;
-        u16::from_be_bytes([ISLES[p], ISLES[p + 1]]) as f32 / 24. - 256.
-    };
-    let lerp = |a: f32, b: f32, t: f32| a + (b - a) * t;
-    let h = lerp(
-        lerp(read(0), read(4), u.fract()),
-        lerp(read(4096), read(4100), u.fract()),
-        v.fract(),
-    );
-    let h = if (1360. ..=2820.).contains(&z) && (0. ..=1760.).contains(&x) {
-        crate::world::drainage::shape_bank(x, z, h, crate::river::section(z), 25.)
-    } else {
-        h
-    };
-    let slope = |k: usize| (ISLES[k] as f32 - 128.) / 80.;
-    (h, slope(i + 2).hypot(slope(i + 3)))
+    planet::read(|p| {
+        let size = p.size;
+        let u = x * (size as f32 / 20000.) + (size as f32 - 1.) * 0.5;
+        let v = z * (size as f32 / 20000.) + (size as f32 - 1.) * 0.5;
+        let i = (v as usize * size + u as usize) * 4;
+        let read = |offset| {
+            let k: usize = i + offset;
+            u16::from_be_bytes([p.isles[k], p.isles[k + 1]]) as f32 / 24. - 256.
+        };
+        let lerp = |a: f32, b: f32, t: f32| a + (b - a) * t;
+        let h = lerp(
+            lerp(read(0), read(4), u.fract()),
+            lerp(read(size * 4), read(size * 4 + 4), u.fract()),
+            v.fract(),
+        );
+        let h = if p.body == planet::HOME
+            && (1360. ..=2820.).contains(&z)
+            && (0. ..=1760.).contains(&x)
+        {
+            crate::world::drainage::shape_bank(x, z, h, crate::river::section(z), 25.)
+        } else {
+            h
+        };
+        let slope = |k: usize| (p.isles[k] as f32 - 128.) / 80.;
+        (h, slope(i + 2).hypot(slope(i + 3)))
+    })
 }
 
 // Bilinear, repeating atlas sampler for the global terrain. Only the
 // first channel is needed for the ridge octaves.
 fn sample(bytes: &[u8], width: usize, stride: usize, x: f32, z: f32) -> f32 {
-    let height = bytes.len() / width / stride;
+    let height = bytes.len().div_ceil(width * stride);
     let (u, v) = (x * width as f32 - 0.5, z * height as f32 - 0.5);
     let (i, j) = (u.floor() as i32, v.floor() as i32);
     let at = |dx: i32, dz: i32| {
@@ -56,37 +64,87 @@ fn sample(bytes: &[u8], width: usize, stride: usize, x: f32, z: f32) -> f32 {
 // Match elevationAndSlope in heights.glsl, with finite differences at
 // the chunk roots. The transition belt still uses the exact GPU blend.
 pub(in crate::render) fn global_height(x: f32, z: f32) -> f32 {
-    let (u, v) = (x / 628318.53 + 0.5, z / 314159.27 + 0.5);
+    let (u, v) = uv(x, z);
     let ridge = |u, v| sample(RIDGES, 512, 4, u, v) / 255.;
-    let base = (sample(RELIEF, 2048, 2, u, v) - 128.) / 110.;
+    let base = planet::read(|p| (sample(&p.relief, p.width, 2, u, v) - 128.) / 110.);
     let peaks = ridge(u * 7. + 0.522, v * 3.5 + 0.306);
     let fold = ridge(u * 13., v * 6.5) - 0.4;
     let spine = ridge(u * 26., v * 13.) - 0.4;
     let h = base + fold * 0.117 + spine * 0.039;
     let t = (h / 0.26).clamp(0., 1.);
-    h * 230.
-        + t * t * (3. - 2. * t) * (h * h * 890. + peaks.powi(3) * 1130. + fold * 195. + spine * 70.)
+    let raw = h * 230.
+        + t * t
+            * (3. - 2. * t)
+            * (h * h * 890. + peaks.powi(3) * 1130. + fold * 195. + spine * 70.);
+    if z.abs() < 154000. {
+        return raw;
+    }
+    let pole = planet::read(|p| {
+        (sample(
+            &p.relief,
+            p.width,
+            2,
+            0.5,
+            v.clamp(0.0005, 0.9995).round() * 0.999 + 0.0005,
+        ) - 128.)
+            / 110.
+            * 230.
+    });
+    let t = ((POLE - z.abs()) / 3000.).clamp(0., 1.);
+    pole + (raw - pole) * t * t * (3. - 2. * t)
+}
+fn uv(x: f32, z: f32) -> (f32, f32) {
+    (
+        (x / CIRC + 0.5).rem_euclid(1.),
+        (z / 314159.27 + 0.5).clamp(0.0005, 0.9995),
+    )
+}
+fn weight(x: f32, z: f32) -> f32 {
+    let d = x.hypot(z);
+    if d < 6900. {
+        return 1.;
+    }
+    if d > 9930. {
+        return 0.;
+    }
+    let coast = sample(RIDGES, 512, 4, x / 17300., z / 17300.) / 255.;
+    let start = 6850. + coast * 1610.;
+    let t = ((d + coast * 480. - start) / (9860. - start)).clamp(0., 1.);
+    1. - t * t * (3. - 2. * t)
+}
+pub(in crate::render) fn height_at(x: f32, z: f32) -> f32 {
+    let w = weight(x, z);
+    if w == 0. {
+        return global_height(x, z);
+    }
+    let local = terrain(x, z).0;
+    if w == 1. {
+        return local;
+    }
+    let global = global_height(x, z);
+    global + (local - global) * w
 }
 
 fn climate(x: f32, z: f32, h: f32) -> usize {
-    let wet = if x * x + z * z < 6900. * 6900. {
+    let local = weight(x, z);
+    let (u, v) = uv(x, z);
+    let wet = if local == 1. {
         0.32
     } else {
-        let ix = ((x / 628318.53 + 0.5) * 2048.) as i32;
-        let iy = ((z / 314159.27 + 0.5) * 1024.) as usize;
-        (RELIEF[2 * (iy * 2048 + ix.rem_euclid(2048) as usize) + 1] as f32 - 128.) / 80.
+        planet::read(|p| (sample(&p.relief[1..], p.width, 2, u, v) - 128.) / 80.)
     };
     let mut heat = 1. - z.abs() / 314159.27 * 2.15;
     let mut dry = (0.43 - wet * 0.65).clamp(0., 1.);
-    let local = ((9660. - x.hypot(z)) / 2500.).clamp(0., 1.);
     if local > 0. {
-        let cell = |p: f32| ((p / 20000. + 0.5) * 256.) as usize;
-        let i = (cell(z) * 256 + cell(x)) * 4;
-        if CLIMATE[i + 2] > 120 {
+        let [temp, arid, fire] = planet::read(|p| {
+            [0, 1, 2]
+                .map(|c| sample(&p.climate[c..], 256, 4, x / 20000. + 0.5, z / 20000. + 0.5) / 255.)
+        });
+        if fire * local > 0.47 {
             return 8;
-        } // bare basalt
-        heat += local * (CLIMATE[i] as f32 / 255. - heat);
-        dry += local * (CLIMATE[i + 1] as f32 / 255. - dry);
+        }
+        heat += local * (temp - heat);
+        dry += local * (arid - dry);
     }
     heat -= h.max(0.) * 0.00029;
     if heat < 0.43 {
@@ -102,14 +160,84 @@ fn climate(x: f32, z: f32, h: f32) -> usize {
     }
 }
 
+// Equal-length latitude bands narrow towards both poles. One canonical
+// chunk key owns each meridian cell, including at the antimeridian.
+fn bands(layer: usize, j: i32) -> i32 {
+    let side = STEPS[layer] * SIDE as f32;
+    let lat = ((j as f32 + 0.5) * side).clamp(-POLE, POLE);
+    let scale = if lat.abs() < 11000. {
+        1.
+    } else {
+        (lat / 100000.).cos()
+    };
+    2 * ((CIRC * scale / (2. * side)).round() as i32).max(1)
+}
+fn nearby(layer: usize, x: f32, z: f32, radius: f32, prefetch: bool) -> Vec<(Key, bool)> {
+    let side = STEPS[layer] * SIDE as f32;
+    let row = (z / side).floor() as i32;
+    let rows = (radius / side).ceil() as i32;
+    let pad = prefetch as i32;
+    let mut keys = Vec::new();
+    for j in row - rows - pad..=row + rows + pad {
+        if j as f32 * side >= POLE || (j + 1) as f32 * side <= -POLE {
+            continue;
+        }
+        let count = bands(layer, j);
+        let center = if z.abs() < 10000. && x.abs() < 10000. {
+            (x / side).floor() as i32
+        } else {
+            (x / CIRC * count as f32).floor() as i32
+        };
+        let cols = if z.abs() < 10000. && x.abs() < 10000. {
+            rows
+        } else {
+            let dist = POLE - z.abs();
+            if dist <= radius {
+                count / 2
+            } else {
+                ((radius / (100000. * (z / 100000.).cos()))
+                    .clamp(0., 1.)
+                    .asin()
+                    * count as f32
+                    / std::f32::consts::TAU)
+                    .ceil() as i32
+                    + 1
+            }
+        };
+        let span = (cols + pad).min(count / 2);
+        for di in -span..=span.min(count / 2 - 1) {
+            let i = (center + di + count / 2).rem_euclid(count) - count / 2;
+            keys.push((Key(layer, i, j), di.abs() > cols || (j - row).abs() > rows));
+        }
+    }
+    keys
+}
+fn offset(x: f32, z: f32, a: f32, b: f32, scale: f32) -> [f32; 2] {
+    let mut dx = a - x;
+    if dx.abs() > CIRC / 2. {
+        dx -= dx.signum() * CIRC;
+    }
+    if z.abs() < 100000. {
+        return [dx * scale, b - z];
+    }
+    let dl = dx as f64 / 100000.;
+    let (s, c) = (z as f64 / 100000.).sin_cos();
+    let (t, r) = (b as f64 / 100000.).sin_cos();
+    [
+        (100000. * r * dl.sin()) as f32,
+        (100000. * (c * t - s * r * dl.cos())) as f32,
+    ]
+}
+
 fn generate(Key(layer, cx, cz): Key) -> Chunk {
     let step = STEPS[layer];
-    let columns = (628318.53 / step).round() as i32;
+    let columns = bands(layer, cz) * SIDE;
+    let starter = planet::home();
     let density = [0.56, 0.32, 0.86, 0.72][layer];
-    let seed = env!("ASTER_SEED").parse::<u32>().unwrap() ^ 734 ^ [3523, 8653, 16572, 24853][layer];
+    let seed = planet::read(|p| p.plants) ^ 734 ^ [3523, 8653, 16572, 24853][layer];
     let mut chunk = Vec::with_capacity((256. * density) as usize);
     // The strand's foreground anchor rocks belong to their regular stone cell.
-    if layer == 1 && (cx, cz) == (-1, 0) {
+    if starter && layer == 1 && (cx, cz) == (-1, 0) {
         for [x, z, rotation, size] in [
             [-5.41, 6.72, 0.29, 0.79],
             [-4.36, 6.44, 0.23, 0.37],
@@ -133,33 +261,46 @@ fn generate(Key(layer, cx, cz): Key) -> Chunk {
             if layer == 2 && b < 0.45 && hash(wrapped.div_euclid(5), j.div_euclid(5), 79) % 3 == 0 {
                 continue;
             }
-            let x = (wrapped as f32 + 0.12 + byte(0) * 0.76) * step
-                + ((i - wrapped) / columns) as f32 * 628318.53;
+            let unit = wrapped as f32 + 0.12 + byte(0) * 0.76;
             let z = (j as f32 + 0.12 + byte(8) * 0.76) * step;
+            if z.abs() >= POLE {
+                continue;
+            }
+            let mut x = unit * CIRC / columns as f32;
+            if z.abs() < 10500. {
+                // Preserve the exact seed 734 lattice inside the hand-built bay.
+                let regular = unit * step;
+                let fade = ((regular.abs() - 10000.) / 10000.).clamp(0., 1.);
+                x = regular + (x - regular) * fade;
+            }
+            if !starter && x.hypot(z) < 2. {
+                continue;
+            }
             // Reserve the connected channel before selecting species or building LODs.
             if crate::river::bank(x, z) < [2.1, 0.3, 0.18, 0.5][layer] {
                 continue;
             }
             let (height, grade) = if x * x + z * z < 6900. * 6900. {
                 terrain(x, z)
-            } else if x * x + z * z > 9930. * 9930. {
-                let h = global_height(x, z);
-                if h < 0.035 || h > 1120. {
+            } else {
+                let h = height_at(x, z);
+                if !(0.035..=1120.).contains(&h) {
                     continue;
                 }
                 let slope = if layer == 1 {
                     0.
                 } else {
-                    (global_height(x + 5., z) - h).hypot(global_height(x, z + 5.) - h) / 5.
+                    (height_at(x + 5. / (z / 100000.).cos().max(0.001), z) - h)
+                        .hypot(height_at(x, z + 5.) - h)
+                        / 5.
                 };
                 (h, slope)
-            } else {
-                (-999., 0.)
             };
-            if height != -999. && height < 0.035 {
+            if height < 0.035 {
                 continue;
             }
-            if (1400. ..2100.).contains(&z)
+            if starter
+                && (1400. ..2100.).contains(&z)
                 && crate::river::LODGES
                     .iter()
                     .any(|&[a, b, r]| (x - a).hypot(z - b) < 1.86 * r)
@@ -188,9 +329,11 @@ impl Worker {
     fn start() -> Option<Self> {
         let (jobs, rx) = mpsc::sync_channel(64);
         let (tx, results) = mpsc::sync_channel(64);
+        let world = planet::snapshot();
         std::thread::Builder::new()
             .name("aster-terrain".into())
             .spawn(move || {
+                planet::bind(world);
                 while let Ok(key) = rx.recv() {
                     if tx.send((key, generate(key))).is_err() {
                         break;
@@ -229,74 +372,62 @@ impl Stream {
         }
         let [x, z] = view.position;
         let [sn, cs] = view.direction;
-        for (layer, step) in STEPS.into_iter().enumerate() {
+        let mut retained = HashSet::new();
+        for layer in 0..4 {
             let radius = detail.ranges[layer];
             let margin = [7., 2.5, 0.55, 1.][layer];
             if eye >= [215., 36., 12., 12.][layer] {
                 continue;
             }
-            let side = step * SIDE as f32;
-            let (cx, cz) = ((x / side).floor() as i32, (z / side).floor() as i32);
-            let cols = (radius / (side * view.east_scale)).ceil() as i32;
-            let rows = (radius / side).ceil() as i32;
-            self.cache.retain(|&Key(l, i, j), _| {
-                l != layer || ((i - cx).abs() <= cols + 1 && (j - cz).abs() <= rows + 1)
-            });
-            for j in cz - rows - 1..=cz + rows + 1 {
-                for i in cx - cols - 1..=cx + cols + 1 {
-                    let key = Key(layer, i, j);
-                    if (i - cx).abs() > cols || (j - cz).abs() > rows {
-                        if let Some(worker) = &self.worker {
-                            if !self.cache.contains_key(&key)
-                                && !self.pending.contains(&key)
-                                && worker.jobs.try_send(key).is_ok()
-                            {
-                                self.pending.insert(key);
-                            }
+            for (key, outer) in nearby(layer, x, z, radius, true) {
+                retained.insert(key);
+                if outer {
+                    if let Some(worker) = &self.worker {
+                        if !self.cache.contains_key(&key)
+                            && !self.pending.contains(&key)
+                            && worker.jobs.try_send(key).is_ok()
+                        {
+                            self.pending.insert(key);
                         }
+                    }
+                    continue;
+                }
+                let chunk = self.cache.entry(key).or_insert_with(|| generate(key));
+                for &root in chunk.iter() {
+                    let mut p = root;
+                    let [dx, dz] = offset(x, z, p[0], p[1], view.east_scale);
+                    let depth = dx * sn + dz * cs;
+                    let d2 = dx * dx + dz * dz;
+                    if d2 > radius * radius
+                        || depth < -margin
+                        || (dx * cs - dz * sn).abs()
+                            > view.half_width * depth.max(0.) + margin * (1. + view.half_width)
+                    {
                         continue;
                     }
-                    let chunk = self.cache.entry(key).or_insert_with(|| generate(key));
-                    for &root in chunk.iter() {
-                        let mut p = root;
-                        let dx = (p[0] - x) * view.east_scale;
-                        let dz = p[1] - z;
-                        let depth = dx * sn + dz * cs;
-                        let d2 = dx * dx + dz * dz;
-                        if d2 > radius * radius
-                            || depth < -margin
-                            || (dx * cs - dz * sn).abs()
-                                > view.half_width * depth.max(0.) + margin * (1. + view.half_width)
-                        {
-                            continue;
-                        }
-                        p[0] = dx;
-                        p[1] = dz;
-                        let batch = match layer {
-                            0 if d2 > (80. + p[3] * 30.).powi(2) || eye > 72. + p[3] * 26. => 7,
-                            0 => p[5] as usize,
-                            1 => 1,
-                            _ => 2,
+                    p[0] = dx;
+                    p[1] = dz;
+                    let batch = match layer {
+                        0 if d2 > (80. + p[3] * 30.).powi(2) || eye > 72. + p[3] * 26. => 7,
+                        0 => p[5] as usize,
+                        1 => 1,
+                        _ => 2,
+                    };
+                    // Spend model triangles only where the facets can be seen.
+                    // Stagger changes by root, independent of camera heading.
+                    let near = [40., 19., 6.5, 0.][layer] * (0.85 + p[3] * 0.3);
+                    let visible_detail = near
+                        * match detail.foliage {
+                            1 => 0.,
+                            2 => 0.53,
+                            _ => 1.,
                         };
-                        // Spend model triangles only where the facets can be seen.
-                        // Stagger changes by root, independent of camera heading.
-                        let near = [40., 19., 6.5, 0.][layer] * (0.85 + p[3] * 0.3);
-                        let visible_detail = near
-                            * match detail.foliage {
-                                1 => 0.,
-                                2 => 0.53,
-                                _ => 1.,
-                            };
-                        let detailed =
-                            batch != 7 && d2 + eye * eye < visible_detail * visible_detail;
-                        batches[batch + if detailed { 8 } else { 0 }].push(p);
-                    }
+                    let detailed = batch != 7 && d2 + eye * eye < visible_detail * visible_detail;
+                    batches[batch + if detailed { 8 } else { 0 }].push(p);
                 }
             }
         }
-        // Ignore prefetched results from a layer disabled by ascent.
-        self.cache
-            .retain(|&Key(l, _, _), _| eye < [215., 36., 12., 12.][l]);
+        self.cache.retain(|k, _| retained.contains(k));
     }
 }
 
@@ -347,6 +478,44 @@ mod tests {
         }
     }
     #[test]
+    fn spherical_cells_remain_stable_on_land_across_seam_and_pole() {
+        // Use a dry relief fixture so a sea-only shot cannot pass vacuously.
+        let previous = planet::snapshot();
+        let mut dry = planet::Planet::starter();
+        dry.width = 512;
+        dry.relief = vec![158u8; 512 * 256 * 2].into();
+        let dry = std::sync::Arc::new(dry);
+        planet::bind(dry.clone());
+        let mut cache = Stream::default();
+        let mut batches = Batches::default();
+        let mut view = View {
+            position: [CIRC * 0.5, 100.],
+            direction: [0., 1.],
+            east_scale: 1.,
+            half_width: 1.,
+        };
+        for z in [100., POLE - 3., -POLE + 3.] {
+            view.position = [CIRC * 0.5, z];
+            view.east_scale = (z / 100000.).cos();
+            cache.collect(&view, 2., super::super::test_detail(3), &mut batches);
+            let expected = batches.clone();
+            assert!(expected[1].len() > 5);
+            let elevation = height_at(view.position[0], z);
+            planet::bind(previous.clone());
+            cache = Stream::default();
+            planet::bind(dry.clone());
+            view.position[0] = -CIRC * 0.5;
+            cache.collect(&view, 2., super::super::test_detail(3), &mut batches);
+            assert_eq!(batches[1].len(), expected[1].len());
+            for (a, b) in expected[1].iter().zip(&batches[1]) {
+                assert_eq!(a[2..], b[2..]);
+                assert!((a[0] - b[0]).abs() < 0.08 && (a[1] - b[1]).abs() < 0.08);
+            }
+            assert!((height_at(view.position[0], z) - elevation).abs() < 0.1);
+        }
+        planet::bind(previous);
+    }
+    #[test]
     fn cross_chunks_and_revisit() {
         let mut cache = Stream::default();
         let mut batches = Default::default();
@@ -372,3 +541,7 @@ mod tests {
         assert_eq!(start, batches);
     }
 }
+
+#[path = "walk.rs"]
+mod walk;
+pub(in crate::render) use walk::Walk;

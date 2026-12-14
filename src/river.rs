@@ -5,21 +5,22 @@ pub(crate) const LODGES: [[f32; 3]; 3] = [
 ];
 // CPU access to the exact RGBA32F rows used by waterways.glsl. All shipped
 // targets are little-endian. The texture is one texel wide per cross-section.
-use crate::world::drainage::{self, Section, ROWS};
-pub(crate) const DATA: &[u8; ROWS * 16] = include_bytes!(concat!(env!("OUT_DIR"), "/river"));
+use crate::world::drainage::{self, Section};
 
 pub(crate) fn section(z: f32) -> Section {
-    drainage::sample(z, |j| {
-        let start = j * 16;
-        std::array::from_fn(|i| {
-            let p = start + i * 4;
-            f32::from_le_bytes(DATA[p..p + 4].try_into().unwrap())
+    crate::planet::read(|data| {
+        drainage::sample(z, |j| {
+            let start = j * 16;
+            std::array::from_fn(|i| {
+                let p = start + i * 4;
+                f32::from_le_bytes(data.river[p..p + 4].try_into().unwrap())
+            })
         })
     })
 }
 
 pub(crate) fn bank(x: f32, z: f32) -> f32 {
-    if !(1280. ..=2820.).contains(&z) || !(0. ..=1760.).contains(&x) {
+    if !crate::planet::home() || !(1280. ..=2820.).contains(&z) || !(0. ..=1760.).contains(&x) {
         return f32::INFINITY;
     }
     drainage::distance(x, z, section(z))
@@ -28,7 +29,7 @@ pub(crate) fn bank(x: f32, z: f32) -> f32 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use drainage::{LAKE_SPILL, OUTLET, SOURCE, STEP};
+    use drainage::{LAKE_SPILL, OUTLET, ROWS, SOURCE, STEP};
     #[test]
     fn course_never_climbs_on_the_way_to_the_sea() {
         let mut last = section(OUTLET);

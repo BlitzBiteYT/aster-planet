@@ -149,7 +149,7 @@ pub(in crate::render::surface) struct Islands {
     angles: i32,
     origin: i32,
     sun: i32,
-    air: [i32; 2],
+    air: [i32; 3],
 }
 
 impl Islands {

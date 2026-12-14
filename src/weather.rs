@@ -11,16 +11,24 @@ pub(super) struct Air {
     pub field: [f32; 4],  // world-space center, clock, signed detail (negative = auto)
 }
 impl Air {
-    pub unsafe fn bind(self, slots: [i32; 2]) {
+    pub unsafe fn bind(self, slots: [i32; 3]) {
+        let prism = planet::read(|p| {
+            if p.body == planet::HOME {
+                0
+            } else {
+                1 + (p.body.seed(planet::VERSION, 5) % 5) as i32
+            }
+        });
+        glUniform1i(slots[2], prism);
         for (slot, [a, b, c, d]) in slots.into_iter().zip([self.values, self.field]) {
             glUniform4f(slot, a, b, c, d);
         }
     }
-    pub unsafe fn slots(id: u32) -> [i32; 2] {
+    pub unsafe fn slots(id: u32) -> [i32; 3] {
         glUseProgram(id);
         glUniform1i(glGetUniformLocation(id, c"riverMap".as_ptr().cast()), 8);
         glUniform1i(glGetUniformLocation(id, c"cloudsTex".as_ptr().cast()), 4);
-        [c"storm", c"front"].map(|s| glGetUniformLocation(id, s.as_ptr().cast()))
+        [c"storm", c"front", c"prism"].map(|s| glGetUniformLocation(id, s.as_ptr().cast()))
     }
 }
 fn ramp(x: f32) -> f32 {

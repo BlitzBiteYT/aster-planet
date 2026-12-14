@@ -61,3 +61,18 @@ vec3 submergedLight(vec3 ray,float depth,float clock,float day){
  vec3 scatter=mix(vec3(.012,.104,.169),vec3(.112,.54,.555),light*(.53+.42*ray.y));
  return mix(scatter,vec3(.42,.908,.875),light*window*(.83+.13*caustic));
 }
+
+// Keep highlights and value contrast, recolour the dominant pigments of
+// other bodies. Use the same transform from the globe down to individual leaves.
+uniform int prism;
+vec3 spectrum(vec3 c){
+ if(prism==0)return c;
+ float leaf=max(0.,c.g-max(c.r,c.b));
+ float sky=max(0.,c.b-c.r);
+ float warm=max(0.,c.r-c.b);
+ if(prism==1)return c+leaf*vec3(1.04,-.61,.67)+sky*vec3(.56,-.18,.04);
+ if(prism==2)return c+leaf*vec3(.04,-.14,.99)+sky*vec3(-.09,.20,-.18)+warm*vec3(0.,-.18,.41);
+ if(prism==3)return c+leaf*vec3(1.22,-.29,-.11)+sky*vec3(.73,-.08,-.27);
+ if(prism==4)return c+leaf*vec3(.68,-.42,1.12)+sky*vec3(.11,.07,-.13)+warm*vec3(-.32,-.14,.65);
+ return c+leaf*vec3(.79,-.11,.34)+sky*vec3(.30,-.31,0.)+warm*vec3(.03,-.28,.08);
+}

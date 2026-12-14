@@ -289,7 +289,7 @@ struct View {
 pub(super) struct Scatter {
     life: life::Life,
     pub(super) islands: islands::Islands,
-    air: [i32; 2],
+    air: [i32; 3],
     shader: u32,
     buffers: [u32; 16],
     uploaded: Option<(View, f32, Detail)>,
@@ -304,6 +304,10 @@ pub(super) struct Scatter {
     ranges: i32,
 }
 impl Scatter {
+    pub(super) fn clear_world(&mut self) {
+        self.uploaded = None;
+        self.stream = Default::default();
+    }
     pub unsafe fn init(&mut self) -> bool {
         let id = program(
             grounded!("palette.glsl", "scatter.vert"),
@@ -351,11 +355,13 @@ impl Scatter {
     ) {
         let [x, y, eye, _] = view;
         let [s, c, sn, cs] = angles;
-        self.islands
-            .draw(cam, view, angles, sun, air, time, Pass::Solid, &set_origin);
+        if planet::home() {
+            self.islands
+                .draw(cam, view, angles, sun, air, time, Pass::Solid, &set_origin);
+        }
         self.life
             .draw(view, angles, sun, air, time, detail, &set_origin);
-        if eye >= 215. || cam.pitch.abs() > 1.1 {
+        if eye >= 215. {
             return;
         }
         let scene = View {

@@ -3,6 +3,8 @@ package space.aster;
 /** Render-thread pinch smoothing in logarithmic zoom units. */
 final class Zoom {
     private double target, current;
+    void sync(float zoom){ target=current=Math.log(Math.max(1,Math.min(512,zoom))); }
+    void cancel(){ target=current; }
 
     float step(float pinch, float ms, int action) {
         if(action==1 || (action>=6 && action<=15)){

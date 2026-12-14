@@ -1,0 +1,164 @@
+// Universe 734. A permanent address excludes generator version and stream.
+use crate::world;
+use std::{borrow::Cow, cell::RefCell, sync::Arc};
+pub const VERSION: i32 = 1;
+#[derive(Default, Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Body {
+    pub x: i32,
+    pub y: i32,
+    pub slot: i32,
+}
+pub const HOME: Body = Body {
+    x: 0,
+    y: 0,
+    slot: 0,
+};
+
+fn mix(mut n: u64) -> u64 {
+    n = n.wrapping_add(0x9e3779b97f4a7c15);
+    n = (n ^ (n >> 30)).wrapping_mul(0xbf58476d1ce4e5b9);
+    n = (n ^ (n >> 27)).wrapping_mul(0x94d049bb133111eb);
+    n ^ (n >> 31)
+}
+impl Body {
+    // Two signed 24-bit coordinates and an 8-bit body slot.
+    pub fn id(self) -> u64 {
+        ((self.x as u64 & 0xffffff) << 32) | ((self.y as u64 & 0xffffff) << 8) | self.slot as u64
+    }
+    pub fn valid(self) -> bool {
+        (-8388608..8388608).contains(&self.x)
+            && (-8388608..8388608).contains(&self.y)
+            && (0..4).contains(&self.slot)
+    }
+    pub fn seed(self, version: i32, stream: u32) -> u32 {
+        if self == HOME && version == 1 && stream <= 2 {
+            return 734;
+        }
+        mix(mix(734 ^ self.id()) ^ ((version as u64) << 32) ^ stream as u64) as u32
+    }
+}
+type Bytes = Cow<'static, [u8]>;
+pub struct Planet {
+    pub body: Body,
+    pub width: usize,
+    pub size: usize,
+    pub map: Bytes,
+    pub relief: Bytes,
+    pub climate: Bytes,
+    pub clouds: Bytes,
+    pub isles: Bytes,
+    pub river: &'static [u8],
+    pub plants: u32,
+}
+macro_rules! baked {
+    ($name:literal) => {
+        include_bytes!(concat!(env!("OUT_DIR"), $name)).as_slice()
+    };
+}
+pub const RIDGES: &[u8] = baked!("/ridges");
+impl Planet {
+    pub fn starter() -> Self {
+        Self {
+            body: HOME,
+            width: 2048,
+            size: 1024,
+            map: baked!("/map").into(),
+            relief: baked!("/relief").into(),
+            climate: baked!("/climate").into(),
+            clouds: baked!("/clouds").into(),
+            isles: baked!("/isles").into(),
+            river: baked!("/river"),
+            plants: 734,
+        }
+    }
+    pub fn generate(body: Body, version: i32, cancel: impl Fn() -> bool) -> Option<Self> {
+        if !body.valid() || version != 1 {
+            return None;
+        }
+        if body == HOME {
+            return Some(Self::starter());
+        }
+        // A low-cost spherical atlas first. The detailed landing replaces the
+        // inner 20 km, with the same blend as the baked starter.
+        let seed = body.seed(version, 0);
+        let weather = body.seed(version, 1);
+        let map = world::bake(512, 256, seed).into();
+        if cancel() {
+            return None;
+        }
+        let relief = world::relief(512, 256, seed).into();
+        if cancel() {
+            return None;
+        }
+        let clouds = world::clouds(weather).into();
+        if cancel() {
+            return None;
+        }
+        let climate = world::foreign_climate(weather).into();
+        let isles = world::landing(seed, &cancel)?.into();
+        Some(Self {
+            body,
+            width: 512,
+            size: 512,
+            map,
+            relief,
+            climate,
+            clouds,
+            isles,
+            river: &[0; world::drainage::ROWS * 16],
+            plants: body.seed(version, 2),
+        })
+    }
+    pub fn layers(&self) -> [(&[u8], usize, usize); 7] {
+        [
+            (self.map.as_ref(), self.width, self.width / 2),
+            (self.relief.as_ref(), self.width, self.width / 2),
+            (RIDGES, 512, 512),
+            (self.climate.as_ref(), 256, 256),
+            (self.clouds.as_ref(), 512, 512),
+            (self.isles.as_ref(), self.size, self.size),
+            (self.river, 1, world::drainage::ROWS),
+        ]
+    }
+}
+// Like the engine, the active binding is local to one GL thread. Chunk workers
+// inherit an immutable snapshot and never observe a later travel request.
+thread_local! {static CURRENT:RefCell<Arc<Planet>>=RefCell::new(Arc::new(Planet::starter()));}
+pub fn bind(p: Arc<Planet>) {
+    CURRENT.with(|v| v.replace(p));
+}
+pub fn read<T>(f: impl FnOnce(&Planet) -> T) -> T {
+    CURRENT.with_borrow(|p| f(p))
+}
+pub fn snapshot() -> Arc<Planet> {
+    CURRENT.with_borrow(Arc::clone)
+}
+pub fn home() -> bool {
+    read(|p| p.body == HOME)
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn permanent_addresses_and_separate_streams() {
+        let b = Body {
+            x: -1,
+            y: 2,
+            slot: 3,
+        };
+        assert_eq!(b.id(), 0xffffff00000203);
+        assert_eq!(HOME.seed(1, 0), 734);
+        // Pin the complete v1 hash contract, including reserved villages,
+        // names and the surface palette, on both 32 and 64 bit targets.
+        assert_eq!(
+            [0, 1, 2, 3, 4, 5].map(|k| b.seed(1, k)),
+            [2440100398, 1417181615, 1994836532, 1985778598, 1213309708, 244500760]
+        );
+        let mut seeds = std::collections::HashSet::new();
+        for i in 0..5 {
+            assert!(seeds.insert(b.seed(1, i)));
+            assert_ne!(b.seed(1, i), b.seed(2, i));
+        }
+        assert!(Planet::generate(b, 2, || false).is_none());
+    }
+}

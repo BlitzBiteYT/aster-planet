@@ -166,5 +166,5 @@ void main(){
  surface*=1.-storm.y*.42;
  surface=mix(surface,vec3(.68,.765,.825)*(.24+.76*day),veil);
  surface+=vec3(.17,.205,.29)*storm.w;
- color=vec4(surface,morph);
+ color=vec4(mirror?surface:spectrum(surface),morph);
 }

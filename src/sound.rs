@@ -21,18 +21,20 @@ fn mix(cam: &Camera, rain: f32) -> [f32; 8] {
             river_pan = pan(a, b);
         }
     };
-    for [a, b] in PLUNGE {
-        source(a, b, falloff(dist(a, b), 177.));
-    }
-    if dist(840., 2010.) < 2400. {
-        for row in 25..ROWS {
-            let b = OUTLET + STEP * row as f32;
-            let [a, _, width, speed] = river::section(b);
-            source(
-                a,
-                b,
-                (0.75 + 0.25 * speed) * falloff((dist(a, b) - width).max(0.), 68.),
-            );
+    if planet::home() {
+        for [a, b] in PLUNGE {
+            source(a, b, falloff(dist(a, b), 177.));
+        }
+        if dist(840., 2010.) < 2400. {
+            for row in 25..ROWS {
+                let b = OUTLET + STEP * row as f32;
+                let [a, _, width, speed] = river::section(b);
+                source(
+                    a,
+                    b,
+                    (0.75 + 0.25 * speed) * falloff((dist(a, b) - width).max(0.), 68.),
+                );
+            }
         }
     }
     let near = |a, b, r| falloff(dist(a, b), r);
@@ -57,6 +59,19 @@ fn mix(cam: &Camera, rain: f32) -> [f32; 8] {
                 }
             }
         }
+    }
+    if !planet::home() {
+        let kind = planet::read(|p| p.body.seed(planet::VERSION, 1) % 6);
+        return [
+            shore * atten,
+            0.,
+            if kind <= 1 { atten * 0.73 } else { 0. },
+            if kind == 4 { atten * 0.86 } else { 0. },
+            rain,
+            0.72 * falloff(height, 450.),
+            if weight > 0. { side / weight } else { 0.5 },
+            0.5,
+        ];
     }
     let ice = near(5655., 3230., 430.);
     let fire = near(4893., -1251., 510.);
