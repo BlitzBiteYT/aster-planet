@@ -10,6 +10,13 @@ use crate::{
     planet::{self, RIDGES},
     Camera,
 };
+fn spacing(layer: usize) -> f32 {
+    if layer == 0 && planet::read(|p| p.version >= 2) {
+        8.25
+    } else {
+        STEPS[layer]
+    }
+}
 const CIRC: f32 = 628318.53;
 const POLE: f32 = 157079.63;
 #[derive(Clone, Copy, Hash, PartialEq, Eq, Debug)]
@@ -137,8 +144,15 @@ fn climate(x: f32, z: f32, h: f32) -> usize {
     let mut dry = (0.43 - wet * 0.65).clamp(0., 1.);
     if local > 0. {
         let [temp, arid, fire] = planet::read(|p| {
-            [0, 1, 2]
-                .map(|c| sample(&p.climate[c..], 256, 4, x / 20000. + 0.5, z / 20000. + 0.5) / 255.)
+            [0, 1, 2].map(|c| {
+                sample(
+                    &p.climate[c..],
+                    p.climate_width(),
+                    4,
+                    x / 20000. + 0.5,
+                    z / 20000. + 0.5,
+                ) / 255.
+            })
         });
         if fire * local > 0.47 {
             return 8;
@@ -163,7 +177,7 @@ fn climate(x: f32, z: f32, h: f32) -> usize {
 // Equal-length latitude bands narrow towards both poles. One canonical
 // chunk key owns each meridian cell, including at the antimeridian.
 fn bands(layer: usize, j: i32) -> i32 {
-    let side = STEPS[layer] * SIDE as f32;
+    let side = spacing(layer) * SIDE as f32;
     let lat = ((j as f32 + 0.5) * side).clamp(-POLE, POLE);
     let scale = if lat.abs() < 11000. {
         1.
@@ -173,7 +187,7 @@ fn bands(layer: usize, j: i32) -> i32 {
     2 * ((CIRC * scale / (2. * side)).round() as i32).max(1)
 }
 fn nearby(layer: usize, x: f32, z: f32, radius: f32, prefetch: bool) -> Vec<(Key, bool)> {
-    let side = STEPS[layer] * SIDE as f32;
+    let side = spacing(layer) * SIDE as f32;
     let row = (z / side).floor() as i32;
     let rows = (radius / side).ceil() as i32;
     let pad = prefetch as i32;
@@ -230,11 +244,16 @@ fn offset(x: f32, z: f32, a: f32, b: f32, scale: f32) -> [f32; 2] {
 }
 
 fn generate(Key(layer, cx, cz): Key) -> Chunk {
-    let step = STEPS[layer];
+    let step = spacing(layer);
     let columns = bands(layer, cz) * SIDE;
     let starter = planet::home();
-    let density = [0.56, 0.32, 0.86, 0.72][layer];
-    let seed = planet::read(|p| p.plants) ^ 734 ^ [3523, 8653, 16572, 24853][layer];
+    let (wild, plants) = planet::read(|p| (p.version >= 2, p.plants));
+    let density = if wild {
+        [0.88, 0.32, 0.86, 0.72]
+    } else {
+        [0.56, 0.32, 0.86, 0.72]
+    }[layer];
+    let seed = plants ^ 734 ^ [3523, 8653, 16572, 24853][layer];
     let mut chunk = Vec::with_capacity((256. * density) as usize);
     // The strand's foreground anchor rocks belong to their regular stone cell.
     if starter && layer == 1 && (cx, cz) == (-1, 0) {
@@ -254,10 +273,22 @@ fn generate(Key(layer, cx, cz): Key) -> Chunk {
             let wrapped = (i + columns / 2).rem_euclid(columns) - columns / 2;
             let h = hash(wrapped, j, seed);
             let byte = |n: u32| ((h >> n) & 255) as f32 / 256.;
-            if byte(24) > density {
+            // Shrubs use otherwise empty stone cells. Rocks keep their own
+            // random stream, collision and distribution.
+            let bush = wild && layer == 1 && byte(24) > density && byte(24) < 0.74;
+            if wild && layer == 1 && !bush && byte(24) > 0.16 {
                 continue;
             }
-            let b = byte(24) / density;
+            if !bush && byte(24) > density {
+                continue;
+            }
+            let mut b = if wild && layer == 1 && !bush {
+                byte(24) / 0.16
+            } else if bush {
+                (byte(24) - density) / 0.42
+            } else {
+                byte(24) / density
+            };
             if layer == 2 && b < 0.45 && hash(wrapped.div_euclid(5), j.div_euclid(5), 79) % 3 == 0 {
                 continue;
             }
@@ -273,7 +304,7 @@ fn generate(Key(layer, cx, cz): Key) -> Chunk {
                 let fade = ((regular.abs() - 10000.) / 10000.).clamp(0., 1.);
                 x = regular + (x - regular) * fade;
             }
-            if !starter && x.hypot(z) < 2. {
+            if !starter && x.hypot(z) < (if wild && layer == 0 { 9. } else { 2. }) {
                 continue;
             }
             // Reserve the connected channel before selecting species or building LODs.
@@ -287,7 +318,7 @@ fn generate(Key(layer, cx, cz): Key) -> Chunk {
                 if !(0.035..=1120.).contains(&h) {
                     continue;
                 }
-                let slope = if layer == 1 {
+                let slope = if layer == 1 && !bush {
                     0.
                 } else {
                     (height_at(x + 5. / (z / 100000.).cos().max(0.001), z) - h)
@@ -307,15 +338,59 @@ fn generate(Key(layer, cx, cz): Key) -> Chunk {
             {
                 continue;
             }
-            let kind = climate(x, z, height);
-            if layer == 0 && (kind == 8 || (kind == 5 && b > 0.55) || (kind == 6 && b > 0.25)) {
+            let mut kind = climate(x, z, height);
+            let mut stature = 0.;
+            if wild && (layer == 0 || bush) {
+                if height < 0.3 || height > 860. || grade > 0.58 {
+                    continue;
+                }
+                let cover = crate::world::woodland(x, z, plants);
+                let pick = hash(wrapped, j, plants ^ 0x9816);
+                let unit = |shift: u32| ((pick >> shift) & 255) as f32 / 256.;
+                if bush {
+                    // Dense edges, occasional isolated scrub in the grass.
+                    let chance = (0.83 - 0.99 * (cover - 0.07).abs()).clamp(0.065, 0.82);
+                    if unit(0) > chance || height > 755. {
+                        continue;
+                    }
+                    kind = 12;
+                } else {
+                    let dry = match kind {
+                        5 => 0.14,
+                        6 => 0.34,
+                        8 => 0.26,
+                        _ => 0.,
+                    };
+                    let chance = ((cover - dry - 0.035) * 2.8).clamp(0., 1.);
+                    if b >= chance {
+                        continue;
+                    }
+                    let v = unit(0);
+                    kind = match kind {
+                        4 if v < 0.52 => 10,
+                        4 => 4,
+                        3 if v < 0.46 => 3,
+                        5 if v < 0.5 => 5,
+                        6 if v < 0.58 => 6,
+                        8 | 6 | 5 => 11,
+                        _ if v < 0.19 => 10,
+                        _ if v < 0.52 => 11,
+                        _ if v < 0.9 => 9,
+                        _ => 0,
+                    };
+                    b = unit(8);
+                }
+                stature = 0.62 + unit(16) * 0.92;
+            } else if layer == 0
+                && (kind == 8 || (kind == 5 && b > 0.55) || (kind == 6 && b > 0.25))
+            {
                 continue;
             }
             if layer >= 2 && (kind >= 6 || (kind == 4 && height > 730.)) {
                 continue;
             }
             let rotation = if layer == 3 { -1. - byte(16) } else { byte(16) };
-            chunk.push([x, z, rotation, b, height, kind as f32, grade, 0.]);
+            chunk.push([x, z, rotation, b, height, kind as f32, grade, stature]);
         }
     }
     chunk
@@ -375,7 +450,11 @@ impl Stream {
         let mut retained = HashSet::new();
         for layer in 0..4 {
             let radius = detail.ranges[layer];
-            let margin = [7., 2.5, 0.55, 1.][layer];
+            let margin = if layer == 0 && planet::read(|p| p.version >= 2) {
+                9.
+            } else {
+                [7., 2.5, 0.55, 1.][layer]
+            };
             if eye >= [215., 36., 12., 12.][layer] {
                 continue;
             }
@@ -423,7 +502,12 @@ impl Stream {
                             _ => 1.,
                         };
                     let detailed = batch != 7 && d2 + eye * eye < visible_detail * visible_detail;
-                    batches[batch + if detailed { 8 } else { 0 }].push(p);
+                    let index = if batch != 7 && p[5] >= 9. {
+                        super::WOODS + (p[5] as usize - 9) + if detailed { 4 } else { 0 }
+                    } else {
+                        batch + if detailed { 8 } else { 0 }
+                    };
+                    batches[index].push(p);
                 }
             }
         }
@@ -539,6 +623,87 @@ mod tests {
         assert!(batches[7].len() < start[7].len());
         cache.collect(&view, 2., super::super::test_detail(3), &mut batches);
         assert_eq!(start, batches);
+    }
+
+    #[test]
+    fn forest_cover_is_continuous_across_planet_boundaries() {
+        let cover = |x, z| crate::world::woodland(x, z, 3001);
+        for z in [-140000., 0., 78000.] {
+            assert!((cover(-CIRC / 2., z) - cover(CIRC / 2., z)).abs() < 0.004);
+        }
+        for z in [-POLE, POLE] {
+            assert!((cover(0., z) - cover(CIRC / 3., z)).abs() < 0.004);
+        }
+    }
+
+    #[test]
+    fn woodland_has_stands_open_plains_and_passable_bushes() {
+        // Isolate the canopy from the waterline, altitude and slope tests.
+        let previous = planet::snapshot();
+        let mut p = planet::Planet::starter();
+        p.version = 2;
+        p.body.x = 67;
+        p.plants = 392012;
+        p.size = 512;
+        p.isles = [28, 32, 128, 128].repeat(512 * 512).into();
+        p.climate = [170, 69, 0, 255].repeat(512 * 512).into();
+        planet::bind(std::sync::Arc::new(p));
+        let mut empty = 0;
+        let mut dense = 0;
+        let mut species = HashSet::new();
+        let mut low = 2f32;
+        let mut high = 0f32;
+        for x in -6..6 {
+            for z in -6..6 {
+                let stand = generate(Key(0, x, z));
+                empty += usize::from(stand.is_empty());
+                dense += usize::from(stand.len() > 140);
+                for root in stand {
+                    species.insert(root[5] as usize);
+                    low = low.min(root[7]);
+                    high = high.max(root[7]);
+                    assert!(root[0].hypot(root[1]) >= 9.);
+                }
+            }
+        }
+        assert!(empty >= 5 && dense >= 5, "{empty} bare, {dense} dense");
+        assert!(low < 0.7 && high > 1.47);
+        assert!([9, 10, 11].iter().all(|k| species.contains(k)));
+        let mut controller = walk::Walk::default();
+        let mut scrub = 0;
+        for r in generate(Key(1, 0, 0)) {
+            let cam = Camera {
+                yaw: r[0] / 100000.,
+                pitch: r[1] / 100000.,
+                ..Camera::default()
+            };
+            if r[5] == 12. {
+                if controller.support(cam).is_ok() {
+                    scrub += 1;
+                }
+            } else {
+                assert!(controller.support(cam).is_err());
+            }
+        }
+        assert!(scrub > 5);
+        let mut stream = Stream::default();
+        let mut batches = Batches::default();
+        let view = View {
+            position: [0., 0.],
+            direction: [0., 1.],
+            east_scale: 1.,
+            half_width: 1.2,
+        };
+        let mut detail = super::super::test_detail(3);
+        stream.collect(&view, 2., detail, &mut batches);
+        let roots: Vec<_> = batches.iter().flatten().copied().collect();
+        detail.foliage = 3;
+        stream.collect(&view, 2., detail, &mut batches);
+        assert_eq!(batches.iter().map(Vec::len).sum::<usize>(), roots.len());
+        for p in roots {
+            assert!(batches.iter().flatten().any(|v| *v == p));
+        }
+        planet::bind(previous);
     }
 }
 

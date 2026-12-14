@@ -1,7 +1,7 @@
 // Universe 734. A permanent address excludes generator version and stream.
 use crate::world;
 use std::{borrow::Cow, cell::RefCell, sync::Arc};
-pub const VERSION: i32 = 1;
+pub const VERSION: i32 = 2;
 #[derive(Default, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Body {
     pub x: i32,
@@ -40,6 +40,7 @@ impl Body {
 type Bytes = Cow<'static, [u8]>;
 pub struct Planet {
     pub body: Body,
+    pub version: i32,
     pub width: usize,
     pub size: usize,
     pub map: Bytes,
@@ -57,9 +58,20 @@ macro_rules! baked {
 }
 pub const RIDGES: &[u8] = baked!("/ridges");
 impl Planet {
+    pub fn climate_width(&self) -> usize {
+        if self.version == 1 {
+            256
+        } else {
+            512
+        }
+    }
+    pub fn biome(&self) -> u32 {
+        self.body.seed(self.version, 1) % if self.version == 1 { 6 } else { 8 }
+    }
     pub fn starter() -> Self {
         Self {
             body: HOME,
+            version: 1,
             width: 2048,
             size: 1024,
             map: baked!("/map").into(),
@@ -72,11 +84,11 @@ impl Planet {
         }
     }
     pub fn generate(body: Body, version: i32, cancel: impl Fn() -> bool) -> Option<Self> {
-        if !body.valid() || version != 1 {
+        if !body.valid() || !(1..=VERSION).contains(&version) {
             return None;
         }
         if body == HOME {
-            return Some(Self::starter());
+            return (version == 1).then(Self::starter);
         }
         // A low-cost spherical atlas first. The detailed landing replaces the
         // inner 20 km, with the same blend as the baked starter.
@@ -94,10 +106,17 @@ impl Planet {
         if cancel() {
             return None;
         }
-        let climate = world::foreign_climate(weather).into();
-        let isles = world::landing(seed, &cancel)?.into();
+        let plants = body.seed(version, 2);
+        let climate = world::foreign_climate(weather, version, plants).into();
+        let isles = if version == 1 {
+            world::landing(seed, &cancel)
+        } else {
+            world::wildlands(seed, &cancel)
+        }?
+        .into();
         Some(Self {
             body,
+            version,
             width: 512,
             size: 512,
             map,
@@ -106,7 +125,7 @@ impl Planet {
             clouds,
             isles,
             river: &[0; world::drainage::ROWS * 16],
-            plants: body.seed(version, 2),
+            plants,
         })
     }
     pub fn layers(&self) -> [(&[u8], usize, usize); 7] {
@@ -114,7 +133,11 @@ impl Planet {
             (self.map.as_ref(), self.width, self.width / 2),
             (self.relief.as_ref(), self.width, self.width / 2),
             (RIDGES, 512, 512),
-            (self.climate.as_ref(), 256, 256),
+            (
+                self.climate.as_ref(),
+                self.climate_width(),
+                self.climate_width(),
+            ),
             (self.clouds.as_ref(), 512, 512),
             (self.isles.as_ref(), self.size, self.size),
             (self.river, 1, world::drainage::ROWS),
@@ -159,6 +182,6 @@ mod tests {
             assert!(seeds.insert(b.seed(1, i)));
             assert_ne!(b.seed(1, i), b.seed(2, i));
         }
-        assert!(Planet::generate(b, 2, || false).is_none());
+        assert!(Planet::generate(b, 3, || false).is_none());
     }
 }

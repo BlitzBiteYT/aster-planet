@@ -8,7 +8,7 @@ import java.util.zip.CRC32;
  * Coordinates are radians, headings clockwise from north. One file per universe.
  */
 final class Journal {
-    static final int VERSION=1, MAGIC=0x41535452, LIMIT=8*1024*1024;
+    static final int VERSION=2, MAGIC=0x41535452, LIMIT=8*1024*1024;
     static final class Recipe {
         final int x,y,slot,version;
         Recipe(int x,int y,int slot,int version){
@@ -19,7 +19,20 @@ final class Journal {
             return x>=-8388608 && x<8388608 && y>=-8388608 && y<8388608 && slot>=0 && slot<4;
         }
     }
-    static final Recipe HOME=new Recipe(0,0,0,VERSION);
+    static final Recipe HOME=new Recipe(0,0,0,1);
+
+    // Keep the complete signed address space. Never replace a known recipe
+    // just because a future generator can also build its address.
+    Recipe launch(boolean restoring,Random random){
+        return restoring || readOnly ? null : fresh(random);
+    }
+    Recipe fresh(Random random){
+        Recipe r;
+        do{
+            r=new Recipe(random.nextInt()>>8,random.nextInt()>>8,random.nextInt(4),VERSION);
+        }while(visits.containsKey(r.id()));
+        return r;
+    }
 
     // Stage 6 can apply these independent of any cached mesh or map.
     static final class Edit {
@@ -115,7 +128,7 @@ final class Journal {
         for(int i=count(in,65536);i>0;i--){
             Recipe r=new Recipe(in.readInt(),in.readInt(),in.readInt(),in.readInt());
             check(r.valid());
-            if(r.version!=VERSION)throw new Unsupported();
+            if(r.version<1 || r.version>VERSION || (r.id()==0 && r.version!=1))throw new Unsupported();
             Visit v=new Visit(r);
             check(j.visits.put(r.id(),v)==null);
             v.camera=pose(in);

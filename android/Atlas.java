@@ -16,7 +16,7 @@ final class Atlas {
             "Red Mesa","Glacier Lake","Ember Basin","River mouth","Spring lake","Valley from above"};
     private static final String[] FIRST={"An","Ith","Myr","Tir","Sol","Ve","Lun","Ael","Ki","Nim","Uru","Thal","Oph","Zir","Yl","Esh"};
     private static final String[] LAST={"ea","ora","ion","ari","is","ara","eris","une","os","aine","ir","eth","avia","ell","yx","ai"};
-    private static final String[] BIOMES={"Palm coast","Fir valley","Gold grasslands","Sunstone","Ice shelf","Basalt"};
+    private static final String[] BIOMES={"Palm coast","Fir valley","Gold grasslands","Sunstone","Ice shelf","Basalt","Broadleaf hills","Meadow woods"};
     private final Main host;
     private Dialog sheet;
     private AlertDialog prompt;
@@ -196,6 +196,10 @@ final class Atlas {
     }
     private void visit(Journal.Recipe recipe){dismiss();host.visit(recipe);}
     private void worlds(){
+        LinearLayout routes=row(body);
+        add(routes,button("New planet",()->visit(book.fresh(new java.util.Random()))),1);
+        if(book.current!=0)add(routes,button("Visit Aster",()->visit(Journal.HOME)),1);
+        hint("A fresh launch discovers another planet. Your earlier worlds are listed below.");
         section("SYSTEM    "+x+"  /  "+y);
         LinearLayout directions=row(body);
         add(directions,button("← X",()->shift(-1,0)),1);
@@ -203,9 +207,10 @@ final class Atlas {
         add(directions,button("↓ Y",()->shift(0,-1)),1);
         add(directions,button("Y ↑",()->shift(0,1)),1);
         for(int i=0;i<4;i++){
-            Journal.Recipe r=new Journal.Recipe(x,y,i,Journal.VERSION);
-            Journal.Visit visit=book.visits.get(r.id());
-            String region=r.id()==0?"Sunward Isles":BIOMES[(int)((seed(r,1)&0xffffffffL)%6)];
+            Journal.Recipe candidate=new Journal.Recipe(x,y,i,Journal.VERSION);
+            Journal.Visit visit=book.visits.get(candidate.id());
+            Journal.Recipe r=visit==null?candidate:visit.recipe;
+            String region=r.id()==0?"Sunward Isles":BIOMES[(int)((seed(r,1)&0xffffffffL)%(r.version==1?6:8))];
             TextView b=button((i+1)+"   "+name(r)+"    ·    "+region+
                 (r.id()==book.current?"     Here":visit==null?"     ›":"     ◆"),()->visit(r));
             if(book.current==r.id()){b.setTextColor(GOLD);b.setEnabled(false);}
@@ -213,7 +218,9 @@ final class Atlas {
         }
         hint("Choose a world to travel. ◆ marks a discovery. Your last position and saved views stay on each planet.");
         section("DISCOVERIES");
-        for(Journal.Visit v:book.visits.values()){
+        java.util.ArrayList<Journal.Visit> recent=new java.util.ArrayList<>(book.visits.values());
+        java.util.Collections.reverse(recent);
+        for(Journal.Visit v:recent){
             Journal.Recipe r=v.recipe;
             add(row(body),button(name(r)+"    "+address(r)+"    ·    "+v.pins.size()+" saved",
                 ()->{if(book.current==r.id())page(0);else visit(r);}),1);

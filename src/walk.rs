@@ -51,7 +51,10 @@ impl Walk {
                     .or_insert_with(|| generate(key))
                     .iter()
                 {
-                    if p[4] > 1120. || (layer == 0 && (p[4] < 0.16 || p[4] > 875. || p[6] > 0.65)) {
+                    if p[5] == 12.
+                        || p[4] > 1120.
+                        || (layer == 0 && (p[4] < 0.16 || p[4] > 875. || p[6] > 0.65))
+                    {
                         continue;
                     }
                     let [a, b] = offset(x, z, p[0], p[1], cam.pitch.cos());

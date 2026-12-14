@@ -1,19 +1,17 @@
-# Aster · Planet Atlas
+# Aster · Wildlands
 
-Walk the shore, fly over a ridge and save the view. Open the Atlas to travel to another planet, then come back to the same spot. Stages 4 and 5 run offline on Android 6+ (ARMv7 or ARM64) using Rust and OpenGL ES 3.0.
+Start a fresh journey on an unexplored planet every time you launch Aster. Walk through a forest, find an open plain, then fly over the mountains to see how the landscape fits together. The game runs offline on Android 6+ (ARMv7 or ARM64) with Rust and OpenGL ES 3.0.
 
-<img src="docs/rework/stage-5/other.png" width="49%" alt="Tirari’s pale palms on a gold coast"> <img src="docs/rework/stage-5/third.png" width="49%" alt="A turquoise fir valley on Kieaa">
+<img src="docs/rework/wildlands/woods.png" width="49%" alt="A mixed grove under the mountains of Nimell"> <img src="docs/rework/wildlands/plains.png" width="49%" alt="Amber plains and a distant evergreen stand on Anisa">
 
-**[Try the Atlas route](docs/rework/stage-5/README.md)** · [Stages 4–5 plan and test notes](docs/rework/stages-4-5.md) · [Build this version](#test-and-build-on-linux-x86-64)
-
-**Previous release** · [Stage 3 APKs](https://github.com/BlitzBiteYT/aster-planet/releases/tag/v0.9.0-rework.3) · [Stage 3 gameplay preview](https://github.com/BlitzBiteYT/aster-planet/raw/a04b4e80819c5467a5b0f670481ca2cf6808ba97/Aster-Stage-3.mp4) · [Waterfalls and wildlife gallery](docs/rework/stage-3/README.md)
+**[Wildlands plan and gallery](docs/rework/wildlands.md)** · [Build this version](#test-and-build-on-linux-x86-64) · [Previous Stage 5 APKs](https://github.com/BlitzBiteYT/aster-planet/releases/tag/v0.9.0-rework.5)
 
 ## First trip
 
-1. At Palm Strand tap **Fly › Walk**. Turn south and walk inland. Pinch to climb back into flight. Open **Atlas → Map → Return to ground** to recover your last safe spot.
-2. Tap **Save view** on the Map tab and name it. The arrow marks your position. Gold dots mark saved views. Switch between **Show planet** and **Show region** and tap the map to fly above a location.
-3. Choose **Atlas → Worlds → 2 Tirari** in system (0, 0). You can keep moving while the destination loads. Tap the loading badge to cancel. Choose **Aster** in **Discoveries** to return, then tap a saved view on its Map tab.
-4. Open **Atlas → Explore** to take a photo, change the light or weather, or jump to orbit. On Aster, try **River mouth**, **Spring lake** and **Valley from above**. The lodges are scenery until Stage 6.
+1. Each fresh launch picks an unvisited address. Rotating your phone or resuming the app keeps you on the current world. For another roll, choose **Atlas → Worlds → New planet**.
+2. Tap **Fly › Walk** to land. Walk through the low berry bushes and steer around trunks and stones. Pinch to climb into flight. Choose **Atlas → Map → Return to ground** to recover your last safe spot.
+3. Tap **Save view** on the Map tab and name the spot. Find past worlds under **Atlas → Worlds → Discoveries**, newest discoveries first. Each keeps its own views, camera and last safe landing. The regular and Preview apps have separate saves.
+4. Choose **Atlas → Worlds → Visit Aster** for the original islands. **Atlas → Explore** has the tour, river stops, photo mode, clock and sky controls. Stage 5 planets you already visited retain their old terrain, vegetation and names.
 
 <img src="docs/rework/stage-3/estuary-100.png" width="49%" alt="River mouth and a lodge on the bank"> <img src="docs/rework/stage-3/valley-100.png" width="49%" alt="River draining from the mountain">
 
@@ -105,10 +103,10 @@ Rust owns generation, camera motion, the solar clock, geometry and rendering. Th
 - **Terrain** uses nested world-space grids. The center spans 76 × 76 cells at about 4.88 m spacing. Outer rings double the spacing and join their parents along the boundary. Camera turns leave the underlying vertices in place. The reflection uses the same technique with 48 × 48 cells per level.
 - **Color** comes from a shared shader palette for sand, grass, rock and snow. Triangle normals on cliffs blend back into broad slope normals with distance. Warm sun, blue skylight and moonlight give the mountains depth. The old [photo materials](assets/README.md) remain in the source archive for prior versions and are excluded from the app.
 - **Water** combines a mirrored terrain draw, distorted reflections, sky light, glints, shallow color and a thin foam band. Reflections fade out between 115 and 240 m clearance. The sea is a flat surface with animated shading. The distant ocean, terrain shadows and atmosphere are approximations.
-- **Climate** combines latitude, altitude and moisture with a 256 × 256 field of local temperature, aridity and geothermal activity. Designed landmarks in the starting islands showcase the biomes. Ice and lava use stylized shading on the sea-level plane.
+- **Climate** combines latitude, altitude and moisture with a local field of temperature, aridity and geothermal activity. New worlds use a 512 × 512 field with forest shading. Previously discovered worlds use their original 256 × 256 field. Designed landmarks in the starting islands showcase the biomes. Ice and lava use stylized shading on the sea-level plane.
 - **Streaming** groups terrain samples and plant and rock placements into chunks of 16 × 16 cells per layer. A worker prepares an extra ring. The render thread fills missing visible chunks on jumps and evicts distant data. Latitude bands narrow towards the poles and share wrapped cell keys across the date line. An unchanged camera reuses instance buffers while the light and wind move.
 - **Waterways** use a regional drainage solve with a fixed lake spill level. The ground, orbital map, roots and audio sample the same 151 cross-sections. Waterfalls have separate meshes and impact foam. Reflections can be disabled, rendered at half size for terrain, or include the hanging islands and falls. Underwater rendering is a host test only.
-- **Surface detail** uses instanced trees, cacti, rocks and grass. Close models have folded leaves, tiered crowns and irregular stone faces. Trees switch to five-triangle silhouettes at 80–110 m. Nine groups of wildlife and effects use fixed home cells and seeded loops. Distant flocks use three silhouettes. The landmarks and wildlife share a draw.
+- **Surface detail** uses instanced trees, shrubs, cacti, rocks and grass. New forests include forked broadleaf trees, tall spires and layered umbrella crowns. Shrubs follow the stone loading distance. Close models have folded leaves, tiered crowns and irregular stone faces. Trees switch to five-triangle silhouettes at 80–110 m. Nine groups of wildlife and effects use fixed home cells and seeded loops. Distant flocks use three silhouettes. The landmarks and wildlife share a draw.
 - **Performance** uses a base limit of 850,000 pixels for Auto through High. Light and Balanced use 65% and 85% of the capped dimensions. Auto evaluates 90 frames at a time against the selected 16.67 or 33.33 ms target. Manual settings take precedence. Ultra or a manual native resolution can exceed the base cap.
 - **Presentation** keeps the Android window size stable during quality changes. Full quality renders directly. Lower settings use a reusable color and depth buffer followed by a linear blit to the entire window. This avoids a frame with a smaller viewport and black borders while Android resizes the surface.
 
@@ -137,6 +135,7 @@ cargo build --release --locked
 (cd target && python3 ../tests/river.py release/libaster.so)
 (cd target && python3 ../tests/settings.py release/libaster.so)
 (cd target && python3 ../tests/travel.py release/libaster.so)
+(cd target && python3 ../tests/wildlands.py release/libaster.so)
 ./build-apk.sh
 adb install -r target/apk/Aster.apk
 ```
@@ -158,6 +157,8 @@ The reference suite repeats nine fixed views after eviction at 100% and 55%. The
 The river suite checks waterfall alignment, the continuous map trace, returns from orbit, depth fade and fog at both resolutions. The settings suite switches presets, distances and meshes while stationary, cycles all mirror tiers at 49 m and checks flash, thunder and sound levels. On Android also verify saved preferences, audio focus and pause/resume.
 
 The travel suite changes planets with a live GL context, compares repeated views and maps, cancels transfers, revisits both poles and the date line, and recreates the window in portrait during an upload. See [the device checklist](docs/rework/stages-4-5.md#android-field-checks) for the remaining phone tests.
+
+The Wildlands test loads two generator versions at the same address and checks that a return trip reproduces the same forest and terrain. Add `--gallery` to check all eight arrival climates.
 
 ### Host measurements for 0.9
 

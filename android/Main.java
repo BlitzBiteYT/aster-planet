@@ -49,7 +49,8 @@ public final class Main extends Activity implements GLSurfaceView.Renderer {
 
     // The GL thread owns the journal. The UI receives isolated snapshots.
     private Journal journal;
-    private Journal.Recipe destination;
+    private Journal.Recipe destination,launch;
+    private TextView arrival;
     private final ConcurrentLinkedQueue<Runnable> tasks=new ConcurrentLinkedQueue<>();
     private static final ExecutorService disk=Executors.newSingleThreadExecutor();
     private final Zoom zoom=new Zoom();
@@ -90,6 +91,8 @@ public final class Main extends Activity implements GLSurfaceView.Renderer {
     @Override public void onCreate(Bundle state){
         super.onCreate(state);
         journal=Journal.load(getFilesDir());
+        // Activity re-creation and GL surface recovery must not roll a new address.
+        launch=journal.launch(state!=null,new java.util.Random());
         audio=new Soundscape(this);
         options=new Options(this);
         atlas=new Atlas(this);
@@ -123,6 +126,16 @@ public final class Main extends Activity implements GLSurfaceView.Renderer {
             }
             request(journal.here().recipe);
         }));
+        if(launch!=null){
+            arrival=new TextView(this);
+            arrival.setGravity(Gravity.CENTER);
+            arrival.setBackgroundColor(0xff102838);
+            arrival.setTextColor(0xff8ef2d5);
+            arrival.setTextSize(20);
+            arrival.setText("Discovering  ·  "+Atlas.name(launch));
+            arrival.setClickable(true);
+            addContentView(arrival,new FrameLayout.LayoutParams(-1,-1));
+        }
         gestures();
         if(journal.recovered)notice("Restored the last complete atlas backup");
         if(journal.readOnly)notice("Atlas unavailable. Original files preserved. Saving disabled.");
@@ -199,7 +212,7 @@ public final class Main extends Activity implements GLSurfaceView.Renderer {
         }catch(IOException failed){notice("Could not prepare the atlas save");}
     }
     private void remember(){
-        if(currentBody()!=journal.current)return;
+        if(launch!=null || currentBody()!=journal.current)return;
         float[] p=journal.here().camera;
         for(int i=0;i<p.length;i++)p[i]=pose(i);
     }
@@ -262,7 +275,7 @@ public final class Main extends Activity implements GLSurfaceView.Renderer {
         int result=travel(r.x,r.y,r.slot,r.version);
         if(result<0){
             if(journal.current!=currentBody())journal.current=currentBody();
-            notice("Unable to load planet");return;
+            finishLaunch();notice("Unable to load planet");return;
         }
         destination=result==0?null:r;
         if(destination==null){
@@ -271,11 +284,16 @@ public final class Main extends Activity implements GLSurfaceView.Renderer {
         }
         String name=Atlas.name(r);
         loading.post(()->{loading.setText(name+"  ·  Loading   ×");loading.setVisibility(View.VISIBLE);});
-        save();
+        if(launch==null)save();
     }
     private void cancelAfterArrival(){
         // A drag or pinch still in progress on the old world must not move the arrival.
         runOnUiThread(this::cancelGestures);
+    }
+    private void finishLaunch(){
+        if(launch==null)return;
+        launch=null;
+        runOnUiThread(()->arrival.setVisibility(View.GONE));
     }
     private boolean travelTick(){
         if(destination==null)return false;
@@ -288,6 +306,7 @@ public final class Main extends Activity implements GLSurfaceView.Renderer {
         }
         atlasSerial.incrementAndGet();
         runOnUiThread(()->atlas.dismiss());
+        finishLaunch();
         if(status==100){
             Journal.Visit v=journal.visit(destination);
             applyPose(v.camera);save();
@@ -303,7 +322,8 @@ public final class Main extends Activity implements GLSurfaceView.Renderer {
     public void onSurfaceCreated(GL10 gl,EGLConfig cfg){
         if(init()!=1)throw new IllegalStateException("Aster needs OpenGL ES 3.0");
         last=start=lastLabel=0;applied=null;
-        if(currentBody()==journal.current)applyPose(journal.here().camera);
+        if(launch!=null)request(launch);
+        else if(currentBody()==journal.current)applyPose(journal.here().camera);
         else request(journal.here().recipe);
     }
     public void onSurfaceChanged(GL10 gl,int w,int h){width=w;height=h;}
@@ -322,6 +342,8 @@ public final class Main extends Activity implements GLSurfaceView.Renderer {
         }
         for(Runnable task;(task=tasks.poll())!=null;)task.run();
         if(travelTick()){x=y=0;s=1;cancelAfterArrival();}
+        // Do not render the old planet or play its audio behind the welcome screen.
+        if(launch!=null)return;
         int r=reset;reset=0;
         if(r>=7 && r<=15 && currentBody()!=0)r=6;
         int quality=frame(width,height,x,y,zoom.step(s,ms,r),ms,r);
