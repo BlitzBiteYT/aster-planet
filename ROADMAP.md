@@ -4,13 +4,23 @@ Aster is an offline planet explorer for Android. The goal is to pick a place fro
 
 [Stage 1 APKs and install notes](https://github.com/BlitzBiteYT/aster-planet/releases/tag/v0.9.0-rework.1) · [0.9 Weather and Sky](https://github.com/BlitzBiteYT/aster-planet/releases/tag/v0.9.0) · [Engine history](PLAN.md) · [Contributor handoff](AGENTS.md)
 
-## Current source · Rework stages 2 and 3
+## Current source · Rework stages 4 and 5
+
+[Planet Atlas gallery](docs/rework/stage-5/README.md) · [Plan and validation](docs/rework/stages-4-5.md)
+
+- Walk on dry slopes, switch to flight, restore a safe landing and save named views. Use the Atlas to see the planet or landing region and choose a destination.
+- Visit four planets per system, follow discoveries back to earlier worlds and resume at the last position on each. Only Aster has the original tour and watershed.
+- Next is Stage 6. Reserve village footprints and paths, then place a founding hall on the bluff. Construction, crews and trade are still planned.
+
+## Stage 3 prerelease · Waterfalls and wildlife
+
+[Stage 3 APKs and install notes](https://github.com/BlitzBiteYT/aster-planet/releases/tag/v0.9.0-rework.3)
 
 [Waterfalls and wildlife gallery](docs/rework/stage-3/README.md) · [Controls and quality settings](README.md#graphics-settings)
 
 - Follow the spring through a lake to Palm Strand. The hanging falls land in three foam pools. The same river is visible on the regional map.
 - Revisit all seven stops for wildlife, local landmarks and directional water sounds. Compare close mesh detail, four loading distances and five quality modes.
-- Next up is stage 4, with terrain-aware walking, flight, a map and saved viewpoints. Diving remains a rendering experiment. The river lodges are scenery until settlement gameplay arrives.
+- Diving remains a rendering experiment. The river lodges are scenery until settlement gameplay arrives.
 
 ## Stage 1 prerelease · Palm Strand
 
@@ -33,10 +43,11 @@ The 0.8 prerelease adds a seven-stop tour, six biome landscapes, background chun
 
 ## Next field test
 
+- [ ] Check Walk, photo mode and saved views on a physical ARM phone. Rotate and resume during a pinch, reopen on a different planet, then return to the saved Aster view. Measure peak memory during a cancelled transfer.
 - [ ] Change loading distance, model detail and audio levels. Rotate, restart, check saved choices and restore defaults. Visit all three river stops.
 - [ ] Turn toward and away from a waterfall with headphones. Check the left and right channels, thunder ducking, focus loss and pause. Confirm Calm retains rain with no flash or thunder.
 
-- [ ] On Android compare Auto and Storm across the lagoon. Check lightning, delayed thunder, mute and pause/resume, and the Sky button in both orientations. Measure frame pacing during strikes and while moving through rain.
+- [ ] On Android compare Auto and Storm across the lagoon. Check lightning, delayed thunder, mute and pause/resume, and the Atlas sky selector in both orientations. Measure frame pacing during strikes and while moving through rain.
 
 - [ ] On an ARM phone, run for ten minutes with screen recording off. Note device, refresh rate, temperature, FPS and resolution on Palm Strand, Pine Valley and Golden Savanna. Check the 16.67 ms target with frame timing data where available.
 - [ ] Travel continuously through a forest, turn in place, then jump between destinations. Check for visible changes in tree shape, floating roots and slow frames on arrival.

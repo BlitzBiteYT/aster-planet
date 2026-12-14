@@ -1,14 +1,17 @@
 package space.aster;
 
 import android.app.Activity;
+import android.graphics.Bitmap;
+import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.opengl.GLSurfaceView;
 import android.view.*;
-import android.widget.TextView;
-import android.widget.FrameLayout;
+import android.widget.*;
 import javax.microedition.khronos.egl.EGLConfig;
 import javax.microedition.khronos.opengles.GL10;
 import java.util.Locale;
+import java.io.*;
+import java.util.concurrent.*;
 
 public final class Main extends Activity implements GLSurfaceView.Renderer {
     static { System.loadLibrary("aster"); }
@@ -17,169 +20,293 @@ public final class Main extends Activity implements GLSurfaceView.Renderer {
     private static native int thunder();
     private static native void configure(int preset,int distance,int resolution,int foliage,
         int reflections,int shadows,int clouds,int slow,int noFlash,int weather);
+    private static native int frame(int w,int h,float dx,float dy,float scale,float ms,int reset);
+    private static native long soundscape();
+    private static native int travel(int x,int y,int slot,int version);
+    private static native int advance();
+    private static native long currentBody();
+    static native int seed(int x,int y,int slot,int version,int stream);
+    private static native long chart(int index);
+    private static native int mode(int command);
+    private static native float pose(int field);
+    private static native int restore(float x,float y,float angle,float zoom,float phase,
+                                      int walk,float safeX,float safeY,float safeAngle);
+
     private Options options;
+    private Atlas atlas;
+    private GLSurfaceView view;
+    private Soundscape audio;
     private volatile int[] settings;
     private int[] applied;
-    private static native long soundscape();
-    private Soundscape audio;
-    private long soundTick;
-    private long nextFrame;
+    private volatile boolean paused;
+    private boolean hidden,showStats,acceptTouch;
+    private long twoDown,nextFrame;
+    private float lastX,lastY;
+    private TextView stats,modeButton,compass,loading;
+    private FrameLayout hud;
+    private ScaleGestureDetector pinch;
+    private GestureDetector taps;
+
+    // The GL thread owns the journal. The UI receives isolated snapshots.
+    private Journal journal;
+    private Journal.Recipe destination;
+    private final ConcurrentLinkedQueue<Runnable> tasks=new ConcurrentLinkedQueue<>();
+    private static final ExecutorService disk=Executors.newSingleThreadExecutor();
+    private final Zoom zoom=new Zoom();
+    private final Object input=new Object();
+    private float dx,dy,scale=1;
+    private boolean cancel;
+    private int reset,width,height,frames;
+    private long soundTick,last,start,lastSave,lastLabel;
     private final Choreographer.FrameCallback scheduler=new Choreographer.FrameCallback(){
         public void doFrame(long now){
-            long period=settings[7]==0 ? 16666667L : 33333333L;
+            if(paused)return;
+            long period=settings[7]==0?16666667L:33333333L;
             if(now+750000L>=nextFrame){
                 view.requestRender();
-                if(nextFrame==0 || now-nextFrame>period) nextFrame=now;
+                if(nextFrame==0 || now-nextFrame>period)nextFrame=now;
                 nextFrame+=period;
             }
             Choreographer.getInstance().postFrameCallback(this);
         }
     };
-    void applySettings(int[] snapshot){settings=snapshot; nextFrame=0;}
-    void visitRiver(int stop){
-        synchronized(input){reset=stop; dx=dy=0; scale=1;}
-        nextLight=3;
-        nextView=6;
+    void applySettings(int[] snapshot){settings=snapshot;nextFrame=0;}
+    int dp(int n){return Math.round(getResources().getDisplayMetrics().density*n);}
+    private void notice(String text){
+        runOnUiThread(()->{if(!paused && !isDestroyed())Toast.makeText(this,text,Toast.LENGTH_SHORT).show();});
     }
-    private static native int frame(int w,int h,float dx,float dy,float scale,float ms,int reset);
-    private GLSurfaceView view;
-    private final Zoom zoom = new Zoom();
-    private TextView stats;
-    private static final String[] STOPS={
-        "Palm Strand", "Western Caldera", "Pine Valley", "Golden Savanna",
-        "Red Mesa", "Glacier Lake", "Ember Basin"
-    };
-    private final Object input = new Object();
-    private float dx, dy, scale=1, lastX, lastY;
-    private int reset=6, width, height, quality=100, frames;
-    private long last, start;
-    private int nextLight=3, nextView=7;
-    private long twoDown;
-    private boolean showStats;
-    private String latest="";
-
-    @Override public void onCreate(Bundle state) {
+    private TextView chip(String title,int anchor,int margin){
+        TextView t=new TextView(this);
+        t.setText(title);t.setTextSize(14);t.setTextColor(0xffe5fffa);
+        t.setGravity(Gravity.CENTER);t.setMinWidth(dp(84));
+        t.setPadding(dp(12),0,dp(12),0);
+        GradientDrawable shape=new GradientDrawable();
+        shape.setColor(0xd4112c3b);shape.setStroke(dp(1),0x506ce7d4);
+        shape.setCornerRadius(dp(24));t.setBackground(shape);
+        FrameLayout.LayoutParams box=new FrameLayout.LayoutParams(-2,dp(48),anchor);
+        box.setMargins(dp(10),dp(margin),dp(10),dp(margin));hud.addView(t,box);
+        return t;
+    }
+    @Override public void onCreate(Bundle state){
         super.onCreate(state);
+        journal=Journal.load(getFilesDir());
         audio=new Soundscape(this);
+        options=new Options(this);
+        atlas=new Atlas(this);
         view=new GLSurfaceView(this);
         view.setEGLContextClientVersion(3);
         view.setEGLConfigChooser(8,8,8,0,16,0);
         view.setPreserveEGLContextOnPause(true);
         view.setRenderer(this);
         view.setRenderMode(GLSurfaceView.RENDERMODE_WHEN_DIRTY);
-        TextView weather=new TextView(this);
-        options=new Options(this,weather);
         setContentView(view);
-        stats=new TextView(this);
-        stats.setTextSize(11);
-        stats.setLetterSpacing(0.09f);
-        stats.setShadowLayer(5,0,1,0xff000000);
-        stats.setText("Tap for light  ·  Hold for next biome  ·  Double tap for orbit\nDrag to explore  ·  Pinch to zoom  ·  Two-finger tap for FPS");
-        stats.setTextColor(0xffffffff);
-        stats.postDelayed(()->{ if(!showStats) stats.animate().alpha(0f).setDuration(600); },5800);
-        stats.setGravity(Gravity.CENTER);
-        FrameLayout.LayoutParams params=new FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM);
-        params.bottomMargin=(int)(48*getResources().getDisplayMetrics().density);
-        addContentView(stats,params);
-        TextView place=new TextView(this);
-        place.setTextSize(15);
-        place.setGravity(Gravity.CENTER);
-        place.setLetterSpacing(.11f);
-        place.setTextColor(0xffffffff);
-        place.setShadowLayer(6,0,2,0xcc000000);
-        place.setAlpha(0);
-        FrameLayout.LayoutParams label=new FrameLayout.LayoutParams(-1,-2,Gravity.TOP);
-        label.topMargin=(int)(28*getResources().getDisplayMetrics().density);
-        addContentView(place,label);
-        float dp=getResources().getDisplayMetrics().density;
-        weather.setGravity(Gravity.CENTER);
-        weather.setTextSize(12);
-        weather.setLetterSpacing(.045f);
-        weather.setTextColor(0xffffffff);
-        android.graphics.drawable.GradientDrawable panel=new android.graphics.drawable.GradientDrawable();
-        panel.setColor(0x99203b53);
-        panel.setCornerRadius(24*dp);
-        weather.setBackground(panel);
-        TextView menu=new TextView(this);
-        menu.setGravity(Gravity.CENTER);
-        menu.setTextSize(13);
-        menu.setTextColor(0xffffffff);
-        menu.setText("Settings");
-        menu.setBackground(panel.getConstantState().newDrawable().mutate());
-        menu.setOnClickListener(v->options.show());
-        FrameLayout.LayoutParams startButton=new FrameLayout.LayoutParams((int)(92*dp),(int)(48*dp),Gravity.TOP|Gravity.START);
-        startButton.topMargin=(int)(12*dp);
-        startButton.setMarginStart((int)(12*dp));
-        addContentView(menu,startButton);
-        FrameLayout.LayoutParams control=new FrameLayout.LayoutParams((int)(104*dp),(int)(48*dp),Gravity.TOP|Gravity.END);
-        control.topMargin=(int)(12*dp);
-        control.setMarginEnd((int)(12*dp));
-        addContentView(weather,control);
-        ScaleGestureDetector pinch=new ScaleGestureDetector(this,new ScaleGestureDetector.SimpleOnScaleGestureListener(){
+        hud=new FrameLayout(this);
+        addContentView(hud,new FrameLayout.LayoutParams(-1,-1));
+        chip("Settings",Gravity.TOP|Gravity.START,12).setOnClickListener(v->options.show());
+        chip("Atlas",Gravity.TOP|Gravity.END,12).setOnClickListener(v->openAtlas());
+        modeButton=chip("Fly  ›  Walk",Gravity.BOTTOM|Gravity.START,14);
+        modeButton.setOnClickListener(v->toggleWalk());
+        compass=chip("N  ·  000°",Gravity.BOTTOM|Gravity.END,14);
+        compass.setOnClickListener(v->openAtlas());
+        compass.setContentDescription("Heading and map");
+        stats=chip("Atlas  ·  map, views and planets",Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL,72);
+        stats.setTextSize(12);
+        stats.postDelayed(()->{if(!showStats)stats.setVisibility(View.GONE);},5100);
+        loading=chip("",Gravity.TOP|Gravity.CENTER_HORIZONTAL,66);
+        loading.setVisibility(View.GONE);
+        loading.setOnClickListener(v->tasks.add(()->{
+            if(destination==null)return;
+            if(journal.current!=currentBody()){
+                Journal.Visit previous=journal.visits.get(currentBody());
+                journal.current=previous.recipe.id();
+                applyPose(previous.camera);
+            }
+            request(journal.here().recipe);
+        }));
+        gestures();
+        if(journal.recovered)notice("Restored the last complete atlas backup");
+        if(journal.readOnly)notice("Atlas unavailable. Original files preserved. Saving disabled.");
+    }
+    private void gestures(){
+        pinch=new ScaleGestureDetector(this,new ScaleGestureDetector.SimpleOnScaleGestureListener(){
+            public boolean onScaleBegin(ScaleGestureDetector d){twoDown=0;return true;}
             public boolean onScale(ScaleGestureDetector d){
-                synchronized(input){ scale*=(float)Math.pow(d.getScaleFactor(),1.45); }
+                synchronized(input){scale*=(float)Math.pow(d.getScaleFactor(),1.45);}
                 return true;
             }
         });
         pinch.setQuickScaleEnabled(false);
-        GestureDetector taps=new GestureDetector(this,new GestureDetector.SimpleOnGestureListener(){
+        taps=new GestureDetector(this,new GestureDetector.SimpleOnGestureListener(){
             public boolean onDown(MotionEvent e){return true;}
-            public boolean onDoubleTap(MotionEvent e){
-                synchronized(input){reset=1;}
-                place.animate().cancel();
-                place.setAlpha(0);
-                nextView=6;
-                nextLight=3;
-                return true;
-            }
-            public void onLongPress(MotionEvent e){
-                synchronized(input){reset=nextView;}
-                place.animate().cancel();
-                place.setText(STOPS[nextView-6]);
-                place.setAlpha(1);
-                place.animate().alpha(0).setStartDelay(1550).setDuration(500).start();
-                nextLight=(nextView==7 || nextView==12)?4:3;
-                nextView=6+(nextView-5)%STOPS.length;
-            }
-            public boolean onSingleTapConfirmed(MotionEvent e){
-                synchronized(input){reset=nextLight;}
-                nextLight=nextLight==5?2:nextLight+1;
+            public boolean onSingleTapUp(MotionEvent e){
+                if(hidden)photo(false);
                 return true;
             }
         });
         view.setOnTouchListener((v,e)->{
             int event=e.getActionMasked();
+            if(event==MotionEvent.ACTION_CANCEL){cancelGestures();return true;}
+            if(event==MotionEvent.ACTION_DOWN){acceptTouch=true;twoDown=0;}
+            if(!acceptTouch)return true;
             if(event==MotionEvent.ACTION_POINTER_DOWN)
                 twoDown=e.getPointerCount()==2?e.getEventTime():0;
-            if(pinch.isInProgress()) twoDown=0;
-            if(event==MotionEvent.ACTION_POINTER_UP && twoDown!=0 && e.getEventTime()-twoDown<230){
+            if(event==MotionEvent.ACTION_POINTER_UP && twoDown!=0 && e.getEventTime()-twoDown<230 && !hidden){
                 showStats=!showStats;
-                stats.animate().cancel();
-                stats.setText(latest);
-                stats.setAlpha(showStats?1f:0f);
+                stats.setVisibility(showStats?View.VISIBLE:View.GONE);twoDown=0;
             }
             pinch.onTouchEvent(e);
             taps.onTouchEvent(e);
-            int index=e.getActionMasked()==MotionEvent.ACTION_POINTER_UP && e.getActionIndex()==0?1:0;
-            float x=e.getX(index), y=e.getY(index);
-            if(e.getPointerCount()==1 && e.getActionMasked()==MotionEvent.ACTION_MOVE){
+            int index=event==MotionEvent.ACTION_POINTER_UP && e.getActionIndex()==0?1:0;
+            float x=e.getX(index),y=e.getY(index);
+            if(e.getPointerCount()==1 && event==MotionEvent.ACTION_MOVE){
                 float unit=Math.max(1,Math.min(v.getWidth(),v.getHeight()));
-                synchronized(input){dx+=(x-lastX)/unit; dy+=(y-lastY)/unit;}
+                synchronized(input){dx+=(x-lastX)/unit;dy+=(y-lastY)/unit;}
             }
-            lastX=x; lastY=y;
+            lastX=x;lastY=y;
             return true;
         });
     }
-
-    @Override public void onConfigurationChanged(android.content.res.Configuration cfg){
-        super.onConfigurationChanged(cfg);
-        options.dismiss();
+    private void cancelGestures(){
+        atlasSerial.incrementAndGet();acceptTouch=false;twoDown=0;
+        synchronized(input){dx=dy=0;scale=1;cancel=true;}
+        long now=android.os.SystemClock.uptimeMillis();
+        MotionEvent end=MotionEvent.obtain(now,now,MotionEvent.ACTION_CANCEL,0,0,0);
+        pinch.onTouchEvent(end);taps.onTouchEvent(end);end.recycle();
+    }
+    void photo(boolean on){
+        hidden=on;hud.setVisibility(on?View.GONE:View.VISIBLE);
+        if(on)notice("Tap once to restore controls");
+    }
+    void jump(int action){
+        tasks.add(()->{reset=action;lastLabel=0;});
+    }
+    void backToGround(){tasks.add(()->setMode(2));}
+    private void toggleWalk(){tasks.add(()->setMode(mode(3)==1?0:1));}
+    private void setMode(int command){
+        if(mode(command)<0){notice("Find open, dry ground or use Return to ground");return;}
+        zoom.sync(pose(3));lastLabel=0;
+    }
+    private void save(){save(null);}
+    private void save(String confirmation){
+        if(journal.readOnly)return;
+        try{
+            byte[] bytes=journal.encode();
+            File dir=getFilesDir();
+            disk.execute(()->{
+                try{Journal.commit(dir,bytes);if(confirmation!=null)notice(confirmation);}
+                catch(IOException failed){notice("Could not save the atlas");}
+            });
+        }catch(IOException failed){notice("Could not prepare the atlas save");}
+    }
+    private void remember(){
+        if(currentBody()!=journal.current)return;
+        float[] p=journal.here().camera;
+        for(int i=0;i<p.length;i++)p[i]=pose(i);
+    }
+    private void applyPose(float[] p){
+        if(restore(p[0],p[1],p[2],p[3],p[4],(int)p[5],p[6],p[7],p[8])<0){
+            notice("Invalid viewpoint");return;
+        }
+        reset=0;zoom.sync(pose(3));lastLabel=0;remember();
+    }
+    void bookmark(long body,String name,float[] p){
+        tasks.add(()->{
+            if(journal.readOnly){notice("Saving disabled for this atlas");return;}
+            Journal.Visit v=journal.visits.get(body);
+            if(v==null)return;
+            if(p==null)v.pins.remove(name);
+            else{
+                if(v.pins.size()>=512 && !v.pins.containsKey(name)){notice("View list full");return;}
+                v.pins.put(name,p.clone());
+            }
+            save(p==null?"View removed":"View saved · "+name);
+        });
+    }
+    void goTo(long body,float[] p){
+        tasks.add(()->{
+            if(body!=currentBody()){notice("Open this planet first");return;}
+            float[] next=p.clone();
+            // Restoring a flying view should not erase the last safe landing.
+            System.arraycopy(journal.here().camera,6,next,6,3);
+            applyPose(next);
+        });
+    }
+    private static Bitmap makeChart(int offset){
+        int[] pixels=new int[256*128];
+        for(int i=0;i<8192;i++){
+            long data=chart(i+offset);
+            for(int j=0;j<4;j++){
+                int v=(int)(data>>>(j*16));
+                pixels[i*4+j]=0xff000000|((v&0xf800)<<8)|((v&0x07e0)<<5)|((v&31)<<3);
+            }
+        }
+        return Bitmap.createBitmap(pixels,256,128,Bitmap.Config.ARGB_8888);
+    }
+    private final java.util.concurrent.atomic.AtomicLong atlasSerial=new java.util.concurrent.atomic.AtomicLong();
+    void openAtlas(){
+        cancelGestures();
+        long serial=atlasSerial.incrementAndGet();
+        tasks.add(()->{
+            if(currentBody()!=journal.current){notice("Restoring your last planet");return;}
+            try{
+                Journal snapshot=Journal.decode(journal.encode());
+                Bitmap global=makeChart(0),local=makeChart(8192);
+                runOnUiThread(()->{if(!paused && !isDestroyed() && serial==atlasSerial.get())atlas.show(snapshot,global,local,options);});
+            }catch(IOException bad){notice("Unable to open atlas");}
+        });
+    }
+    void visit(Journal.Recipe r){tasks.add(()->request(r));}
+    private void request(Journal.Recipe r){
+        Journal.Visit known=journal.visits.get(r.id());
+        if(known!=null)r=known.recipe;
+        int result=travel(r.x,r.y,r.slot,r.version);
+        if(result<0){
+            if(journal.current!=currentBody())journal.current=currentBody();
+            notice("Unable to load planet");return;
+        }
+        destination=result==0?null:r;
+        if(destination==null){
+            loading.post(()->loading.setVisibility(View.GONE));
+            return;
+        }
+        String name=Atlas.name(r);
+        loading.post(()->{loading.setText(name+"  ·  Loading   ×");loading.setVisibility(View.VISIBLE);});
+        save();
+    }
+    private void cancelAfterArrival(){
+        // A drag or pinch still in progress on the old world must not move the arrival.
+        runOnUiThread(this::cancelGestures);
+    }
+    private boolean travelTick(){
+        if(destination==null)return false;
+        int status=advance();
+        if(status!=100 && status>=0){
+            if(status==0){ // The previous EGL thread was replaced in flight.
+                request(destination);
+            }
+            return false;
+        }
+        atlasSerial.incrementAndGet();
+        runOnUiThread(()->atlas.dismiss());
+        if(status==100){
+            Journal.Visit v=journal.visit(destination);
+            applyPose(v.camera);save();
+            notice(Atlas.name(destination));
+        }else{
+            if(journal.current!=currentBody())journal.current=currentBody();
+            notice("Travel failed. Current world kept.");
+        }
+        destination=null;
+        loading.post(()->loading.setVisibility(View.GONE));
+        return status==100;
     }
     public void onSurfaceCreated(GL10 gl,EGLConfig cfg){
         if(init()!=1)throw new IllegalStateException("Aster needs OpenGL ES 3.0");
-        last=start=0; applied=null;
+        last=start=lastLabel=0;applied=null;
+        if(currentBody()==journal.current)applyPose(journal.here().camera);
+        else request(journal.here().recipe);
     }
-    public void onSurfaceChanged(GL10 gl,int w,int h){ width=w; height=h; }
+    public void onSurfaceChanged(GL10 gl,int w,int h){width=w;height=h;}
     public void onDrawFrame(GL10 gl){
         int[] values=settings;
         if(values!=applied){
@@ -187,42 +314,58 @@ public final class Main extends Activity implements GLSurfaceView.Renderer {
             applied=values;
         }
         long now=System.nanoTime();
-        float ms=last==0?16.67f:(now-last)/1e6f;
-        last=now;
+        float ms=last==0?16.67f:(now-last)/1e6f;last=now;
         float x,y,s;
-        int r;
         synchronized(input){
-            x=dx; y=dy; s=scale; r=reset;
-            dx=dy=0; scale=1; reset=0;
+            if(cancel){zoom.cancel();cancel=false;}
+            x=dx;y=dy;s=scale;dx=dy=0;scale=1;
         }
-        quality=frame(width,height,x,y,zoom.step(s,ms,r),ms,r);
+        for(Runnable task;(task=tasks.poll())!=null;)task.run();
+        if(travelTick()){x=y=0;s=1;cancelAfterArrival();}
+        int r=reset;reset=0;
+        if(r>=7 && r<=15 && currentBody()!=0)r=6;
+        int quality=frame(width,height,x,y,zoom.step(s,ms,r),ms,r);
+        remember();
         boolean roll=thunder()!=0;
         if(roll || now-soundTick>=95000000L){
-            audio.update(now,soundscape(),roll,values);
-            soundTick=now;
+            audio.update(now,soundscape(),roll,values);soundTick=now;
         }
-        if(start==0){ start=now; frames=0; }
+        if(now-lastLabel>160000000L){
+            int bearing=((int)Math.round(Math.toDegrees(pose(2)))%360+360)%360;
+            String[] points={"N","NE","E","SE","S","SW","W","NW"};
+            String heading=points[((bearing+22)/45)%8]+"  ·  "+bearing+"°";
+            boolean walk=mode(3)==1;
+            modeButton.post(()->{
+                modeButton.setText(walk?"Walk  ›  Fly":"Fly  ›  Walk");
+                compass.setText(heading);
+            });
+            lastLabel=now;
+        }
+        if(start==0){start=now;frames=0;}
         frames++;
         if(now-start>1000000000L){
             int metres=clearance();
-            String mode=metres==0?"ORBIT":metres+" m AGL";
-            final String message=String.format(Locale.US,"%s    ·    %.1f FPS    ·    %d × %d",mode,frames*1e9/(now-start),Math.max(1,(width*quality+50)/100),Math.max(1,(height*quality+50)/100));
-            stats.post(()->{latest=message; if(showStats)stats.setText(message);});
-            start=now; frames=0;
+            String label=metres==0?"ORBIT":metres+" m AGL";
+            String message=String.format(Locale.US,"%s   ·   %.1f FPS   ·   %d × %d",label,frames*1e9/(now-start),Math.max(1,(width*quality+50)/100),Math.max(1,(height*quality+50)/100));
+            stats.post(()->{if(showStats)stats.setText(message);});
+            start=now;frames=0;
         }
+        if(lastSave==0)lastSave=now;
+        if(now-lastSave>30000000000L){save();lastSave=now;}
     }
-
+    @Override public void onConfigurationChanged(android.content.res.Configuration cfg){
+        super.onConfigurationChanged(cfg);
+        cancelGestures();options.dismiss();atlas.dismiss();
+    }
     protected void onPause(){
+        paused=true;cancelGestures();
         Choreographer.getInstance().removeFrameCallback(scheduler);
         view.onPause();
-        audio.pause();
-        super.onPause();
+        save();audio.pause();super.onPause();
     }
-    protected void onDestroy(){options.dismiss();audio.release();super.onDestroy();}
+    protected void onDestroy(){atlas.dismiss();options.dismiss();audio.release();super.onDestroy();}
     protected void onResume(){
-        super.onResume();
-        nextFrame=0;
-        audio.resume();
+        super.onResume();paused=false;nextFrame=0;audio.resume();
         view.onResume();
         Choreographer.getInstance().postFrameCallback(scheduler);
     }

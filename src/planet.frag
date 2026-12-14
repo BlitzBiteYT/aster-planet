@@ -55,6 +55,13 @@ void main(){
  // Match the local tangent plane during the orthographic handover.
  vec2 center=vec2(pose.x*.15915494,asin(clamp(pose.w,-1.,1.))*.31830989)+.5;
  vec2 regionalUV=center+p*vec2(.15915494/max(.025,pose.z),.31830989);
+ if(pose.z<.5403023){
+   float a=pose.z-pose.w*p.y;
+   float b=pose.w+pose.z*p.y;
+   regionalUV=center;
+   regionalUV.x+=atan(p.x,a)*.159154943;
+   regionalUV.y=.5+atan(b,length(vec2(p.x,a)))*.318309886;
+ }
  uv=mix(uv,regionalUV,smoothstep(3.9,6.,screen.z));
  if(uv.y<0.||uv.y>1.){uv.y=1.-abs(1.-abs(uv.y));uv.x+=.5;}
  uv.x=fract(uv.x);
@@ -109,7 +116,7 @@ void main(){
    sea+=.24*exp(-abs(height)*.4);
    // Shading follows the same relief scales used on the ground.
    vec2 slope=(hills.ba-.502)+.52*(stone.ba-.502);
-   vec2 stepUV=vec2(1./2048.,1./1024.);
+   vec2 stepUV=1./vec2(textureSize(terrain,0));
    vec2 base=vec2(textureLod(terrain,uv+vec2(stepUV.x,0.),lod).r,
                   textureLod(terrain,uv+vec2(0.,stepUV.y),lod).r)-field.rr;
    slope=(slope*1.23+base*9.)*(.21+.79*massif);
@@ -180,5 +187,5 @@ void main(){
  lit+=blue*(.04+.56*rim*rim+.38*pow(rim,7.))*(.09+day);
  lit+=vec3(.83,.27,.06)*exp(-abs(d)*18.)*(.16+rim*.9);
  lit=mix(lit,moon,region*(1.-smoothstep(-.19,.20,sun.y)));
- color=vec4(lit,1.);
+ color=vec4(spectrum(lit),1.);
 }

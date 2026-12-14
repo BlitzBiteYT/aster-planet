@@ -24,8 +24,9 @@ fi
 compiler=(javac)
 if [[ -n "${ECJ:-}" ]]; then compiler=(java -jar "$ECJ"); fi
 mkdir "$tmp/classes" "$tmp/tests"
-"${compiler[@]}" -source 8 -target 8 -proc:none -bootclasspath "$ANDROID_JAR" -d "$tmp/tests" android/Zoom.java tests/ZoomTest.java
+"${compiler[@]}" -source 8 -target 8 -proc:none -bootclasspath "$ANDROID_JAR" -d "$tmp/tests" android/Zoom.java android/Journal.java tests/ZoomTest.java tests/JournalTest.java
 java -ea -cp "$tmp/tests" space.aster.ZoomTest
+java -ea -cp "$tmp/tests" space.aster.JournalTest "$tmp/saves"
 "${compiler[@]}" -source 8 -target 8 -proc:none -bootclasspath "$ANDROID_JAR:$BT/core-lambda-stubs.jar" -d "$tmp/classes" android/*.java
 "$BT/d8" --min-api 23 --lib "$ANDROID_JAR" --output "$tmp" "$tmp"/classes/space/aster/*.class
 mkdir -p "$tmp/assets"

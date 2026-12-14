@@ -26,22 +26,20 @@ final class Options {
     private final SharedPreferences store;
     private final int[] values=new int[KEYS.length];
     private final TextView[] buttons=new TextView[LABELS.length];
-    private final TextView sky;
+    String skyName(){return SKY[values[9]];}
+    void cycle(){change(9,(values[9]+1)%SKY.length);}
     private Dialog dialog;
 
-    Options(Main activity,TextView sky){
-        this.sky=sky;
+    Options(Main activity){
         host=activity;
         store=host.getSharedPreferences("aster-visuals",0);
         for(int i=0;i<KEYS.length;i++){
             int max=i<CHOICES.length ? CHOICES[i].length-1 : 100;
             values[i]=Math.min(max,Math.max(0,store.getInt(KEYS[i],i<10?0:75)));
         }
-        sky.setOnClickListener(v->change(9,(values[9]+1)%SKY.length));
         publish();
     }
     private void publish(){
-        sky.setText("Sky · "+SKY[values[9]]);
         host.applySettings(values.clone());
     }
     private void change(int i,int value){
@@ -153,14 +151,6 @@ final class Options {
         body.addView(text("Calm keeps moving rain without lightning or thunder.",13,0xffb0cbd6));
         volume(body,10,"Ambience");
         volume(body,11,"Weather");
-        section(body,"EXPLORE THE RIVER");
-        String[] stops={"River mouth","Spring lake","Valley from above"};
-        for(int j=0;j<stops.length;j++){
-            final int stop=13+j;
-            TextView go=button(stops[j]+"   →");
-            go.setOnClickListener(v->{dialog.dismiss();host.visitRiver(stop);});
-            row(body).addView(go,-1,-2);
-        }
         TextView restore=button("Restore defaults");
         restore.setOnClickListener(v->{
             for(int i=0;i<KEYS.length;i++) values[i]=i<10?0:75;

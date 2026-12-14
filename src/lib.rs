@@ -1,7 +1,9 @@
+mod planet;
 mod quality;
 mod river;
 mod world;
 pub use world::{archipelago, bake, climate, clouds, island, relief, ridge};
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Camera {
     pub heading: f32,
     pub yaw: f32,
@@ -37,15 +39,44 @@ impl Camera {
         if x * turn != 0. {
             self.heading = (self.heading - x * turn * 3.5).rem_euclid(TAU);
         }
-        let scale = 1. - turn + turn * self.pitch.cos().max(0.025);
+        if turn == 0. {
+            self.shift(east, north);
+        } else {
+            self.translate(
+                east / (1. - turn + turn * self.pitch.cos().max(0.025))
+                    * self.pitch.cos().max(0.025),
+                north,
+            );
+        }
+        self.zoom = (self.zoom * z).clamp(1., 512.);
+    }
+    // Follow the local tangent plane at high latitude and parallel transport
+    // the heading when crossing a pole. Keep tiny movements in double precision.
+    fn translate(&mut self, east: f32, north: f32) {
+        if east == 0. && north == 0. {
+            return;
+        }
+        if self.pitch.abs() < 1. {
+            self.shift(east / self.pitch.cos(), north);
+            return;
+        }
+        let (s, c) = (self.pitch as f64).sin_cos();
+        let a = c - north as f64 * s;
+        let b = s + north as f64 * c;
+        let da = (east as f64).atan2(a);
+        self.pitch = b.atan2(a.hypot(east as f64)) as f32;
+        self.heading = (self.heading + (da * s) as f32).rem_euclid(std::f32::consts::TAU);
+        self.shift(da as f32, 0.);
+    }
+    fn shift(&mut self, east: f32, north: f32) {
+        use std::f32::consts::*;
         // Adding PI on every frame rounds a stationary camera by up to a
         // centimetre near the prime meridian. Only wrap at the actual seam.
-        self.yaw += east / scale;
+        self.yaw += east;
         if self.yaw.abs() > PI {
             self.yaw = (self.yaw + PI).rem_euclid(TAU) - PI;
         }
         self.pitch = (self.pitch + north).clamp(-FRAC_PI_2, FRAC_PI_2);
-        self.zoom = (self.zoom * z).clamp(1., 512.);
     }
     /// Clearance in metres and downward pitch in radians.
     pub fn descent(&self) -> (f32, f32) {

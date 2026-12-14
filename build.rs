@@ -3,7 +3,6 @@
 mod world;
 fn main() {
     const SEED: u32 = 734;
-    println!("cargo:rustc-env=ASTER_SEED={SEED}");
     println!("cargo:rerun-if-changed=src/world.rs");
     std::fs::write(
         std::path::PathBuf::from(std::env::var_os("OUT_DIR").unwrap()).join("map"),

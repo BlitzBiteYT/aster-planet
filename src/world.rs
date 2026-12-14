@@ -318,6 +318,10 @@ pub fn with_channel(size: usize, seed: u32, channel: &drainage::Route) -> Vec<u8
             heights.push(h);
         }
     }
+    encode_heights(size, step, heights)
+}
+
+fn encode_heights(size: usize, step: f32, heights: Vec<f32>) -> Vec<u8> {
     let mut out = Vec::with_capacity(size * size * 4);
     for j in 0..size {
         for i in 0..size {
@@ -388,4 +392,75 @@ pub fn clouds(seed: u32) -> Vec<u8> {
         }
     }
     data
+}
+
+// Foreign landing recipe v1. A windswept promontory faces a broken ring
+// of peaks. Preserve an open arrival pad even on the steepest worlds.
+pub(crate) fn landing(seed: u32, cancel: &impl Fn() -> bool) -> Option<Vec<u8>> {
+    let step = 20000. / 512.;
+    let mut heights = Vec::with_capacity(512 * 512);
+    let peaks: Vec<_> = (0u32..13)
+        .map(|i| {
+            let n = |k: u32| hash(seed ^ (i * 17 + k));
+            let a = i as f32 * 0.483 + n(1) * 0.16;
+            let (s, c) = a.sin_cos();
+            let r = 3600. + n(2) * 1750.;
+            (r * s, r * c, 1450. + n(3) * 850., 760. + n(4) * 610.)
+        })
+        .collect();
+    let warp = 0.6 + 0.34 * hash(seed ^ 74);
+    for j in 0..512 {
+        if j % 16 == 0 && cancel() {
+            return None;
+        }
+        for i in 0..512 {
+            let x = (i as f32 - 255.5) * step;
+            let z = (j as f32 - 255.5) * step;
+            let p = [x / 1170., z / 1170., 0.43];
+            let rough = fbm(p, warp, seed, 6);
+            let fold = fbm(p, 1.6, seed ^ 92, 4);
+            let mut h = -80. + rough * 143.;
+            for &(a, b, r, top) in &peaks {
+                let d = (x - a + rough * 195.).hypot(z - b + fold * 156.) / r;
+                if d < 1.5 {
+                    h = h.max(
+                        (1. - d).max(0.).powf(1.55 + 0.53 * hash(seed)) * top
+                            + 96. * rough
+                            + fold * 50.
+                            - 48.,
+                    );
+                }
+            }
+            let d = x.hypot(z);
+            let shore = 12. - 0.14 * z + 0.026 * x + 0.00016 * x * x + rough * d.min(480.) * 0.095;
+            let t = ((d - 330.) / 680.).clamp(0., 1.);
+            heights.push(mix(shore, h, t * t * (3. - 2. * t)).clamp(-190., 1800.));
+        }
+    }
+    Some(encode_heights(512, step, heights))
+}
+pub(crate) fn foreign_climate(seed: u32) -> Vec<u8> {
+    let (heat, dry, fire) = [
+        (0.96, 0.21, 0.),
+        (0.39, 0.17, 0.),
+        (0.85, 0.66, 0.),
+        (0.94, 0.90, 0.),
+        (0.22, 0.28, 0.),
+        (0.85, 0.31, 0.88),
+    ][(seed % 6) as usize];
+    let mut out = Vec::with_capacity(256 * 256 * 4);
+    for j in 0..256 {
+        for i in 0..256 {
+            let p = [(i as f32 - 128.) / 41., (j as f32 - 128.) / 41., 0.5];
+            let v = fbm(p, 1., seed, 4);
+            let t = (p[0].hypot(p[1]) * 0.55).min(1.);
+            out.extend([
+                (255. * (heat + 0.29 * t * v)) as u8,
+                (255. * (dry + 0.23 * t * noise(p, 2., seed ^ 77))) as u8,
+                (255. * (fire - 0.38 * t * v.abs())) as u8,
+                255,
+            ]);
+        }
+    }
+    out
 }

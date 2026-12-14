@@ -13,6 +13,11 @@ public final class ZoomTest {
             System.out.println(hz+" Hz "+at);
             assert Math.abs(at-512)<.01f;
             assert zoom.step(.6f,16,0)<1;
+            zoom.cancel();
+            assert zoom.step(1,16,0)==1;
+            zoom.sync(49);
+            assert zoom.step(1,16,0)==1;
+            assert zoom.step(1.1f,16,0)>1;
             assert zoom.step(1,16,1)==1;
             assert zoom.step(1,16,0)==1;
             assert zoom.step(1,16,6)==1;

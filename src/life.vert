@@ -25,4 +25,5 @@ void main(){
  vec3 haze=mix(vec3(.078,.14,.24),horizonBlue,day);
  color=mix(color,haze,1.-exp(-d*(.00018+storm.z*.0028)));
  tint=vec4(color*(1.-storm.y*.42)+vec3(.17,.205,.29)*storm.w,1.);
+ tint.rgb=spectrum(tint.rgb);
 }

@@ -88,5 +88,5 @@ void main(){
     air+=storm.w*vec3(.57,.72,1.)*(.095+.33*exp(-abs(dx)*6.)+
         (1.7*core+.43*exp(-bolt*85.))*(1.-smoothstep(.46,.58,h)));
  }
- color=vec4(air,1.);
+ color=vec4(spectrum(air),1.);
 }

@@ -29,7 +29,7 @@ void main(){
    return;
  }
  float camera=max(0.,elevation(origin.xy).z);
- tex=origin.xy+offset*origin.zw;
+ tex=groundUV(offset);
  vec2 uv=tex;
  if(uv.y<0.||uv.y>1.){uv.y=1.-abs(1.-abs(uv.y));uv.x+=.5;}
  uv.x=fract(uv.x);

@@ -1,5 +1,7 @@
 #[path = "sound.rs"]
 mod sound;
+#[path = "travel.rs"]
+mod travel;
 use super::*;
 // Every model that follows the ground must share its river and height decoder.
 macro_rules! grounded {
@@ -54,6 +56,8 @@ extern "C" {
 }
 #[derive(Default)]
 struct Engine {
+    travel: travel::Travel,
+    walk: surface::Walk,
     display: display::Display,
     orbit: u32,
     solar: Solar,
@@ -62,7 +66,7 @@ struct Engine {
     budget: Budget,
     settings: quality::Settings,
     weather: weather::Weather,
-    air: [i32; 2],
+    air: [i32; 3],
     time: f32,
     dive: f32,
     rain: f32,
@@ -132,102 +136,7 @@ unsafe extern "system" fn Java_space_aster_Main_init(_: Ptr, _: Ptr) -> i32 {
         e.light = glGetUniformLocation(program, c"sun".as_ptr().cast());
         e.pose = glGetUniformLocation(program, c"pose".as_ptr().cast());
     });
-    const TEX: u32 = 0x0de1;
-    const RG: u32 = 0x8227;
-    const RGBA: u32 = 0x1908;
-    for (unit, name, w, h, format, bytes) in [
-        (
-            0,
-            c"globe",
-            2048,
-            1024,
-            RGBA,
-            include_bytes!(concat!(env!("OUT_DIR"), "/map")).as_slice(),
-        ),
-        (
-            1,
-            c"terrain",
-            2048,
-            1024,
-            RG,
-            include_bytes!(concat!(env!("OUT_DIR"), "/relief")).as_slice(),
-        ),
-        (
-            2,
-            c"ridges",
-            512,
-            512,
-            RGBA,
-            include_bytes!(concat!(env!("OUT_DIR"), "/ridges")).as_slice(),
-        ),
-        (
-            3,
-            c"climateMap",
-            256,
-            256,
-            RGBA,
-            include_bytes!(concat!(env!("OUT_DIR"), "/climate")).as_slice(),
-        ),
-        (
-            4,
-            c"cloudsTex",
-            512,
-            512,
-            RG,
-            include_bytes!(concat!(env!("OUT_DIR"), "/clouds")).as_slice(),
-        ),
-        (
-            5,
-            c"isles",
-            1024,
-            1024,
-            RGBA,
-            include_bytes!(concat!(env!("OUT_DIR"), "/isles")).as_slice(),
-        ),
-    ] {
-        glActiveTexture(0x84c0 + unit);
-        glUniform1i(
-            glGetUniformLocation(program, name.as_ptr().cast()),
-            unit as i32,
-        );
-        let mut id = 0;
-        glGenTextures(1, &mut id);
-        glBindTexture(TEX, id);
-        glTexParameteri(TEX, 0x2801, 0x2703);
-        if unit != 2 && unit != 4 {
-            glTexParameteri(TEX, 0x2803, 0x812f);
-        }
-        glTexImage2D(
-            TEX,
-            0,
-            if format == RG { 0x822b } else { 0x8058 },
-            w,
-            h,
-            0,
-            format,
-            0x1401,
-            bytes.as_ptr(),
-        );
-        glGenerateMipmap(TEX);
-    }
-    let mut river = 0;
-    glActiveTexture(0x84c0 + 8);
-    glGenTextures(1, &mut river);
-    glBindTexture(TEX, river);
-    glTexParameteri(TEX, 0x2801, 0x2600);
-    glTexParameteri(TEX, 0x2800, 0x2600);
-    glTexImage2D(
-        TEX,
-        0,
-        0x8814,
-        1,
-        world::drainage::ROWS as i32,
-        0,
-        RGBA,
-        0x1406,
-        river::DATA.as_ptr(),
-    );
-    (glGetError() == 0) as i32
+    STATE.with_borrow_mut(|e| e.travel.init(program) as i32)
 }
 #[no_mangle]
 unsafe extern "system" fn Java_space_aster_Main_frame(
@@ -242,8 +151,14 @@ unsafe extern "system" fn Java_space_aster_Main_frame(
     reset: i32,
 ) -> i32 {
     STATE.with_borrow_mut(|e| {
+        let reset = if !planet::home() && (7..=15).contains(&reset) {
+            6
+        } else {
+            reset
+        };
         e.budget.tick_target(ms, e.settings.slow);
         if matches!(reset, 1 | 6..=15) {
+            e.walk.active = false;
             e.dive = 0.;
             e.cam = Camera::default();
             e.solar = Solar::default();
@@ -291,7 +206,7 @@ unsafe extern "system" fn Java_space_aster_Main_frame(
             }
             e.time = 0.;
         } else {
-            e.cam.input(x, y, zoom);
+            e.walk.input(&mut e.cam, x, y, zoom);
             if (2..=5).contains(&reset) {
                 e.solar.select((reset - 2) as usize);
             } else if e.cam.zoom > 12. {
@@ -358,7 +273,7 @@ unsafe extern "C" fn aster_capture_state(out: *mut [f32; 8]) -> u32 {
             e.weather.seconds,
         ];
     });
-    env!("ASTER_SEED").parse().unwrap()
+    planet::read(|p| p.body.seed(planet::VERSION, 0))
 }
 
 // Free-camera probes are deliberately absent from the Android library.
@@ -424,4 +339,88 @@ unsafe extern "system" fn Java_space_aster_Main_configure(
             e.weather.thunder = false;
         }
     });
+}
+
+// GL-thread control bridge. Commands 0/1/2 select fly, land or return.
+// A failed landing leaves the camera untouched.
+#[no_mangle]
+unsafe extern "system" fn Java_space_aster_Main_mode(_: Ptr, _: Ptr, cmd: i32) -> i32 {
+    STATE.with_borrow_mut(|e| {
+        match cmd {
+            0 => e.walk.active = false,
+            1 => {
+                if !e.walk.land(&mut e.cam) {
+                    return -1;
+                }
+            }
+            2 => {
+                if !e.walk.back(&mut e.cam) {
+                    return -1;
+                }
+            }
+            _ => (),
+        }
+        e.walk.active as i32
+    })
+}
+#[no_mangle]
+unsafe extern "system" fn Java_space_aster_Main_pose(_: Ptr, _: Ptr, index: i32) -> f32 {
+    STATE.with_borrow(|e| {
+        let safe = e.walk.safe.unwrap_or_default();
+        [
+            e.cam.yaw,
+            e.cam.pitch,
+            e.cam.heading,
+            e.cam.zoom,
+            e.solar.phase,
+            e.walk.active as i32 as f32,
+            safe.yaw,
+            safe.pitch,
+            safe.heading,
+        ][index.clamp(0, 8) as usize]
+    })
+}
+#[no_mangle]
+unsafe extern "system" fn Java_space_aster_Main_restore(
+    _: Ptr,
+    _: Ptr,
+    yaw: f32,
+    pitch: f32,
+    heading: f32,
+    zoom: f32,
+    phase: f32,
+    walking: i32,
+    sy: f32,
+    sp: f32,
+    sh: f32,
+) -> i32 {
+    use std::f32::consts::*;
+    let valid = |y: f32, p: f32, h: f32| y.abs() <= PI && p.abs() <= FRAC_PI_2 && h.abs() <= TAU;
+    if !valid(yaw, pitch, heading)
+        || !valid(sy, sp, sh)
+        || !(1. ..=512.).contains(&zoom)
+        || !(0. ..=1.).contains(&phase)
+    {
+        return -1;
+    }
+    STATE.with_borrow_mut(|e| {
+        e.cam = Camera {
+            yaw,
+            pitch,
+            heading,
+            zoom,
+        };
+        e.solar.phase = phase;
+        e.walk.active = false;
+        e.walk.safe = Some(Camera {
+            yaw: sy,
+            pitch: sp,
+            heading: sh,
+            zoom: 512.,
+        });
+        if walking != 0 && !e.walk.land(&mut e.cam) {
+            e.walk.back(&mut e.cam);
+        }
+        e.walk.active as i32
+    })
 }
