@@ -88,3 +88,9 @@ The playtest shows a doubled coastline during the first pinch sequence, shape ch
 2. Use that surface for walking, safe returns and the landing chart. Fold the time, weather and destination controls into the Atlas. Keep the original flight gestures.
 3. Generate other worlds from signed system coordinates and a planet slot. Save the recipe version, named views, last position, safe landing and edit records in a recoverable journal. Compare the [rendered landings and maps](docs/rework/stage-5/README.md) after eviction.
 4. Recreate the GL surface in portrait during travel. Check physical controls, memory and long frame times on Android. Continue with the first playable settlement in [Stage 6](rework.md).
+
+## Wildlands • Environment follow-up
+
+1. Preserve generator 1 for saved visits and Aster. Draw unused addresses for new journeys and commit only completed discoveries.
+2. Shape generator 2 landings with independent fields for coast, relief and climate. Use a spherical forest field to distribute stands, open patches and passable shrubs. Add three tree forms and two mesh tiers for each new model.
+3. Follow the [Wildlands plan, captures and acceptance checks](docs/rework/wildlands.md) before changing the next terrain recipe.

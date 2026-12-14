@@ -365,18 +365,35 @@ impl Life {
         let distance = |[x, z]: Pos| (x - pos[0]).hypot(z - pos[1]).hypot(eye);
         if !planet::home() {
             // Native fauna follow the local climate instead of the starter tour.
-            let region = match planet::read(|p| p.body.seed(planet::VERSION, 1) % 6) {
-                0 => Strand,
+            let region = match planet::read(|p| p.biome()) {
+                0 if planet::read(|p| p.version == 1) => Strand,
+                0 | 6 | 7 => Pine,
                 1 => Pine,
                 2 => Savanna,
                 3 => Mesa,
                 4 => Ice,
                 _ => Ember,
             };
-            let home = match region {
-                Strand => [0., 225.],
-                Mesa | Ice => [20., 100.],
-                _ => [10., 24.],
+            let home = if let Some(seed) = planet::read(|p| (p.version >= 2).then_some(p.plants)) {
+                let mut point = [10., 24.];
+                for n in 0..6 {
+                    let h = super::hash(n, 0, seed ^ 0x7c41);
+                    let candidate = [
+                        (h as u8 as f32 - 128.) * 0.42,
+                        23. + ((h >> 8) as u8 as f32) * 0.23,
+                    ];
+                    if ground(candidate) > 6. {
+                        point = candidate;
+                        break;
+                    }
+                }
+                point
+            } else {
+                match region {
+                    Strand => [0., 225.],
+                    Mesa | Ice => [20., 100.],
+                    _ => [10., 24.],
+                }
             };
             let d = distance(home);
             if d < detail.ranges[0] {

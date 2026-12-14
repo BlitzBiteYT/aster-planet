@@ -16,7 +16,7 @@ impl Air {
             if p.body == planet::HOME {
                 0
             } else {
-                1 + (p.body.seed(planet::VERSION, 5) % 5) as i32
+                1 + (p.body.seed(p.version, 5) % 5) as i32
             }
         });
         glUniform1i(slots[2], prism);

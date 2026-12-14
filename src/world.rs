@@ -439,7 +439,8 @@ pub(crate) fn landing(seed: u32, cancel: &impl Fn() -> bool) -> Option<Vec<u8>> 
     }
     Some(encode_heights(512, step, heights))
 }
-pub(crate) fn foreign_climate(seed: u32) -> Vec<u8> {
+pub(crate) fn foreign_climate(seed: u32, version: i32, plants: u32) -> Vec<u8> {
+    let size = if version == 1 { 256 } else { 512 };
     let (heat, dry, fire) = [
         (0.96, 0.21, 0.),
         (0.39, 0.17, 0.),
@@ -447,20 +448,129 @@ pub(crate) fn foreign_climate(seed: u32) -> Vec<u8> {
         (0.94, 0.90, 0.),
         (0.22, 0.28, 0.),
         (0.85, 0.31, 0.88),
-    ][(seed % 6) as usize];
-    let mut out = Vec::with_capacity(256 * 256 * 4);
-    for j in 0..256 {
-        for i in 0..256 {
-            let p = [(i as f32 - 128.) / 41., (j as f32 - 128.) / 41., 0.5];
+        (0.68, 0.30, 0.),
+        (0.74, 0.44, 0.),
+    ][(seed % if version == 1 { 6 } else { 8 }) as usize];
+    let mut out = Vec::with_capacity(size * size * 4);
+    for j in 0..size {
+        for i in 0..size {
+            let coord = |k: usize| {
+                if version == 1 {
+                    k as f32 - 128.
+                } else {
+                    (k as f32 + 0.5) * 0.5 - 128.
+                }
+            };
+            let (x, z) = (coord(i), coord(j));
+            let p = [x / 41., z / 41., 0.5];
+            // Store a low-frequency view of the stand field for flights
+            // above the mesh cutoff. Legacy maps keep opaque alpha.
+            let transmittance = if version == 1 {
+                255
+            } else {
+                let cover = woodland(x * 78.125, z * 78.125, plants);
+                (255. * (1. - (cover * 1.65).clamp(0., 1.))) as u8
+            };
             let v = fbm(p, 1., seed, 4);
             let t = (p[0].hypot(p[1]) * 0.55).min(1.);
+            let (heat, dry, fire) = if version == 1 {
+                (heat, dry, fire)
+            } else {
+                let blend = (t * 1.55).min(1.);
+                let target = 0.61 + 0.53 * fbm(p, 0.91, seed ^ 101, 3);
+                (
+                    mix(heat, target, blend),
+                    mix(dry, 0.47 + 0.54 * fbm(p, 1.28, seed ^ 71, 3), blend),
+                    fire * (1. - blend),
+                )
+            };
             out.extend([
                 (255. * (heat + 0.29 * t * v)) as u8,
                 (255. * (dry + 0.23 * t * noise(p, 2., seed ^ 77))) as u8,
                 (255. * (fire - 0.38 * t * v.abs())) as u8,
-                255,
+                transmittance,
             ]);
         }
     }
     out
+}
+
+// Generator 2. A fault field bends across the whole landing region. The
+// separate low-frequency shelf determines which parts break the waterline.
+pub(crate) fn wildlands(seed: u32, cancel: &impl Fn() -> bool) -> Option<Vec<u8>> {
+    let step = 20000. / 512.;
+    let mut heights = Vec::with_capacity(512 * 512);
+    let rand = |tag| hash(seed ^ tag);
+    let (sn, cs) = (rand(201) * std::f32::consts::PI).sin_cos();
+    let span = 2520. + 940. * rand(202);
+    let sea = 36. + 97. * rand(203);
+    let relief = 970. + 450. * rand(204);
+    let start = 12. + 128. * (rand(205) * 0.5 + 0.5).powi(2);
+    let lowland = rand(208);
+    let start = if lowland < -0.44 {
+        10. + start * 0.12
+    } else {
+        start
+    };
+    let rise = if lowland < -0.44 { -0.18 } else { 0. };
+    let slope = 0.102 * rand(206) + rise;
+    let gentle = |t: f32| {
+        let t = t.clamp(0., 1.);
+        t * t * (3. - 2. * t)
+    };
+    for j in 0..512 {
+        if j % 8 == 0 && cancel() {
+            return None;
+        }
+        for i in 0..512 {
+            let x = (i as f32 - 255.5) * step;
+            let z = (j as f32 - 255.5) * step;
+            let d = x.hypot(z);
+            let p = [(cs * x + sn * z) / span, (cs * z - sn * x) / span, 0.37];
+            let bend = fbm(p, 1.47, seed ^ 211, 4);
+            let q = [
+                p[0] + 0.39 * bend,
+                p[1] + 0.28 * noise(p, 2.6, seed ^ 214),
+                0.81,
+            ];
+            let shelf = fbm(q, 0.94, seed ^ 215, 5);
+            let fault = fbm([q[0], q[1] * 0.47, 0.31], 1.53, seed ^ 217, 5).abs();
+            let spine = (1. - 1.78 * fault).max(0.);
+            let field = fbm(p, 0.74, seed ^ 218, 3);
+            let range = gentle((field + 0.22) * 1.55) * gentle((d - 430.) / 1250.);
+            let upland = relief * range * spine.powf(1.35 + 0.45 * rand(207));
+            let plain = sea + shelf * 196. + bend * 43.;
+            // A small navigable apron blends into rolling terrain and then
+            // the unmodified hinterland. No fixed beach or placed summits.
+            let roll = fbm(p, 5., seed ^ 223, 3) * (19. + 9. * rand(224));
+            let meadow =
+                start + slope * z + 0.084 * rand(209) * x + roll * gentle((d - 35.) / 205.);
+            let h = mix(meadow, plain, gentle((d - 94.) / (740. + 280. * rand(210)))) + upland;
+            heights.push(h.clamp(-242., 2160.));
+        }
+    }
+    Some(encode_heights(512, step, heights))
+}
+
+// Continuous stand density on the sphere. Use Cartesian coordinates so
+// opposite sides of the date line and all longitudes at a pole agree.
+pub(crate) fn woodland(x: f32, z: f32, seed: u32) -> f32 {
+    let (s, c) = (x / 100000.).sin_cos();
+    let (y, r) = (z / 100000.).sin_cos();
+    let p = [r * s * 100000., y * 100000., (r * c - 1.) * 100000.];
+    let broad = noise(p, 1. / 205., seed ^ 0x73f0);
+    let edge = noise(p, 1. / 62., seed ^ 0x11a5);
+    let gap = noise(p, 1. / 23., seed ^ 0x99ed);
+    let cover = broad + 0.53 * edge + 0.19 * gap;
+    // At the starting glade let the forest approach from a seeded
+    // direction. Only the near foreground is guaranteed to be open.
+    let d = x.hypot(z);
+    if d >= 210. {
+        return cover;
+    }
+    let (sn, cs) = (hash(seed ^ 99) * 1.37).sin_cos();
+    let side = if seed & 1 == 0 { 1. } else { -1. };
+    let axis = (x * cs * side + z * sn) / d.max(1.);
+    let thicket = axis * 0.84 + 0.33 * edge + 0.26 * hash(seed ^ 677);
+    mix(cover, thicket, (1. - d / 210.).powi(2)) - (1. - d / 32.).max(0.)
 }

@@ -44,6 +44,15 @@ vec3 terrainColor(float h, float slope, vec3 climate){
  return mix(base,mix(vec3(.775,.857,.955),vec3(.235,.287,.394),smoothstep(.22,.45,slope)),snow);
 }
 
+// Aerial stand shadows continue beyond the last individual tree.
+// The climate atlas carries the same forest field as the CPU root sampler.
+vec3 woodlandSoil(vec3 base,float cover,float h,float slope,vec3 zone){
+ float dry=smoothstep(.5,.86,zone.y);
+ float strength=smoothstep(.04+.42*dry,.90,cover);
+ strength*=smoothstep(1.,8.,h)*(1.-smoothstep(680.,870.,h))*(1.-smoothstep(.08,.19,slope));
+ return mix(base,base*vec3(.42,.63,.66)+vec3(.014,.036,.035),strength);
+}
+
 // Moonlit valleys stay readable even on the dark side of the cycle.
 vec3 nightLand(vec3 base,vec3 n,vec3 sun){
  float light=max(0.,dot(n,-sun));

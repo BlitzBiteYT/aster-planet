@@ -148,6 +148,10 @@ void main(){
    vec3 normal=normalize(vec3(slope,1.));
    vec3 climate=climateAt(uv,.32,local);
    vec3 soil=terrainColor(h,1.-normal.z,climate);
+   if(textureSize(climateMap,0).x>256){
+     float cover=1.-textureLod(climateMap,m/20000.+.5,max(0.,log2(2560.*px))).a;
+     soil=woodlandSoil(soil,local*cover,h,1.-normal.z,climate);
+   }
    // The landing atlas has finer shading and different shoreline data.
    // Feather the lighting boundary over the outer islands at globe scale.
    local=mix(smoothstep(0.,.20,local),local*(1.-smoothstep(4700.,9000.,length(m))),distant);

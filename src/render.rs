@@ -273,7 +273,7 @@ unsafe extern "C" fn aster_capture_state(out: *mut [f32; 8]) -> u32 {
             e.weather.seconds,
         ];
     });
-    planet::read(|p| p.body.seed(planet::VERSION, 0))
+    planet::read(|p| p.body.seed(p.version, 0))
 }
 
 // Free-camera probes are deliberately absent from the Android library.

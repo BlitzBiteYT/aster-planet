@@ -16,6 +16,7 @@ void main(){
  bool farTree=face.w>3.5;
  bool grass=face.w==3.,tree=abs(face.w)<1.5||farTree,shadow=face.w<0.;
  int kind=int(site.y);
+ bool bush=kind==12;
  float h=site.x,grade=site.z;
  gl_Position=vec4(2.,2.,2.,1.);
  tint=vec4(0.);
@@ -27,8 +28,8 @@ void main(){
  if(tree && (h<.16||h>875.||grade>.65))return;
  if(grass && (grade>.63||h>840.||h<.23|| (h<6. && b>.23+.11*h)))return;
  if(tall && (h<3.||d<5.))return;
- float range=tree?ranges.x:(grass?(tall?ranges.w:ranges.z):ranges.y);
- float ceiling=tree?215.:(grass?12.:36.);
+ float range=bush?ranges.y:tree?ranges.x:(grass?(tall?ranges.w:ranges.z):ranges.y);
+ float ceiling=bush?36.:tree?215.:(grass?12.:36.);
  float fade=(1.-smoothstep(grass?.56:.74,1.,d/range))*(1.-smoothstep(.6,1.,view.z/ceiling));
  float size=fade*(tree?.73+.75*b:(grass?.68+.66*a:.22+1.25*b*b));
  if(tall) size*=1.42*smoothstep(5.,12.,d);
@@ -75,6 +76,9 @@ void main(){
             n=normalize(n);
         }
         if(farTree){
+            if(kind==9){p.x*=1.23;p.y*=1.33;}
+            if(kind==10){p.x*=.63*(1.-smoothstep(3.,6.7,p.y)*.9);p.y*=1.8;}
+            if(kind==11){p.x*=1.48;p.y=wood?p.y:3.1+p.y*.68;}
             if(kind==4){p.x*=1.-smoothstep(3.,6.6,p.y)*.88;p.y*=1.32;}
             if(kind==5){p.x*=1.4;p.y=p.y>2.?3.+p.y*.38:p.y;}
             if(kind==6){p.x*=.28;p.y*=.53;}
@@ -93,10 +97,19 @@ void main(){
             if(kind==4)base=mix(vec3(.035,.24,.194),vec3(.13,.55,.37),a);
             if(kind==5)base=mix(vec3(.27,.43,.08),vec3(.68,.66,.11),a);
             if(kind==6)base=vec3(.17,.53,.32);
-            if(kind==4 && h>480. && n.y>.24)base=vec3(.77,.87,.96);
+            if(kind==9)base=mix(vec3(.075,.36,.16),vec3(.67,.84,.24),a*.74+.21*b);
+            if(kind==10)base=mix(vec3(.035,.20,.19),vec3(.16,.59,.45),b);
+            if(kind==11)base=mix(vec3(.27,.44,.09),vec3(.97,.55,.13),a);
+            if(bush){
+                base=mix(vec3(.028,.33,.21),vec3(.49,.72,.12),a);
+                base*=.68+.48*smoothstep(0.,1.,p.y);
+                if(face.w>1.2)base=vec3(1.,.27,.12);
+                p.xz+=.045*p.y*sin(wind*728.+a*43.);
+            }
+            if((kind==4||kind==10) && h>480. && n.y>.24)base=vec3(.77,.87,.96);
         }
         base*=.86+.32*max(n.y,0.)+.21*max(n.z,0.);
-        p.y*=.82+.43*a;
+        p.y*=site.w>0.?site.w:.82+.43*a;
         base+=vec3(.044,.054,.021)*smoothstep(2.8,5.,point.y);
     }else{
         base=mix(vec3(.29,.265,.32),vec3(.61,.49,.39),a);

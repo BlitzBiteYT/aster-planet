@@ -262,3 +262,159 @@ pub(super) fn detailed(v: &mut Vec<Vertex>, kind: usize) {
         );
     }
 }
+
+// Keep branch tips and the outer profile identical in both meshes. Only
+// split faces and add small leaves on the near model.
+pub(super) fn woodland(v: &mut Vec<Vertex>, kind: usize, near: bool) {
+    let sides = if near { 8 } else { 4 };
+    let foliage = |v: &mut Vec<Vertex>, center: Point, span: Point, phase: f32| {
+        if near {
+            crown(v, center, span, 1., phase);
+        } else {
+            let [x, y, z] = center;
+            let [w, h, d] = span;
+            let first = v.len();
+            solid(
+                v,
+                5,
+                1.,
+                &[
+                    [x, y - h, z, 0.],
+                    [x, y, z, w],
+                    [x + 0.14 * w, y + h, z, 0.],
+                ],
+            );
+            for a in &mut v[first..] {
+                a[2] = z + (a[2] - z) * d / w;
+            }
+        }
+    };
+    let shadow = match kind {
+        // An open fork with staggered, overlapping broadleaf crowns.
+        9 => {
+            solid(
+                v,
+                sides,
+                0.,
+                &[
+                    [0., -0.7, 0., 0.39],
+                    [0.1, 2.6, 0., 0.27],
+                    [-0.42, 5.7, 0.1, 0.14],
+                ],
+            );
+            for i in 0..4 {
+                let a = i as f32 * 2.4;
+                let (s, c) = a.sin_cos();
+                let y = 4.2 + i as f32 * 0.63;
+                let r = 1.95 - i as f32 * 0.31;
+                solid(
+                    v,
+                    sides,
+                    0.,
+                    &[
+                        [0., 2.1 + i as f32 * 0.42, 0., 0.18],
+                        [c * r * 0.75, y - 0.85, s * r * 0.75, 0.12],
+                        [c * r, y, s * r, 0.08],
+                    ],
+                );
+                foliage(v, [c * r, y + 0.48, s * r], [1.96, 1.49, 1.75], a);
+            }
+            foliage(v, [-0.4, 7.45, 0.], [1.8, 1.35, 1.65], 1.);
+            3.95
+        }
+        // Slender spire with swept, offset tiers.
+        10 => {
+            solid(v, sides, 0., &[[0., -0.65, 0., 0.27], [0., 8.5, 0., 0.11]]);
+            for i in 0..5 {
+                let t = i as f32;
+                let y = 2.3 + t * 1.59;
+                let r = 1.65 - 0.17 * t;
+                solid(
+                    v,
+                    sides,
+                    1.,
+                    &[
+                        [0., y - 0.52, 0., 0.21],
+                        [0., y, 0., r],
+                        [0.21 * t.sin(), y + 1.56, 0., 0.56 * r],
+                        [0.13 * t.cos(), y + 3.38, 0., 0.],
+                    ],
+                );
+            }
+            2.4
+        }
+        // Umbrella tree with alternating shelves and an elevated fan.
+        11 => {
+            solid(
+                v,
+                sides,
+                0.,
+                &[
+                    [0., -0.6, 0., 0.35],
+                    [-0.32, 3.1, 0., 0.24],
+                    [0.42, 6.75, 0., 0.15],
+                ],
+            );
+            for (x, y, z, r) in [
+                (-1.92, 4.1, 0.5, 2.27),
+                (1.51, 5.14, -0.6, 2.52),
+                (0.42, 6.67, 0., 2.97),
+            ] {
+                solid(v, sides, 0., &[[-0.24, 2.94, 0., 0.16], [x, y, z, 0.12]]);
+                solid(
+                    v,
+                    sides + 2,
+                    1.,
+                    &[
+                        [x, y - 0.17, z, 0.],
+                        [x, y + 0.24, z, r],
+                        [x, y + 0.69, z, r * 0.8],
+                        [x, y + 1.08, z, 0.],
+                    ],
+                );
+            }
+            4.18
+        }
+        // Passable berry scrub. The low lobes sink into sloping ground.
+        12 => {
+            for (i, [x, y, z, r]) in [
+                [0., 0.55, 0., 0.78],
+                [-0.57, 0.32, 0.2, 0.54],
+                [0.59, 0.38, 0.1, 0.62],
+                [0.2, 0.27, -0.49, 0.48],
+            ]
+            .into_iter()
+            .enumerate()
+            {
+                foliage(v, [x, y, z], [r, r * 0.86, r], i as f32);
+            }
+            if near {
+                for i in 0..12 {
+                    let a = i as f32 * 2.4;
+                    let (s, c) = a.sin_cos();
+                    let x = 0.56 * c;
+                    let z = 0.52 * s;
+                    let y = 1.01 + 0.13 * (a * 1.7).sin();
+                    triangle(
+                        v,
+                        [x - 0.07 * s, y - 0.29, z + 0.07 * c],
+                        [x + 0.09 * s, y - 0.29, z - 0.09 * c],
+                        [x * 1.36, y + 0.15, z * 1.36],
+                        1.,
+                    );
+                    if i % 2 == 0 {
+                        solid(
+                            v,
+                            4,
+                            1.3,
+                            &[[x, y - 0.08, z, 0.], [x, y, z, 0.088], [x, y + 0.08, z, 0.]],
+                        );
+                    }
+                }
+            }
+            1.4
+        }
+        _ => unreachable!(),
+    };
+    solid(v, sides + 2, -1., &[[0., 0., 0., 0.], [0., 1., 0., shadow]]);
+}

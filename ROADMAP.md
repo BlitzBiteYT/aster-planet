@@ -4,7 +4,15 @@ Aster is an offline planet explorer for Android. The goal is to pick a place fro
 
 [Stage 1 APKs and install notes](https://github.com/BlitzBiteYT/aster-planet/releases/tag/v0.9.0-rework.1) · [0.9 Weather and Sky](https://github.com/BlitzBiteYT/aster-planet/releases/tag/v0.9.0) · [Engine history](PLAN.md) · [Contributor handoff](AGENTS.md)
 
-## Current source · Rework stages 4 and 5
+## Current source · Wildlands
+
+[Environment plan and native gallery](docs/rework/wildlands.md)
+
+- Start each new session on an unexplored world. Return to earlier discoveries and saved views through the Atlas.
+- Look for mixed forests separated by grasslands. New climate maps carry forest shading above the individual tree cutoff.
+- Verify cold launch, interrupted generation, memory use and dense forest performance on ARM hardware before tuning loading distances.
+
+## Stage 5 prerelease · Planet Atlas
 
 [Planet Atlas gallery](docs/rework/stage-5/README.md) · [Plan and validation](docs/rework/stages-4-5.md)
 

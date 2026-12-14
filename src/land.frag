@@ -3,6 +3,7 @@ uniform highp sampler2D cloudsTex;
 
 uniform highp sampler2D ridges;
 uniform highp sampler2D isles;
+uniform highp sampler2D climateMap;
 uniform highp sampler2D reflection;
 
 uniform vec4 view;
@@ -122,6 +123,12 @@ void main(){
     float slope=1.-n.y;
     float beach=1.-smoothstep(1.3,8.5,height);
     vec3 base=terrainColor(height,slope,climate);
+    if(textureSize(climateMap,0).x>256 && island>0.){
+        float cover=1.-textureLod(climateMap,m/20000.+.5,max(0.,normalLod-1.15)).a;
+        base=woodlandSoil(base,island*cover,height,slope,climate);
+        float fleck=facets(m*.043)+.55*facets(m*.21);
+        base*=1.+island*(.22*(stone.r-.45)+.098*fleck*(1.-smoothstep(2.,16.,footprint)));
+    }
     base*=1.+.072*facets(m*.54)*beach*(1.-smoothstep(.08,.52,footprint));
     float diffuse=dot(n,sun);
     float direct=(.25*smoothstep(-.036,.088,diffuse)+.19*smoothstep(.46,.68,diffuse)+.56*max(0.,diffuse))*shade;

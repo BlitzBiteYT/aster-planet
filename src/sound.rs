@@ -61,11 +61,15 @@ fn mix(cam: &Camera, rain: f32) -> [f32; 8] {
         }
     }
     if !planet::home() {
-        let kind = planet::read(|p| p.body.seed(planet::VERSION, 1) % 6);
+        let kind = planet::read(|p| p.biome());
         return [
             shore * atten,
             0.,
-            if kind <= 1 { atten * 0.73 } else { 0. },
+            if kind <= 1 || kind >= 6 {
+                atten * 0.73
+            } else {
+                0.
+            },
             if kind == 4 { atten * 0.86 } else { 0. },
             rain,
             0.72 * falloff(height, 450.),

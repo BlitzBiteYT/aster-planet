@@ -38,6 +38,23 @@ public final class JournalTest {
         assert backup.recovered && backup.current==away.id();
         Journal.commit(dir,backup.encode());
         assert !Journal.load(dir).recovered;
+        java.util.Random random=new java.util.Random(123);
+        assert backup.launch(true,random)==null;
+        Journal.Recipe first=backup.launch(false,random);
+        assert first.version==2 && !backup.visits.containsKey(first.id());
+        backup.visit(first).pins.put("Meadow",backup.here().camera.clone());
+        Journal.commit(dir,backup.encode());
+        Journal reopened=Journal.load(dir);
+        assert reopened.current==first.id() && reopened.here().pins.containsKey("Meadow");
+        assert reopened.visits.get(away.id()).recipe.version==1;
+        assert reopened.visits.get(0L).recipe.version==1;
+        assert reopened.fresh(new java.util.Random(123)).id()!=first.id();
+        for(int i=0;i<512;i++){
+            Journal.Recipe next=reopened.fresh(random);
+            assert next.valid() && next.version==2 && !reopened.visits.containsKey(next.id());
+            reopened.visit(next);
+        }
+        assert Journal.decode(reopened.encode()).visits.size()==515;
         byte[] newer=backup.encode();
         newer[7]=2;
         java.util.zip.CRC32 crc=new java.util.zip.CRC32();
@@ -47,6 +64,7 @@ public final class JournalTest {
         assert Journal.load(dir).readOnly;
         try{Journal.commit(dir,copy.encode());throw new AssertionError();}catch(IOException expected){}
         assert Journal.load(dir).readOnly;
+        assert Journal.load(dir).launch(false,random)==null;
         System.out.println("Body IDs, discoveries, saved views, edits, interruption, backup and version guards passed");
     }
 }

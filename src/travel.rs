@@ -183,7 +183,10 @@ impl Travel {
         glGetError() == 0
     }
     unsafe fn request(&mut self, body: Body, version: i32) -> i32 {
-        if !body.valid() || version != planet::VERSION {
+        if !body.valid()
+            || !(1..=planet::VERSION).contains(&version)
+            || (body == planet::HOME && version != 1)
+        {
             return -1;
         }
         let serial = self.ticket.fetch_add(1, Ordering::AcqRel) + 1;
@@ -191,7 +194,7 @@ impl Travel {
             old.textures.delete();
         }
         self.pending = None;
-        if planet::read(|p| p.body == body) {
+        if planet::read(|p| p.body == body && p.version == version) {
             return 0;
         }
         if self.worker.is_none() {
@@ -322,6 +325,11 @@ extern "system" fn Java_space_aster_Main_chart(_: Ptr, _: Ptr, i: i32) -> i64 {
                     [23., 132., 156.]
                 } else if h < 12. {
                     [241., 200., 136.]
+                } else if p.version >= 2
+                    && h < 550.
+                    && crate::world::woodland(east, north, p.plants) > 0.42
+                {
+                    [26., 99., 83.]
                 } else if h < 120. {
                     [88., 166., 114.]
                 } else if h < 300. {

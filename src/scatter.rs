@@ -18,10 +18,13 @@ extern "C" {
 }
 type Point = [f32; 3];
 type Vertex = [f32; 7];
-// Position, rotation, variation, terrain height, biome, slope, reserved.
+// Position, rotation, variation, terrain height, species, slope, height multiplier (zero for legacy roots).
 type Root = [f32; 8];
 use crate::quality::Detail;
-type Batches = [Vec<Root>; 15];
+// Original 8 batches + 7 close meshes, then 4 woodland models at two LODs.
+const WOODS: usize = 15;
+const BATCHES: usize = WOODS + 8;
+type Batches = [Vec<Root>; BATCHES];
 #[path = "life.rs"]
 mod life;
 #[path = "models.rs"]
@@ -81,7 +84,7 @@ fn solid(dst: &mut Vec<Vertex>, sides: usize, material: f32, rings: &[[f32; 4]])
     }
 }
 
-fn meshes() -> (Vec<Vertex>, [i32; 16]) {
+fn meshes() -> (Vec<Vertex>, [i32; BATCHES + 1]) {
     let mut v = Vec::new();
     solid(
         &mut v,
@@ -261,13 +264,17 @@ fn meshes() -> (Vec<Vertex>, [i32; 16]) {
         triangle(&mut v, [0., 2.4, 0.], edge, [0., 6.6, 0.], 5.);
         triangle(&mut v, edge, [sign * 1.75, 5.94, 0.], [0., 6.6, 0.], 5.);
     }
-    let mut offsets = [0; 16];
+    let mut offsets = [0; BATCHES + 1];
     offsets[..8].copy_from_slice(&[0, rock, grass, palm, pine, acacia, cactus, distant]);
     for index in 0..7 {
         offsets[8 + index] = v.len() as i32;
         models::detailed(&mut v, index);
     }
-    offsets[15] = v.len() as i32;
+    for k in 0..8 {
+        offsets[WOODS + k] = v.len() as i32;
+        models::woodland(&mut v, 9 + k % 4, k >= 4);
+    }
+    offsets[BATCHES] = v.len() as i32;
     (v, offsets)
 }
 
@@ -291,9 +298,9 @@ pub(super) struct Scatter {
     pub(super) islands: islands::Islands,
     air: [i32; 3],
     shader: u32,
-    buffers: [u32; 16],
+    buffers: [u32; BATCHES + 1],
     uploaded: Option<(View, f32, Detail)>,
-    offsets: [i32; 16],
+    offsets: [i32; BATCHES + 1],
     stream: stream::Stream,
     batches: Batches,
     view: i32,
@@ -396,7 +403,9 @@ impl Scatter {
         }
         glEnable(BLEND);
         glBlendFunc(0x302, 0x303);
-        for species in [8, 9, 11, 12, 13, 14, 0, 1, 3, 4, 5, 6, 7, 10, 2] {
+        for species in [
+            8, 9, 11, 12, 13, 14, 19, 20, 21, 22, 0, 1, 3, 4, 5, 6, 15, 16, 17, 18, 7, 10, 2,
+        ] {
             if species == 7 {
                 glDisable(BLEND);
             }
@@ -455,7 +464,7 @@ mod tests {
     #[test]
     fn bounded_batches_and_stable_roots() {
         let (vertices, offsets) = meshes();
-        assert_eq!(vertices.len(), offsets[15] as usize);
+        assert_eq!(vertices.len(), offsets[BATCHES] as usize);
         assert!(vertices.iter().flatten().all(|x| x.is_finite()));
         let mut scene = View {
             position: [0., 0.],
@@ -487,5 +496,18 @@ mod tests {
         scene.position = [0., 0.];
         stream.collect(&scene, 2., test_detail(3), &mut batches);
         assert_eq!(batches, original);
+    }
+
+    #[test]
+    fn woodland_meshes_have_two_non_degenerate_lods() {
+        let (v, off) = meshes();
+        for k in WOODS..WOODS + 4 {
+            assert!(off[k + 5] - off[k + 4] > off[k + 1] - off[k]);
+            for i in [k, k + 4] {
+                for tri in v[off[i] as usize..off[i + 1] as usize].chunks_exact(3) {
+                    assert!(tri[0][3..6].iter().any(|n| n.abs() > 1e-8));
+                }
+            }
+        }
     }
 }
