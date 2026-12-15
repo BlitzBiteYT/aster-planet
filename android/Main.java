@@ -21,6 +21,7 @@ public final class Main extends Activity implements GLSurfaceView.Renderer {
     private static native void configure(int preset,int distance,int resolution,int foliage,
         int reflections,int shadows,int clouds,int slow,int noFlash,int weather);
     private static native void photoMode(int flags);
+    private static native void upscale(int enabled);
     private static native void pacing(int heat,int slow);
     private static native int frame(int w,int h,float dx,float dy,float scale,float ms,int reset);
     private static native long soundscape();
@@ -397,6 +398,7 @@ public final class Main extends Activity implements GLSurfaceView.Renderer {
         int[] values=settings;
         if(values!=applied){
             configure(values[0],values[1],values[2],values[3],values[4],values[5],values[6],values[7]==1?1:0,values[8],values[9]);
+            upscale(values[12]);
             applied=values;
         }
         long now=System.nanoTime();

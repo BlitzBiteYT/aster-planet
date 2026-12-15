@@ -10,8 +10,8 @@ import android.widget.*;
 /** UI-thread preferences. Publish an immutable snapshot to the GL thread. */
 final class Options {
     static final String[] SKY={"Auto","Clear","Clouds","Rain","Storm","Fog","Calm"};
-    private static final String[] KEYS={"preset","distance","resolution","models","reflection","shadow","cloud","fps","flash","weather","ambience","weatherVolume"};
-    private static final String[] LABELS={"Quality","Loading distance","Resolution","Plants & rocks","Reflections","Shadows","Weather detail","Frame limit","Lightning & thunder","Sky"};
+    private static final String[] KEYS={"preset","distance","resolution","models","reflection","shadow","cloud","fps","flash","weather","ambience","weatherVolume","upscale"};
+    private static final String[] LABELS={"Quality","Loading distance","Resolution","Plants & rocks","Reflections","Shadows","Weather detail","Frame limit","Lightning & thunder","Sky","Ambience","Weather volume","Upscaling"};
     private static final String[][] CHOICES={
         {"Auto","Light","Balanced","High","Ultra"},
         {"Preset","Near · 160 m","Medium · 255 m","Far · 360 m","Wide · 640 m"},
@@ -20,7 +20,7 @@ final class Options {
         {"Preset","Off","Terrain","Terrain & falls"},
         {"Preset","Contact","Full"},
         {"Preset","Light","Full"},
-        {"60 fps","30 fps","30 when idle","Battery saver"},{"On","Off"},SKY
+        {"60 fps","30 fps","30 when idle","Battery saver"},{"On","Off"},SKY,null,null,{"Linear","Sharp + smooth"}
     };
     private final Main host;
     private final SharedPreferences store;
@@ -34,8 +34,8 @@ final class Options {
         host=activity;
         store=host.getSharedPreferences("aster-visuals",0);
         for(int i=0;i<KEYS.length;i++){
-            int max=i<CHOICES.length ? CHOICES[i].length-1 : 100;
-            values[i]=Math.min(max,Math.max(0,store.getInt(KEYS[i],i<10?0:75)));
+            int max=CHOICES[i]!=null ? CHOICES[i].length-1 : 100;
+            values[i]=Math.min(max,Math.max(0,store.getInt(KEYS[i],CHOICES[i]!=null?0:75)));
         }
         publish();
     }
@@ -145,6 +145,7 @@ final class Options {
         hint.setPadding(0,dp(6),0,dp(9));
         body.addView(hint);
         for(int i=2;i<=7;i++) addChoice(body,i);
+        addChoice(body,12);
         section(body,"WEATHER & SOUND");
         addChoice(body,9);
         addChoice(body,8);
@@ -153,7 +154,7 @@ final class Options {
         volume(body,11,"Weather");
         TextView restore=button("Restore defaults");
         restore.setOnClickListener(v->{
-            for(int i=0;i<KEYS.length;i++) values[i]=i<10?0:75;
+            for(int i=0;i<KEYS.length;i++) values[i]=CHOICES[i]!=null?0:75;
             store.edit().clear().apply();
             publish(); dialog.dismiss(); show();
         });

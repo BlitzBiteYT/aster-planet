@@ -271,7 +271,7 @@ unsafe extern "system" fn Java_space_aster_Main_frame(
         }
         let result = display.present(&target);
         if capture {
-            still.release();
+            still.free_targets();
         }
         result
     })
@@ -331,6 +331,11 @@ unsafe extern "C" fn aster_probe(
         e.time = (seconds / 500.).rem_euclid(1.);
         e.weather.seconds = seconds.rem_euclid(360.);
     });
+}
+
+#[no_mangle]
+unsafe extern "system" fn Java_space_aster_Main_upscale(_: Ptr, _: Ptr, enabled: i32) {
+    STATE.with_borrow_mut(|e| e.display.filter(enabled != 0));
 }
 
 // Low bits select live or frozen preview. High bits request one native

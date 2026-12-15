@@ -48,3 +48,19 @@ pace(0, 0)
 photo(0)
 assert ctx.frame() == 70 and ctx.pixels() == base
 print("Motion pressure, pacing, manual scale, photo freeze, 2x resolve, heat fallback and restoration passed")
+app.Java_space_aster_Main_upscale(None, None, 1)
+assert ctx.frame() == 70
+filtered = ctx.pixels()
+assert base != filtered
+for scale, expected in [(1,55),(3,85),(4,100),(2,70)]:
+    configure(scale)
+    assert ctx.frame() == expected
+    pixels = ctx.pixels()
+    for x in [0,ctx.width-1]:
+        for y in [0,ctx.height-1]:
+            i = (y*ctx.width+x)*4
+            assert max(pixels[i:i+3]) > 15
+assert pixels == filtered
+app.Java_space_aster_Main_upscale(None, None, 0)
+assert ctx.frame() == 70 and ctx.pixels() == base
+print("Edge-aware upscale, scale transitions, borders and linear fallback passed")
