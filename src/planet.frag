@@ -26,12 +26,16 @@ void main(){
  vec2 p=(gl_FragCoord.xy-.5*screen.xy)/(.413*min(screen.x,screen.y)*screen.z);
  float r=length(p);
  float px=2.42/(min(screen.x,screen.y)*screen.z);
- vec3 blue=vec3(.224,.705,.956);
+ vec3 blue=vec3(.19,.626,.985);
+ // Use the same solar direction just inside and outside the silhouette.
+ vec3 orbitSun=normalize(sun.xzy*vec3(1.36,1.36,.78));
  if(r>1.){
    vec2 cell=p*screen.z*68.;
    float s=hash(floor(cell));
    float star=smoothstep(.91,1.,s)*(1.-smoothstep(0.,.19,length(fract(cell)-.5)));
-   float limb=max(0.,.33+dot(normalize(p),sun.xz));
+   float edgeSun=dot(normalize(p),orbitSun.xy);
+   float limb=smoothstep(-.25,.24,edgeSun);
+   vec3 scatter=mix(blue,lowSun(sun),exp(-abs(edgeSun)*8.));
    vec2 q=p*screen.z;
    float band=exp(-abs(q.y-q.x*.59-.7)*2.2);
    float dust=textureLod(ridges,q*.1,1.).r;
@@ -45,7 +49,8 @@ void main(){
       star=0.;
    }
    sky+=star*mix(vec3(.58,.75,1.),vec3(1.,.86,.68),hash(floor(cell)+17.));
-   color=vec4(sky+blue*limb*(.46*exp((1.-r)*70.)+.13*exp((1.-r)*10.)),1.);
+   float shell=.81*exp((1.-r)*63.)+.21*exp((1.-r)*11.);
+   color=vec4(sky+spectrum(scatter)*(.07+.93*limb)*shell,1.);
    return;
  }
  vec3 n=vec3(p,sqrt(max(0.,1.-r*r)));
@@ -181,15 +186,19 @@ void main(){
  float glitter=(1.-region)*pow(max(0.,dot(lightingNormal,normalize(light+vec3(0.,0.,1.)))),55.);
  vec3 surface=ground.rgb*(1.-.41*shadow)+ocean*glitter*vec3(.55,.56,.46);
  surface=mix(surface,mix(vec3(.60,.71,.83),vec3(1.,.994,.95),.45+.55*curl),.97*clouds);
- vec3 twilight=mix(vec3(.99,.44,.23),vec3(1.06,1.025,1.),smoothstep(-.045,.35,d));
+ vec3 twilight=mix(lowSun(sun),vec3(1.06,1.025,1.),smoothstep(-.045,.35,d));
  // Only the ground catches faceted light. The atmosphere and day/night
  // boundary stay smooth all the way around the limb.
  float diffuse=mix(dot(lightingNormal,light),light.z,region);
  vec3 lit=surface*(vec3(.047,.082,.128)+day*twilight*(.28+.93*max(0.,diffuse)));
  lit+=distant*vec3(.015,.045,.081)*(1.-day);
  float rim=1.-n.z;
- lit+=blue*(.04+.56*rim*rim+.38*pow(rim,7.))*(.09+day);
- lit+=vec3(.83,.27,.06)*exp(-abs(d)*18.)*(.16+rim*.9);
+ // Extinguish surface detail on grazing rays before adding the bright rim.
+ float grazing=pow(rim,5.);
+ lit*=1.-.64*grazing;
+ lit+=blue*(.46*rim*rim+.52*grazing)*(.075+.95*day);
+ lit+=lowSun(sun)*exp(-abs(d)*14.)*(.18+rim*.77);
  lit=mix(lit,moon,region*(1.-smoothstep(-.19,.20,sun.y)));
+ lit=mix(lit,aerial(lit,vec3(0.,-1.,0.),18344.,18344.,0.,sun),region);
  color=vec4(spectrum(lit),1.);
 }

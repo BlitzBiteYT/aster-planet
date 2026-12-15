@@ -1,10 +1,12 @@
-# Aster · Wildlands
+# Aster · Atmosphere
 
 Start a fresh journey on an unexplored planet every time you launch Aster. Walk through a forest, find an open plain, then fly over the mountains to see how the landscape fits together. The game runs offline on Android 6+ (ARMv7 or ARM64) with Rust and OpenGL ES 3.0.
 
-<img src="docs/rework/wildlands/woods.png" width="49%" alt="A mixed grove under the mountains of Nimell"> <img src="docs/rework/wildlands/plains.png" width="49%" alt="Amber plains and a distant evergreen stand on Anisa">
+Choose **Atlas → Explore → Sunrise** for first light. Wind now moves through grass and tree crowns, the shoreline darkens with each wave, and Wildlands planets have more color variations.
 
-**[Wildlands plan and gallery](docs/rework/wildlands.md)** · [Build this version](#test-and-build-on-linux-x86-64) · [Previous Stage 5 APKs](https://github.com/BlitzBiteYT/aster-planet/releases/tag/v0.9.0-rework.5)
+<img src="docs/rework/atmosphere/orbit-sunrise.png" width="49%" alt="First light along the rim of Aster"> <img src="docs/rework/atmosphere/strand-sunset.png" width="49%" alt="Sunset reflected at Palm Strand">
+
+**[Atmosphere gallery](docs/rework/atmosphere.md)** · [Wildlands plan and gallery](docs/rework/wildlands.md) · [Build this version](#test-and-build-on-linux-x86-64) · [Previous Stage 5 APKs](https://github.com/BlitzBiteYT/aster-planet/releases/tag/v0.9.0-rework.5)
 
 ## First trip
 
@@ -136,6 +138,7 @@ cargo build --release --locked
 (cd target && python3 ../tests/settings.py release/libaster.so)
 (cd target && python3 ../tests/travel.py release/libaster.so)
 (cd target && python3 ../tests/wildlands.py release/libaster.so)
+(cd target && python3 ../tests/atmosphere.py release/libaster.so)
 ./build-apk.sh
 adb install -r target/apk/Aster.apk
 ```

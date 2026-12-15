@@ -17,13 +17,14 @@ void main(){
    vec3(.224,.105,.055),vec3(.79,.317,.058),vec3(.118,.79,.722),vec3(.918,.975,1.));
  vec3 base=paint[k];
  float light=max(0.,dot(n,sun));
- vec3 lit=base*(vec3(.43,.49,.61)+vec3(.87,.81,.61)*light)+vec3(.057,.053,.064);
+ vec3 lit=base*(vec3(.43,.49,.61)+directLight(sun)*.87*light)+vec3(.057,.053,.064);
  vec3 color=mix(nightLand(base,n,sun),lit,day);
  if(k==0 || k==6 || k==8)color+=vec3(.18,.15,.14)*(.19+.81*day)*max(0.,-.57*n.z-.86*n.x);
  if(k==5 || k==9 || k==10)color=base*(.93+.34*abs(n.y));
  float d=length(p);
- vec3 haze=mix(vec3(.078,.14,.24),horizonBlue,day);
- color=mix(color,haze,1.-exp(-d*(.00018+storm.z*.0028)));
+ color=aerial(color,normalize(p),d,view.z,point.y,sun);
+ vec3 haze=vec3(.68,.765,.825)*(.24+.76*day);
+ color=mix(color,haze,1.-exp(-d*storm.z*.0028));
  tint=vec4(color*(1.-storm.y*.42)+vec3(.17,.205,.29)*storm.w,1.);
  tint.rgb=spectrum(tint.rgb);
 }

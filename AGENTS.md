@@ -12,7 +12,7 @@ Use GitHub repository `BlitzBiteYT/aster-planet` as the shared project record. F
 
 ## Verification and next steps
 
-Run the locked Rust tests, release build and twelve Python EGL checks listed in README.md. Run the Python checks from target to keep generated files out of Git. The APK script runs Java gesture, journal recovery and APK packaging tests. Keep signing keys private. For an explicitly requested public build, keep APKs on android-builds. Merge the tested main commit there and pin the APK, video and checksum links in GitHub Releases to the resulting build commit. Keep binaries off main.
+Run the locked Rust tests, release build and thirteen Python EGL checks listed in README.md. Run the Python checks from target to keep generated files out of Git. The APK script runs Java gesture, journal recovery and APK packaging tests. Keep signing keys private. For an explicitly requested public build, keep APKs on android-builds. Merge the tested main commit there and pin the APK, video and checksum links in GitHub Releases to the resulting build commit. Keep binaries off main.
 
 For rework stages 0 and 1, keep docs/rework/0.9 immutable. tests/reference.py reads host-only capture metadata and writes nine views per tier. tests/bay.py checks the two opening shots. src/islands.rs and src/islands.vert build and draw the hanging islands in one batch before the vegetation altitude cutoff. Preserve the stage-1 screenshots too.
 
@@ -21,6 +21,8 @@ Stages 2 and 3 add actions 13–15 for river shortcuts. Keep src/drainage.rs, sr
 Stages 4 and 5 add android/Atlas.java, android/Journal.java, src/planet.rs, src/travel.rs and src/walk.rs. Read the [address and save contract](docs/rework/stages-4-5.md) before altering generation. Keep the GL thread and terrain workers bound to the same immutable planet. Drop old caches only on a successful swap. Walking and future plot checks must use the same roots and ground as the renderer, independent of graphics settings. Run tests/travel.py and both Java tests after changing the Atlas.
 
 Wildlands uses generator 2 for new visits. Keep android/Journal.java and src/planet.rs version support aligned. Always use the saved recipe for a known address. Preserve the generator 1 geometry and vegetation rules. The mixed woodland batches follow the original meshes in src/scatter.rs. Test both LODs and the shrub collision exception. Run tests/wildlands.py with --gallery for all eight arrival climates.
+
+Atmosphere uses action 16 for sunrise. Keep palette stream 5 independent of terrain and placement. Apply the palette once after reflections and keep the shared atmospheric lighting in src/palette.glsl aligned across passes. Run tests/atmosphere.py after clock, light or wind changes.
 
 The next priority is sustained Android testing. Use tests/phone.sh on both APKs as described in docs/rework/README.md, then run the ten-minute in-app test. Compare the beach and inland grove with the FPS overlay, then hover near 49 m over the lagoon during quality changes. Watch for black edges and record device, resolution and frame times. Profile dense grass if the grove misses 16.67 ms. The mirror includes the islands and falls on the highest reflection setting. Walking collides with trunks, rocks and lodge footprints. Mirrors exclude vegetation, lodges and wildlife. Stage 6 adds playable construction.
 

@@ -209,6 +209,8 @@ unsafe extern "system" fn Java_space_aster_Main_frame(
             e.walk.input(&mut e.cam, x, y, zoom);
             if (2..=5).contains(&reset) {
                 e.solar.select((reset - 2) as usize);
+            } else if reset == 16 {
+                e.solar.select(4); // Sunrise. Keep actions 6–15 for tour stops.
             } else if e.cam.zoom > 12. {
                 e.solar.advance(ms.min(50.) * 0.001);
             }

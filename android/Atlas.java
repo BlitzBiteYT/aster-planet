@@ -176,7 +176,7 @@ final class Atlas {
         hint("Drag sideways to turn and vertically to travel. Pinch out of walking to fly. In Photo mode tap once to restore controls.");
         section("LIGHT AND WEATHER");
         LinearLayout sun=row(body);
-        shortcut(sun,"Day",2);shortcut(sun,"Sunset",3);
+        shortcut(sun,"Sunrise",16);shortcut(sun,"Day",2);shortcut(sun,"Sunset",3);
         LinearLayout night=row(body);
         shortcut(night,"Twilight",4);shortcut(night,"Night",5);
         TextView weather=button("Sky  ·  "+options.skyName()+"  ›",()->{});

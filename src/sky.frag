@@ -17,21 +17,29 @@ void main(){
  float z=angles.y+p.y*angles.x;
  vec3 ray=normalize(vec3(p.x*angles.w+z*angles.z,p.y*angles.y-angles.x,z*angles.w-p.x*angles.z));
  if(submerged>0.){
-    color=vec4(submergedLight(ray,submerged,wind,smoothstep(-.19,.2,sun.y)),1.);
+    color=vec4(spectrum(submergedLight(ray,submerged,wind,smoothstep(-.19,.2,sun.y))),1.);
     return;
  }
  float day=smoothstep(-.20,.18,sun.y);
  float twilight=1.-smoothstep(.015,.46,abs(sun.y));
  float h=max(0.,ray.y);
  float dotSun=clamp(dot(ray,sun),0.,1.);
- vec3 horizon=mix(vec3(.091,.177,.326),horizonBlue,day);
- horizon=mix(horizon,apricot,twilight*(.56+.43*dotSun));
- vec3 zenith=mix(vec3(.009,.023,.094),vec3(.092,.461,.768),day);
- zenith=mix(zenith,vec3(.464,.305,.553),twilight*.84);
- vec3 air=mix(zenith,horizon,exp(-h*4.1));
- air+=vec3(.125,.112,.052)*pow(dotSun,8.)*day;
- air+=vec3(.379,.087,.008)*pow(dotSun,4.)*twilight;
+ vec3 horizon=horizonLight(ray,sun);
+ vec3 zenith=mix(vec3(.008,.017,.068),vec3(.055,.345,.735),day);
+ vec3 violet=mix(vec3(.31,.166,.445),vec3(.245,.276,.585),smoothstep(.1,.6,-sun.x));
+ zenith=mix(zenith,violet,twilight*.92);
+ // Rayleigh phase and a narrower forward lobe around the solar disc.
+ float mu=dot(ray,sun);
+ vec3 air=mix(zenith,horizon,exp(-h*4.75));
+ air+=vec3(.034,.077,.105)*(1.+mu*mu)*day*(1.-twilight);
+ air+=mix(vec3(.18,.147,.085),vec3(.395,.145,.044),twilight)*pow(dotSun,7.)*day;
+ air+=vec3(.155,.048,.078)*twilight*exp(-abs(h-.21)*9.);
  if(day<.98){
+ // A star-dust band projected onto the sphere, independent of camera yaw.
+ float band=dot(ray,vec3(.41,.79,-.455));
+ float dust=textureLod(ridges,ray.xz*.87+ray.y*.43,1.).r;
+ air+=vec3(.122,.119,.218)*exp(-abs(band+.12*(dust-.5))*8.)
+      *(.24+1.4*dust)*(1.-day)*smoothstep(.02,.26,h);
  // Sparse, stable star positions on the celestial sphere.
  vec2 grid=vec2(atan(ray.x,ray.z),asin(ray.y))*76.;
  vec2 cell=floor(grid);
@@ -57,7 +65,7 @@ void main(){
     float density=smoothstep(.79,.947,mass+storm.x*.72);
     float rim=smoothstep(.08,.31,bank.x-bank.y);
     vec3 base=mix(vec3(.639,.762,.877),vec3(.996,.984,.953),.38+rim*.62);
-    base=mix(base,vec3(.89,.48,.31)+rim*vec3(.11,.37,.23),twilight*.85);
+    base=mix(base,mix(violet,lowSun(sun),.29+.52*dotSun)+rim*vec3(.26,.39,.24),twilight*.93);
     base=mix(base,vec3(.12,.175,.28)+.29*bank.y,storm.y*.93);
     base*=.19+.81*day;
     air=mix(air,base,density*smoothstep(.005,.12,h));

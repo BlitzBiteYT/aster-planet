@@ -10,16 +10,26 @@ pub(super) struct Air {
     pub values: [f32; 4], // bank cover, precipitation, fog, lightning
     pub field: [f32; 4],  // world-space center, clock, signed detail (negative = auto)
 }
+// Stream 5 is reserved for appearance. Preserve the five legacy families
+// and use independent bytes for the Wildlands pigment variations.
+fn palette(body: planet::Body, version: i32) -> [f32; 4] {
+    if body == planet::HOME {
+        return [0.; 4];
+    }
+    let seed = body.seed(version, 5);
+    let family = (1 + seed % 5) as f32;
+    if version == 1 {
+        return [family, 0., 0., 0.];
+    }
+    let [_, leaf, sky, sand] = seed.to_le_bytes();
+    let signed = |v: u8| v as f32 / 127.5 - 1.;
+    [family, signed(leaf), signed(sky), signed(sand)]
+}
+
 impl Air {
     pub unsafe fn bind(self, slots: [i32; 3]) {
-        let prism = planet::read(|p| {
-            if p.body == planet::HOME {
-                0
-            } else {
-                1 + (p.body.seed(p.version, 5) % 5) as i32
-            }
-        });
-        glUniform1i(slots[2], prism);
+        let [family, leaf, sky, sand] = planet::read(|p| palette(p.body, p.version));
+        glUniform4f(slots[2], family, leaf, sky, sand);
         for (slot, [a, b, c, d]) in slots.into_iter().zip([self.values, self.field]) {
             glUniform4f(slot, a, b, c, d);
         }
@@ -94,6 +104,24 @@ unsafe extern "system" fn Java_space_aster_Main_thunder(_: Ptr, _: Ptr) -> i32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn palette_is_stable_and_varies_within_families() {
+        assert_eq!(palette(planet::HOME, 1), [0.; 4]);
+        let mut families = std::collections::HashSet::new();
+        let mut pigments = std::collections::HashSet::new();
+        for x in 1..=32 {
+            let body = planet::Body { x, y: 0, slot: 2 };
+            let legacy = (1 + body.seed(1, 5) % 5) as f32;
+            assert_eq!(palette(body, 1), [legacy, 0., 0., 0.]);
+            let colors = palette(body, 2);
+            assert_eq!(colors, palette(body, 2));
+            families.insert(colors[0] as i32);
+            assert!(colors[1..].iter().all(|v| v.abs() <= 1.));
+            pigments.insert(colors.map(f32::to_bits));
+        }
+        assert_eq!(families.len(), 5);
+        assert_eq!(pigments.len(), 32);
+    }
     #[test]
     fn calm_keeps_the_front_but_has_no_flash_or_thunder() {
         let mut weather = Weather::default();
