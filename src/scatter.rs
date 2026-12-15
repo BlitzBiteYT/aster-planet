@@ -303,8 +303,9 @@ pub(super) struct Scatter {
     offsets: [i32; BATCHES + 1],
     stream: stream::Stream,
     batches: Batches,
+    previous: Batches,
     view: i32,
-    origin: i32,
+    origin: [i32; 2],
     angles: i32,
     sun: i32,
     time: i32,
@@ -332,7 +333,7 @@ impl Scatter {
         self.sun = loc(c"sun");
         self.time = loc(c"wind");
         self.ranges = loc(c"ranges");
-        self.origin = loc(c"origin");
+        self.origin = [loc(c"origin"), loc(c"eyeGround")];
         glUniform1i(loc(c"isles"), 5);
         glUniform1i(loc(c"terrain"), 1);
         glUniform1i(loc(c"ridges"), 2);
@@ -358,7 +359,7 @@ impl Scatter {
         sun: [f32; 3],
         time: f32,
         air: Air,
-        set_origin: impl Fn(i32),
+        set_origin: impl Fn([i32; 2]),
     ) {
         let [x, y, eye, _] = view;
         let [s, c, sn, cs] = angles;
@@ -380,8 +381,37 @@ impl Scatter {
         // Motion changes visibility. Lighting and wind only need new uniforms.
         let key = (scene, eye, detail);
         let changed = self.uploaded != Some(key);
+        let compare = self
+            .uploaded
+            .is_some_and(|(v, _, _)| v.position == scene.position);
         if changed {
+            std::mem::swap(&mut self.previous, &mut self.batches);
             self.stream.collect(&scene, eye, detail, &mut self.batches);
+            // Reject whole grass instances before the vertex shader. Keep the
+            // canonical stream intact for collision and replay. Distant tufts
+            // thin over a staggered band at the end of their existing fade.
+            for i in [2, 10] {
+                self.batches[i].retain(|&[x, z, angle, b, h, _, grade, _]| {
+                    let tall = angle < 0.;
+                    if grade > 0.63
+                        || !(0.23..=840.).contains(&h)
+                        || (h < 6. && b > 0.23 + 0.11 * h)
+                    {
+                        return false;
+                    }
+                    let d2 = x * x + z * z;
+                    if tall && (h < 3. || d2 < 25.) {
+                        return false;
+                    }
+                    let range = detail.ranges[if tall { 3 } else { 2 }];
+                    let end = if detail.foliage < 3 {
+                        0.86 + 0.14 * (b * 13.71).fract()
+                    } else {
+                        1.
+                    };
+                    d2 <= (range * end).powi(2)
+                });
+            }
             self.uploaded = Some(key);
         }
         glUseProgram(self.shader);
@@ -421,7 +451,7 @@ impl Scatter {
             glBindBuffer(ARRAY, self.buffers[species + 1]);
             glVertexAttribPointer(2, 4, 0x1406, 0, 32, std::ptr::null_mut());
             glVertexAttribPointer(3, 4, 0x1406, 0, 32, 16 as Ptr);
-            if changed {
+            if changed && (!compare || *roots != self.previous[species]) {
                 glBufferData(
                     ARRAY,
                     (roots.len() * size_of::<Root>()) as isize,

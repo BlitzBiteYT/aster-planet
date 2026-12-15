@@ -1,10 +1,14 @@
-# Aster · Wildlands
+# Aster · Performance
+
+**[Download the Performance prerelease](https://github.com/BlitzBiteYT/aster-planet/releases/tag/v0.9.0-performance)** · Aster Performance installs alongside Aster and Aster Preview with separate saves. Keep your existing app to retain its discoveries.
 
 Start a fresh journey on an unexplored planet every time you launch Aster. Walk through a forest, find an open plain, then fly over the mountains to see how the landscape fits together. The game runs offline on Android 6+ (ARMv7 or ARM64) with Rust and OpenGL ES 3.0.
 
-<img src="docs/rework/wildlands/woods.png" width="49%" alt="A mixed grove under the mountains of Nimell"> <img src="docs/rework/wildlands/plains.png" width="49%" alt="Amber plains and a distant evergreen stand on Anisa">
+Choose **Atlas → Explore → Sunrise** for first light. Wind now moves through grass and tree crowns, the shoreline darkens with each wave, and Wildlands planets have more color variations.
 
-**[Wildlands plan and gallery](docs/rework/wildlands.md)** · [Build this version](#test-and-build-on-linux-x86-64) · [Previous Stage 5 APKs](https://github.com/BlitzBiteYT/aster-planet/releases/tag/v0.9.0-rework.5)
+<img src="docs/rework/atmosphere/orbit-sunrise.png" width="49%" alt="First light along the rim of Aster"> <img src="docs/rework/atmosphere/strand-sunset.png" width="49%" alt="Sunset reflected at Palm Strand">
+
+**[Performance update and measurements](docs/rework/performance.md)** · [Atmosphere gallery](docs/rework/atmosphere.md) · [Wildlands plan and gallery](docs/rework/wildlands.md) · [Build this version](#test-and-build-on-linux-x86-64) · [Previous Stage 5 APKs](https://github.com/BlitzBiteYT/aster-planet/releases/tag/v0.9.0-rework.5)
 
 ## First trip
 
@@ -28,7 +32,9 @@ Choose **Auto**, **Light**, **Balanced**, **High** or **Ultra**. Auto starts at 
 | Far | 360 m | 48 m | 13 m | 34 m |
 | Wide | 640 m | 82 m | 18 m | 51 m |
 
-Distances are outer limits. Trees simplify with distance and ground cover fades with altitude. Terrain, the river and major landmarks remain visible beyond those limits. Override resolution (55%, 70%, 85% or native), model detail, reflections, shadows and weather detail independently. Select **Preset** on any row to follow quality again. The frame limit targets 30 or 60 fps. Settings persist between sessions. **Restore defaults** resets all choices, including sound.
+Distances are outer limits. Trees simplify with distance and ground cover fades with altitude. Terrain, the river and major landmarks remain visible beyond those limits. Override resolution (55%, 70%, 85% or native), model detail, reflections, shadows and weather detail independently. Select **Preset** on any row to follow quality again. Auto responds to missed frames during fast movement. Stop for half a second and it starts restoring detail when frame times allow. For reduced resolutions, try **Upscaling → Sharp + smooth**. Linear is the default.
+
+**Frame limit** offers 60 fps, 30 fps, **30 when idle** after 1.5 seconds without input, and **Battery saver**. Menus, Photo, system power saving and elevated device temperatures can also cap rendering at 30 fps. Settings persist between sessions. **Restore defaults** resets all choices, including sound.
 
 ## Weather and sound
 
@@ -50,8 +56,14 @@ The sky, cloud shadows and overhead map sample a moving seeded cloud texture. Th
 | Drag | Rotate the planet in orbit. Near the ground, drag horizontally to turn and vertically to move. |
 | Pinch or spread | Ascend or descend between orbit and 2 m above the surface. Ascending leaves Walk. |
 | Compass or Atlas | Open the map, named views and world browser. |
-| Atlas → Explore → Photo | Hide the controls. Tap the scene once to bring them back. |
-| Tap with two fingers | Show or hide altitude, FPS and internal resolution. |
+| Atlas → Explore → Photo | Hide the controls. Hold the scene to open photo tools. Tap once to return. |
+| Tap with two fingers | Show or hide altitude, FPS, internal resolution and p95/p99 frame times. |
+
+### Taking a photo
+
+Choose **Atlas → Explore → Photo**, then press and hold anywhere in the scene. Freeze time to pause weather and wind while you frame a shot. Hold again to pick a time of day, cycle the sky or save a PNG through the Android file picker. Leaving Photo restores the previous sky and graphics settings. The chosen time of day stays in the world.
+
+**Save native PNG** captures at window resolution. **Save 2× antialiased PNG** renders at twice the width and height when supported, then downsamples to the same PNG dimensions. Aster falls back to native capture when the window is too large, the device is hot or power saving is active.
 
 ### Wild Worlds tour
 
@@ -136,15 +148,17 @@ cargo build --release --locked
 (cd target && python3 ../tests/settings.py release/libaster.so)
 (cd target && python3 ../tests/travel.py release/libaster.so)
 (cd target && python3 ../tests/wildlands.py release/libaster.so)
+(cd target && python3 ../tests/atmosphere.py release/libaster.so)
+(cd target && python3 ../tests/performance.py release/libaster.so)
 ./build-apk.sh
 adb install -r target/apk/Aster.apk
 ```
 
-The build signs with a local test key and runs tests/apk.sh. Keep target/apk/debug.p12 to install updates over a previous local build. If the previous key is unavailable, run `SIDE_BY_SIDE=1 ./build-apk.sh` to install `target/apk/Aster-preview.apk` as a separate app named Aster Preview. An update requires a matching package and certificate. For an x86_64 emulator, add the Rust target x86_64-linux-android and use `EMULATOR=1 ./build-apk.sh` to produce Aster-emulator.apk. Do not distribute the key or use it for store releases.
+Run `PERFORMANCE_PREVIEW=1 ./build-apk.sh` for the separate `space.aster.performance` package. The build signs with a local test key and runs tests/apk.sh. Keep target/apk/debug.p12 to install updates over a previous local build. If the previous key is unavailable, run `SIDE_BY_SIDE=1 ./build-apk.sh` to install `target/apk/Aster-preview.apk` as a separate app named Aster Preview. An update requires a matching package and certificate. For an x86_64 emulator, add the Rust target x86_64-linux-android and use `EMULATOR=1 ./build-apk.sh` to produce Aster-emulator.apk. Do not distribute the key or use it for store releases.
 
 ## Validation
 
-The Rust tests cover deterministic seeds, landmarks, lighting phases, mesh bounds, navigation and resolution recovery. The Java tests exercise pinch convergence and cancellation at simulated 30, 60 and 90 Hz, journal recovery, named views and generator version guards. The portrait and wide EGL tests call the native entry points, check GL errors and compare rendered pixels for orbital reset, descent, framing, light levels and reflections at both quality settings. The APK checks cover signing, alignment, the launcher and both native libraries.
+The Rust tests cover deterministic seeds, landmarks, lighting phases, mesh bounds, navigation and resolution recovery. The Java tests exercise pinch convergence and cancellation at simulated 30, 60 and 90 Hz, journal recovery, named views, generator version guards, frame timing and thermal recovery. The portrait and wide EGL tests call the native entry points, check GL errors and compare rendered pixels for orbital reset, descent, framing, light levels and reflections at both quality settings. The APK checks cover signing, alignment, the launcher and both native libraries.
 
 The presentation test holds the camera at 49 m and checks the whole frame at 85%, 70%, 55%, 65%, 75%, 85%, 95% and 100%. The landscape test walks inland twice and checks the canopy, beach rocks and moving blades.
 

@@ -24,7 +24,8 @@ fi
 compiler=(javac)
 if [[ -n "${ECJ:-}" ]]; then compiler=(java -jar "$ECJ"); fi
 mkdir "$tmp/classes" "$tmp/tests"
-"${compiler[@]}" -source 8 -target 8 -proc:none -bootclasspath "$ANDROID_JAR" -d "$tmp/tests" android/Zoom.java android/Journal.java tests/ZoomTest.java tests/JournalTest.java
+"${compiler[@]}" -source 8 -target 8 -proc:none -bootclasspath "$ANDROID_JAR" -d "$tmp/tests" android/Zoom.java android/Journal.java android/Pacing.java android/FrameStats.java tests/PacingTest.java tests/ZoomTest.java tests/JournalTest.java
+java -ea -cp "$tmp/tests" space.aster.PacingTest
 java -ea -cp "$tmp/tests" space.aster.ZoomTest
 java -ea -cp "$tmp/tests" space.aster.JournalTest "$tmp/saves"
 "${compiler[@]}" -source 8 -target 8 -proc:none -bootclasspath "$ANDROID_JAR:$BT/core-lambda-stubs.jar" -d "$tmp/classes" android/*.java
@@ -36,7 +37,14 @@ python3 tools/ambience.py "$tmp/assets"
 manifest=android/AndroidManifest.xml
 apk="$dir/Aster.apk"
 if [[ "${EMULATOR:-0}" == 1 ]]; then apk="$dir/Aster-emulator.apk"; fi
-if [[ "${SIDE_BY_SIDE:-0}" == 1 ]]; then
+if [[ "${PERFORMANCE_PREVIEW:-0}" == 1 ]]; then
+ # Independent test certificate. Leave both existing installations intact.
+ manifest="$tmp/AndroidManifest.xml"
+ sed -e 's/package="space.aster"/package="space.aster.performance"/' \
+     -e 's/android:name=".Main"/android:name="space.aster.Main"/' \
+     -e 's/android:label="Aster"/android:label="Aster Performance"/' android/AndroidManifest.xml > "$manifest"
+ apk="$dir/Aster-Performance.apk"
+elif [[ "${SIDE_BY_SIDE:-0}" == 1 ]]; then
  # Keep the Activity and JNI class names while installing under a distinct ID.
  manifest="$tmp/AndroidManifest.xml"
  sed -e 's/package="space.aster"/package="space.aster.preview"/' \

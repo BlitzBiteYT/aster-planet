@@ -57,7 +57,7 @@ vec3 woodlandSoil(vec3 base,float cover,float h,float slope,vec3 zone){
 vec3 nightLand(vec3 base,vec3 n,vec3 sun){
  float light=max(0.,dot(n,-sun));
  return vec3(.019,.041,.097)+base*vec3(.098,.194,.32)*(.38+light)
-       +vec3(.054,.114,.175)*light*light;
+       +vec3(.077,.145,.216)*light*light;
 }
 
 // An immersed ray is extinguished by water before it reaches distant terrain.
@@ -73,15 +73,51 @@ vec3 submergedLight(vec3 ray,float depth,float clock,float day){
 
 // Keep highlights and value contrast, recolour the dominant pigments of
 // other bodies. Use the same transform from the globe down to individual leaves.
-uniform int prism;
+// x = family, yzw = foliage, air/water and mineral variation.
+uniform highp vec4 prism;
 vec3 spectrum(vec3 c){
- if(prism==0)return c;
+ int family=int(prism.x);
+ if(family==0)return c;
  float leaf=max(0.,c.g-max(c.r,c.b));
  float sky=max(0.,c.b-c.r);
  float warm=max(0.,c.r-c.b);
- if(prism==1)return c+leaf*vec3(1.04,-.61,.67)+sky*vec3(.56,-.18,.04);
- if(prism==2)return c+leaf*vec3(.04,-.14,.99)+sky*vec3(-.09,.20,-.18)+warm*vec3(0.,-.18,.41);
- if(prism==3)return c+leaf*vec3(1.22,-.29,-.11)+sky*vec3(.73,-.08,-.27);
- if(prism==4)return c+leaf*vec3(.68,-.42,1.12)+sky*vec3(.11,.07,-.13)+warm*vec3(-.32,-.14,.65);
+ // Compute masks before recolouring so snow, foam and specular whites
+ // remain neutral. The mirror is transformed once, at the water surface.
+ c+=leaf*prism.y*vec3(.39,.09,-.32)
+   +sky*prism.z*vec3(.24,-.16,.065)
+   +warm*prism.w*vec3(-.09,.23,.32);
+ if(family==1)return c+leaf*vec3(1.04,-.61,.67)+sky*vec3(.56,-.18,.04);
+ if(family==2)return c+leaf*vec3(.04,-.14,.99)+sky*vec3(-.09,.20,-.18)+warm*vec3(0.,-.18,.41);
+ if(family==3)return c+leaf*vec3(1.22,-.29,-.11)+sky*vec3(.73,-.08,-.27);
+ if(family==4)return c+leaf*vec3(.68,-.42,1.12)+sky*vec3(.11,.07,-.13)+warm*vec3(-.32,-.14,.65);
  return c+leaf*vec3(.79,-.11,.34)+sky*vec3(.30,-.31,0.)+warm*vec3(.03,-.28,.08);
+}
+
+// The sun travels through positive X at sunset and negative X at dawn.
+// A cooler dawn and a copper sunset share the same six-minute clock.
+vec3 lowSun(vec3 light){
+ return mix(vec3(1.,.47,.19),vec3(1.,.63,.49),smoothstep(.1,.6,-light.x));
+}
+vec3 directLight(vec3 light){
+ return mix(lowSun(light)*vec3(1.16,1.13,1.18),vec3(1.,.94,.79),
+            smoothstep(.035,.56,light.y));
+}
+vec3 horizonLight(vec3 ray,vec3 light){
+ float day=smoothstep(-.20,.18,light.y);
+ float twilight=1.-smoothstep(.015,.44,abs(light.y));
+ float forward=max(dot(ray,light),0.);
+ vec3 sky=mix(vec3(.064,.128,.256),horizonBlue,day);
+ vec3 belt=mix(vec3(.65,.415,.59),lowSun(light),.24+.76*forward);
+ return mix(sky,belt,twilight*.92)+twilight*vec3(.21,.122,.048)*forward*forward;
+}
+// Approximate integrated density along the sightline with an exponential
+// scale height. Short wavelengths scatter out first. Fade to the same thin
+// vertical air column as the regional map during the orthographic handover.
+vec3 aerial(vec3 surface,vec3 ray,float distanceM,float eye,float height,vec3 light){
+ float low=1.-smoothstep(.02,.53,light.y);
+ float density=exp(-max(0.,eye+height)*.00026);
+ float path=max(0.,distanceM-max(eye,0.))*(.000068+.000222*low)*density;
+ float column=.055*smoothstep(400.,10500.,eye);
+ vec3 transmission=exp(-vec3(.77,1.,1.26)*(path+column));
+ return mix(horizonLight(ray,light),surface,transmission);
 }

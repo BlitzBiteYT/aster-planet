@@ -102,6 +102,14 @@ vec3 elevation(vec2 uv){
  return elevationAndSlope(uv,unused);
 }
 
+// In the landing atlas the CPU knows the same surface height already.
+// Keep the full shader path for water channels, mixed grids and dive probes.
+uniform float eyeGround;
+float cameraSurface(){
+ if(eyeGround>=0.)return eyeGround;
+ return elevation(origin.xy).z;
+}
+
 // Same perspective and square-root depth as the ground below 7300 m.
 vec4 projectLocal(vec3 p){
  float z=dot(p.xz,angles.zw);

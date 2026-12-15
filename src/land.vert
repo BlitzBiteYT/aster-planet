@@ -2,6 +2,7 @@ uniform vec4 storm,front;
 uniform highp sampler2D cloudsTex;
 uniform vec4 passInfo;
 uniform int shadows;
+uniform float firstCell;
 out float shade;
 out vec3 terrainSlope;
 out vec3 climate;
@@ -9,7 +10,7 @@ void main(){
  int stride=int(view.w)+1;
  int layer=gl_VertexID/(stride*stride);
  vec2 node=vec2(gl_VertexID%stride,(gl_VertexID/stride)%stride)-view.w*.5;
- float cell=4.8828125*exp2(float(layer));
+ float cell=firstCell*exp2(float(layer));
  // The local height atlas is sampled at texel centres. Keep the lattice
  // fixed in world space when yaw, field of view or altitude changes.
  vec2 center=((origin.xy-.5)/origin.zw-9.765625)/cell;
@@ -22,13 +23,15 @@ void main(){
  float eye=view.z, down=angles.x, forward=angles.y;
  float x=dot(offset,vec2(angles.w,-angles.z));
  float z=dot(offset,angles.zw);
- // Whole rows behind the view need no height or shadow fetches. Leave a
- // four-cell margin so partially visible triangles always have full data.
- if(forward>abs(down)*view.y && z < -4.*cell){
+ // For a visible vertex z >= depth*(forward - abs(down)*view.y).
+ // This bounds both sides of the frustum without a height fetch. Keep
+ // four cells of guard band for triangles that touch a stitched edge.
+ float edge=forward-abs(down)*view.y;
+ if(edge>0. && eye<7300. && z+4.*cell < max(0.,abs(x)-4.*cell)*edge/view.x){
    gl_Position=vec4(x/view.x,z*down/view.y,z*forward,z*forward);
    return;
  }
- float camera=max(0.,elevation(origin.xy).z);
+ float camera=max(0.,cameraSurface());
  tex=groundUV(offset);
  vec2 uv=tex;
  if(uv.y<0.||uv.y>1.){uv.y=1.-abs(1.-abs(uv.y));uv.x+=.5;}

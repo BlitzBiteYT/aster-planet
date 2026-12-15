@@ -4,7 +4,22 @@ Aster is an offline planet explorer for Android. The goal is to pick a place fro
 
 [Stage 1 APKs and install notes](https://github.com/BlitzBiteYT/aster-planet/releases/tag/v0.9.0-rework.1) · [0.9 Weather and Sky](https://github.com/BlitzBiteYT/aster-planet/releases/tag/v0.9.0) · [Engine history](PLAN.md) · [Contributor handoff](AGENTS.md)
 
-## Current source · Wildlands
+## Current source · Performance
+
+[Seven stages, measurements and field checks](docs/rework/performance.md)
+
+- Compare the same route on ARM hardware before tuning Auto thresholds or changing render distances.
+- Check idle recovery, sustained heat, transitions along the shore and the Android Photo save flow.
+- Revisit the three low-contrast off-tour views identified by the seeded survey.
+
+## Atmosphere
+
+[Lighting, materials and native captures](docs/rework/atmosphere.md)
+
+- Compare sunrise and sunset from the same saved view. Check the transition from the orbital rim to ground haze.
+- Profile storm gusts in dense woodland and shoreline detail on ARM hardware.
+
+## Wildlands
 
 [Environment plan and native gallery](docs/rework/wildlands.md)
 

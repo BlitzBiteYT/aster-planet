@@ -28,6 +28,30 @@ float facets(vec2 v){
  float side=step(1.,f.x+f.y);
  return fract(dot(cell,vec2(.613,.347))+side*.281)-.5;
 }
+// The same moving waterline drives swash and wet sand. Use metres of
+// elevation for the tide and metres per pixel for the material detail.
+float tide(float clock,vec4 waves,vec4 stone){
+ return .065*sin(6.2831853*clock*121.+stone.r*15.+waves.r*2.)+.056*(waves.g-.5);
+}
+vec3 groundDetail(vec3 base,float height,float slope,float beach,float footprint,
+                  float pixelHeight,vec4 stone,vec4 grain,vec2 m){
+ if(footprint>=.52 && slope<=.106 && beach==0.)return base;
+ float close=1.-smoothstep(.085,.52,footprint);
+ float fine=1.-smoothstep(.014,.073,footprint);
+ float rock=smoothstep(.106,.28,slope);
+ // Broken mineral strata follow the contour, with erosion at two scales.
+ float layer=height*.037+stone.g*.61+stone.r*.33;
+ float strata=smoothstep(.21,.38,fract(layer))*(1.-smoothstep(.69,.91,fract(layer)));
+ float visible=1.-smoothstep(3.,14.,pixelHeight);
+ base*=1.+rock*visible*(.18*(strata-.5)+.28*(stone.r-.43));
+ base*=1.+close*(.073*facets(m*.54)+.075*fine*(grain.r-.44));
+ // Scattered dark mineral grains with a sunlit edge, confined to dry land.
+ float grit=smoothstep(.68,.82,grain.r+.18*(grain.g-.5));
+ base+=fine*grit*.56*(vec3(.16,.13,.095)*grain.b-base*.39);
+ if(beach==0.)return base;
+ float wet=beach*(1.-smoothstep(.012,.18,height+tide(wind,grain,stone)));
+ return mix(base,base*vec3(.81,.79,.81)+vec3(.019,.027,.048),wet);
+}
 void main(){
  float height=biome.x;
  // passInfo.z is +1 for the mirrored mesh, -1 on the reduced surface.
@@ -53,8 +77,11 @@ void main(){
  float island=terrainSlope.z;
  // Broad faces read as a single color rather than a field of flecks.
  float normalLod=clamp(log2(max(1.,d/4000.)),1.15,2.25);
- vec2 grad=(textureLod(isles,m/20000.+.5,normalLod).ba*255.-128.)/80.;
- vec2 slopeXZ=mix(terrainSlope.xy,tan(grad),island);
+ vec2 slopeXZ=terrainSlope.xy;
+ if(island>0.){
+    vec2 grad=(textureLod(isles,m/20000.+.5,normalLod).ba*255.-128.)/80.;
+    slopeXZ=mix(slopeXZ,tan(grad),island);
+ }
  vec3 broad=normalize(vec3(slopeXZ.x,1.,slopeXZ.y));
  // The cross product spans the actual triangle in east/up/north metres.
  // Use unmirrored elevation in both passes. Derivatives must run before discard.
@@ -63,10 +90,7 @@ void main(){
  face*=sign(face.y)*inversesqrt(max(dot(face,face),1.e-18));
  float facet=smoothstep(.008,.09,1.-broad.y)*(1.-smoothstep(3000.,7500.,d));
  vec3 n=normalize(mix(broad,face,.94*facet));
- vec3 sunlight=mix(vec3(1.,.91,.75),vec3(1.,.615,.31),low);
- vec3 mist=mix(vec3(.09,.173,.304),horizonBlue,day);
- mist=mix(mist,apricot,glow*.52);
-
+ vec3 sunlight=directLight(sun);
  vec3 surface;
  if(view.z<0.){
     float light=exp(.072*view.z);
@@ -74,7 +98,7 @@ void main(){
     vec3 bed=mix(slate,sand,.32+.45*breaks.r);
     vec3 immersed=submergedLight(ray,-view.z,wind,day);
     bed*=vec3(.22,.71,.69)*light*(.55+.48*max(0.,dot(n,sun)));
-    color=vec4(mix(immersed,bed,transmission),1.);
+    color=vec4(spectrum(mix(immersed,bed,transmission)),1.);
     return;
  }
  if(mirror && stream>.5)discard;
@@ -84,7 +108,8 @@ void main(){
     vec2 w=textureLod(ridges,rippleUV*vec2(.7,2.)+vec2(t,-t*.4),max(0.,log2(d*.018))).ba-.502;
     vec2 rip=w+.65*(breaks.ba-.502);
     float bottom=exp(min(0.,height*.061));
-    float fresnel=pow(1.-abs(ray.y),3.);
+    float grazing=1.-abs(ray.y);
+    float fresnel=grazing*grazing*grazing;
     vec3 sea=coast(height);
     // A turquoise shelf remains visible through the low-angle reflection.
     sea+=vec3(.08,.079,.08)*bottom*bottom;
@@ -92,11 +117,11 @@ void main(){
     vec3 normal=normalize(vec3(rip.x*.12,1.,rip.y*.21));
     vec3 reflected=reflect(ray,normal);
     float alignment=max(0.,dot(reflected,sun));
-    vec3 sky=mix(mist,vec3(.082,.42,.634)*day,smoothstep(0.,.53,reflected.y));
+    vec3 sky=mix(horizonLight(reflected,sun),vec3(.082,.42,.634)*day,smoothstep(0.,.53,reflected.y));
     vec3 nightSea=vec3(.012,.054,.149)+vec3(.028,.121,.16)*bottom;
     sea=mix(mix(nightSea,sea,day),sky,.055+.138*fresnel);
-    vec3 evening=mix(vec3(.275,.268,.444),apricot,.09+.58*pow(alignment,6.));
-    sea=mix(sea,evening,glow*day*.91);
+    vec3 evening=mix(vec3(.265,.217,.421),lowSun(sun),.09+.58*pow(alignment,6.));
+    sea=mix(sea,evening,glow*day*.94);
     sea+=vec3(.60,.86,1.)*(1.-day)*pow(max(0.,dot(reflected,-sun)),230.);
     if(passInfo.w>0.){
        vec2 uv=gl_FragCoord.xy/passInfo.xy;
@@ -107,13 +132,18 @@ void main(){
     }
     sea+=sunlight*day*(.22*pow(alignment,55.)+1.7*pow(alignment,1250.)*(1.-.85*smoothstep(300.,4200.,view.z)));
     sea+=vec3(.78,.91,1.)*day*smoothstep(.161,.32,rip.y)*(.52+.38*fresnel);
-    float wave=height+min(6.,pixelHeight)*2.2*(breaks.g-.5)+.034*sin(1100.*wind+stone.r*18.)+.09*breaks.g;
+    float wave=height+tide(wind,breaks,stone)+min(6.,pixelHeight)*2.2*(breaks.g-.5);
     float fringe=max(.024,min(7.,pixelHeight*1.45));
     float foam=1.-smoothstep(fringe*.15,fringe*1.6,abs(wave+.065));
-    foam+=.35*(1.-smoothstep(0.,fringe,abs(wave+.145)));
+    float lace=smoothstep(.32,.68,breaks.r+.21*breaks.g);
+    foam+=.62*lace*(1.-smoothstep(0.,fringe*1.85,abs(wave+.21)));
+    foam*=.66+.34*lace;
     // A broken line of froth touches the wet sand as the outer ring recedes.
     foam+=.58*(1.-smoothstep(.0,fringe*.7,-height))*(.23+breaks.g);
     sea+=vec3(.059,.144,.115)*facets(m*.242)*day*(1.-smoothstep(.25,1.95,footprint));
+    // Submerged sandbars seen through the shallow shelf.
+    float shelf=bottom*(1.-fresnel)*(1.-smoothstep(.18,1.4,footprint));
+    sea+=shelf*day*vec3(.21,.16,.085)*smoothstep(.41,.73,breaks.r+.15*w.x);
     // The incoming current softens the regular ocean surf at the estuary.
     float mouth=1.-smoothstep(34.,140.,length(m-vec2(channel.x,1450.)));
     foam*=1.-.76*mouth;
@@ -129,14 +159,16 @@ void main(){
         float fleck=facets(m*.043)+.55*facets(m*.21);
         base*=1.+island*(.22*(stone.r-.45)+.098*fleck*(1.-smoothstep(2.,16.,footprint)));
     }
-    base*=1.+.072*facets(m*.54)*beach*(1.-smoothstep(.08,.52,footprint));
+    base=groundDetail(base,height,slope,beach,footprint,pixelHeight,stone,breaks,m);
     float diffuse=dot(n,sun);
     float direct=(.25*smoothstep(-.036,.088,diffuse)+.19*smoothstep(.46,.68,diffuse)+.56*max(0.,diffuse))*shade;
     vec3 shadow=mix(vec3(.25,.30,.44),vec3(.255,.344,.464),n.y);
+    shadow=mix(shadow,vec3(.31,.245,.42),glow);
     vec3 lit=base*(shadow+sunlight*direct*1.035)+vec3(.034,.044,.064);
-    float rim=pow(clamp(1.-dot(n,-ray),0.,1.),3.)*smoothstep(-.04,.55,diffuse);
+    float facing=dot(n,-ray);
+    float rim=pow(clamp(1.-facing,0.,1.),3.)*smoothstep(-.04,.55,diffuse);
     lit+=vec3(.87,.99,.68)*rim*(.091+.52*low)*shade*(1.-beach);
-    float edge=pow(clamp(1.-abs(dot(n,-ray)),0.,1.),6.);
+    float edge=pow(clamp(1.-abs(facing),0.,1.),6.);
     lit+=edge*(1.-beach)*vec3(1.,.966,.66)*low*smoothstep(-.09,.14,diffuse)*shade*.55;
     lit=min(lit,vec3(.78))+.22*(1.-exp(-max(vec3(0.),lit-.78)*3.8));
     surface=mix(nightLand(base,n,sun),lit,day);
@@ -159,10 +191,7 @@ void main(){
     riverLight=mix(riverLight,apricot,.25*glow);
     surface=mix(surface,riverLight,stream);
  }
- float fog=1.-exp(-max(0.,d-view.z)*(.000083+.000243*low));
- fog*=1.-smoothstep(1100.,11000.,view.z);
- surface=mix(surface,mist,fog);
- surface+=vec3(1.,.52,.15)*glow*pow(max(0.,dot(ray,sun)),14.)*.28*fog;
+ surface=aerial(surface,ray,d,view.z,height,sun);
  if(view.z>1600.){
     float cover=storm.x;
     if(front.w<0.) cover=.66-.34*cos(front.z*.06981317-dot(m,vec2(.00034,.00016)));

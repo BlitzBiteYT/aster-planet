@@ -425,6 +425,9 @@ pub(super) struct Stream {
     pending: HashSet<Key>,
     worker: Option<Worker>,
     started: bool,
+    previous: Option<[f32; 2]>,
+    retained: HashSet<Key>,
+    speculative: Vec<(f32, Key)>,
 }
 impl Stream {
     #[cfg(test)]
@@ -447,7 +450,13 @@ impl Stream {
         }
         let [x, z] = view.position;
         let [sn, cs] = view.direction;
-        let mut retained = HashSet::new();
+        self.retained.clear();
+        self.speculative.clear();
+        let [last_x, last_z] = self.previous.replace([x, z]).unwrap_or([x, z]);
+        // Lead by up to one chunk. Discard velocity on teleports/seam crossings.
+        let velocity = [x - last_x, z - last_z];
+        let moving = velocity[0].hypot(velocity[1]) < 64.;
+        let mut active_bytes = 0;
         for layer in 0..4 {
             let radius = detail.ranges[layer];
             let margin = if layer == 0 && planet::read(|p| p.version >= 2) {
@@ -458,20 +467,42 @@ impl Stream {
             if eye >= [215., 36., 12., 12.][layer] {
                 continue;
             }
+            let side = SIDE as f32 * spacing(layer);
+            let regular =
+                x.abs() + radius + 2. * side < 10000. && z.abs() + radius + 2. * side < 10000.;
+            let lead = |v: f32| {
+                if moving {
+                    (v * 12.).clamp(-side, side)
+                } else {
+                    0.
+                }
+            };
             for (key, outer) in nearby(layer, x, z, radius, true) {
-                retained.insert(key);
-                if outer {
-                    if let Some(worker) = &self.worker {
-                        if !self.cache.contains_key(&key)
-                            && !self.pending.contains(&key)
-                            && worker.jobs.try_send(key).is_ok()
-                        {
-                            self.pending.insert(key);
-                        }
-                    }
+                let dx = (key.1 as f32 + 0.5) * side - x;
+                let dz = (key.2 as f32 + 0.5) * side - z;
+                // Circumscribed disk plus the per-species root margin.
+                // Outside the regular landing lattice keep spherical culling.
+                let guard = side * 0.71;
+                let depth = dx * sn + dz * cs;
+                let hidden = regular
+                    && (dx * dx + dz * dz > (radius + guard).powi(2)
+                        || depth < -margin - guard
+                        || (dx * cs - dz * sn).abs()
+                            > view.half_width * depth.max(0.)
+                                + (margin + guard) * (1. + view.half_width));
+                if outer || hidden {
+                    let priority = if regular {
+                        ((dx - lead(velocity[0])).hypot(dz - lead(velocity[1])) - 0.22 * depth)
+                            / radius
+                    } else {
+                        1.
+                    };
+                    self.speculative.push((priority, key));
                     continue;
                 }
+                self.retained.insert(key);
                 let chunk = self.cache.entry(key).or_insert_with(|| generate(key));
+                active_bytes += chunk.capacity() * size_of::<Root>();
                 for &root in chunk.iter() {
                     let mut p = root;
                     let [dx, dz] = offset(x, z, p[0], p[1], view.east_scale);
@@ -511,7 +542,31 @@ impl Stream {
                 }
             }
         }
-        self.cache.retain(|k, _| retained.contains(k));
+        // Keep visible chunks unconditionally. Budget the surrounding apron
+        // including pending jobs. Worker channels are bounded independently.
+        self.speculative
+            .sort_unstable_by(|a, b| a.0.total_cmp(&b.0));
+        let mut remaining = (4usize * 1024 * 1024).saturating_sub(active_bytes);
+        let mut jobs = 0;
+        for &(_, key) in &self.speculative {
+            let reserve = self.cache.get(&key).map_or(256, Vec::capacity) * size_of::<Root>();
+            if reserve > remaining {
+                continue;
+            }
+            remaining -= reserve;
+            self.retained.insert(key);
+            if let Some(worker) = &self.worker {
+                if jobs < 16
+                    && !self.cache.contains_key(&key)
+                    && !self.pending.contains(&key)
+                    && worker.jobs.try_send(key).is_ok()
+                {
+                    self.pending.insert(key);
+                    jobs += 1;
+                }
+            }
+        }
+        self.cache.retain(|key, _| self.retained.contains(key));
     }
 }
 

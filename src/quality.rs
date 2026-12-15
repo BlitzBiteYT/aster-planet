@@ -138,3 +138,116 @@ mod tests {
         assert!(Settings::default().resolve(100, 1920, 1080).resolution < 70);
     }
 }
+
+// The long frame budget tracks sustained load. This shorter window reacts
+// to missed deadlines during motion without penalizing a single upload.
+#[derive(Default)]
+pub(crate) struct Motion {
+    still: f32,
+    elapsed: f32,
+    samples: u32,
+    missed: u32,
+    peak: f32,
+    pressure: i32,
+    extra: i32,
+    hold: f32,
+}
+impl Motion {
+    pub fn tick(&mut self, ms: f32, delta: [f32; 3], slow: bool, budget: i32) {
+        if !(0.0..=250.).contains(&ms) || ms == 0. {
+            return;
+        }
+        let [x, y, z] = delta;
+        let velocity = (x.abs() + y.abs() + (z - 1.).abs()) * 1000. / ms;
+        self.still = if velocity > 0.015 {
+            0.
+        } else {
+            self.still + ms
+        };
+        self.peak = self.peak.max(velocity);
+        self.elapsed += ms;
+        self.hold = (self.hold - ms).max(0.);
+        self.samples += 1;
+        let target = if slow { 33.333 } else { 16.667 };
+        self.missed += (ms > 1.21 * target) as u32;
+        if self.elapsed < 250. {
+            return;
+        }
+        if self.missed * 4 >= self.samples {
+            if self.extra > 0 {
+                self.extra = (self.extra - 8).max(0);
+                self.hold = 2000.;
+            }
+            if self.peak > 0.12 {
+                self.pressure = (self.pressure + if self.peak > 0.85 { 10 } else { 5 }).min(25);
+            }
+        } else if self.missed == 0 && self.elapsed / self.samples as f32 <= target * 1.025 {
+            if self.still >= 500. {
+                if self.pressure > 0 {
+                    self.pressure = (self.pressure - 5).max(0);
+                } else if budget == 100 && self.hold == 0. {
+                    self.extra = (self.extra + 4).min(35);
+                }
+            } else {
+                self.pressure = (self.pressure - 2).max(0);
+            }
+        }
+        if self.still < 500. || budget < 100 {
+            self.extra = (self.extra - 5).max(0);
+        }
+        self.elapsed = 0.;
+        self.peak = 0.;
+        self.samples = 0;
+        self.missed = 0;
+    }
+    pub fn quality(&self, settings: Settings, budget: i32, w: i32, h: i32, heat: i32) -> Quality {
+        if settings.preset != 0 {
+            return settings.resolve(budget, w, h);
+        }
+        // Drop mirror and secondary cloud detail before losing more pixels.
+        let load = self.pressure + heat;
+        let mut q = settings.resolve((budget - load * 2).max(55), w, h);
+        if settings.resolution == 0 {
+            let cap = (850_000. / (w.max(1) as f32 * h.max(1) as f32))
+                .sqrt()
+                .min(1.);
+            let extra = if heat == 0 && budget == 100 {
+                self.extra
+            } else {
+                0
+            };
+            let scale = (budget - (load - 10).max(0) + extra).max(55);
+            q.resolution = ((cap * scale as f32).round() as i32).clamp(1, 100);
+        }
+        q
+    }
+}
+
+#[cfg(test)]
+mod motion_tests {
+    use super::*;
+    #[test]
+    fn pressure_then_rest_and_manual_choices() {
+        let mut m = Motion::default();
+        let auto = Settings::default();
+        let quality = |m: &Motion| m.quality(auto, 100, 2400, 1080, 0);
+        let start = quality(&m);
+        for _ in 0..24 {
+            m.tick(32., [0.1, 0., 1.], false, 100);
+        }
+        assert!(quality(&m).resolution < start.resolution && !quality(&m).clouds);
+        for _ in 0..250 {
+            m.tick(16.67, [0., 0., 1.], false, 100);
+        }
+        assert!(quality(&m).resolution > start.resolution);
+        let hot = m.quality(auto, 100, 2400, 1080, 25);
+        assert!(hot.resolution < start.resolution && hot.reflections == 2);
+        let fixed = Settings {
+            resolution: 4,
+            reflections: 3,
+            ..auto
+        };
+        let q = m.quality(fixed, 55, 2400, 1080, 25);
+        assert_eq!((q.resolution, q.reflections), (100, 3));
+    }
+}

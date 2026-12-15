@@ -147,7 +147,7 @@ pub(in crate::render::surface) struct Islands {
     shader: u32,
     view: i32,
     angles: i32,
-    origin: i32,
+    origin: [i32; 2],
     sun: i32,
     air: [i32; 3],
 }
@@ -168,7 +168,7 @@ impl Islands {
         self.wind = loc(c"wind");
         self.mirror = loc(c"mirrorSign");
         self.angles = loc(c"angles");
-        self.origin = loc(c"origin");
+        self.origin = [loc(c"origin"), loc(c"eyeGround")];
         self.sun = loc(c"sun");
         glUniform1i(loc(c"isles"), 5);
         glUniform1i(loc(c"terrain"), 1);
@@ -209,7 +209,7 @@ impl Islands {
         air: Air,
         time: f32,
         pass: Pass,
-        set_origin: impl Fn(i32),
+        set_origin: impl Fn([i32; 2]),
     ) {
         if !visible(cam, view[2], angles) {
             return;

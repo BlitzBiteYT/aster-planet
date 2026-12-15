@@ -145,7 +145,7 @@ impl Default for Solar {
 }
 impl Solar {
     pub fn select(&mut self, index: usize) {
-        self.phase = [0., 0.195, 0.278, 0.5][index % 4];
+        self.phase = [0., 0.195, 0.278, 0.5, 0.785][index % 5];
     }
     pub fn advance(&mut self, seconds: f32) {
         self.phase = (self.phase + seconds / 360.).rem_euclid(1.);

@@ -64,6 +64,10 @@ struct Engine {
     surface: surface::Surface,
     cam: Camera,
     budget: Budget,
+    motion: quality::Motion,
+    heat: i32,
+    paced: bool,
+    photo: i32,
     settings: quality::Settings,
     weather: weather::Weather,
     air: [i32; 3],
@@ -156,7 +160,13 @@ unsafe extern "system" fn Java_space_aster_Main_frame(
         } else {
             reset
         };
-        e.budget.tick_target(ms, e.settings.slow);
+        let slow = e.settings.slow || e.paced;
+        let capture = e.photo & 12 != 0;
+        if e.photo == 0 {
+            e.budget.tick_target(ms, slow);
+            e.motion.tick(ms, [x, y, zoom], slow, e.budget.percent);
+        }
+        let ms = if e.photo & 2 != 0 || capture { 0. } else { ms };
         if matches!(reset, 1 | 6..=15) {
             e.walk.active = false;
             e.dive = 0.;
@@ -209,12 +219,28 @@ unsafe extern "system" fn Java_space_aster_Main_frame(
             e.walk.input(&mut e.cam, x, y, zoom);
             if (2..=5).contains(&reset) {
                 e.solar.select((reset - 2) as usize);
+            } else if reset == 16 {
+                e.solar.select(4); // Sunrise. Keep actions 6–15 for tour stops.
             } else if e.cam.zoom > 12. {
                 e.solar.advance(ms.min(50.) * 0.001);
             }
             e.time = (e.time + ms.min(50.) * 0.000002) % 1.;
         }
-        let quality = e.settings.resolve(e.budget.percent, w, h);
+        // A temporary quality snapshot leaves the gameplay preset and
+        // controller intact. Explicit switches still win in the preview.
+        let mut quality = e.motion.quality(e.settings, e.budget.percent, w, h, e.heat);
+        if e.photo != 0 && (capture || e.heat == 0) {
+            let mut settings = e.settings;
+            settings.preset = 4;
+            quality = settings.resolve(100, w, h);
+            if capture {
+                quality.resolution = if e.photo & 8 != 0 && e.heat == 0 {
+                    200
+                } else {
+                    100
+                };
+            }
+        }
         let mut air = e
             .weather
             .tick(&e.cam, ms, reset, if quality.clouds { 100 } else { 55 });
@@ -223,7 +249,9 @@ unsafe extern "system" fn Java_space_aster_Main_frame(
             e.weather.thunder = false;
         }
         e.rain = air.values[1];
-        let target = e.display.begin(w, h, quality.resolution);
+        let mut still = display::Display::default();
+        let display = if capture { &mut still } else { &mut e.display };
+        let target = display.begin(w, h, quality.resolution);
         let (w, h) = (target.w, target.h);
         glViewport(0, 0, w, h);
         surface::background();
@@ -241,7 +269,11 @@ unsafe extern "system" fn Java_space_aster_Main_frame(
             e.surface
                 .draw(&e.cam, &target, quality, e.time, sun, air, e.dive);
         }
-        e.display.present(&target)
+        let result = display.present(&target);
+        if capture {
+            still.free_targets();
+        }
+        result
     })
 }
 
@@ -302,6 +334,31 @@ unsafe extern "C" fn aster_probe(
 }
 
 #[no_mangle]
+unsafe extern "system" fn Java_space_aster_Main_upscale(_: Ptr, _: Ptr, enabled: i32) {
+    STATE.with_borrow_mut(|e| e.display.filter(enabled != 0));
+}
+
+// Low bits select live or frozen preview. High bits request one native
+// or supersampled exposure. Android supplies the state each draw.
+#[no_mangle]
+extern "system" fn Java_space_aster_Main_photoMode(_: Ptr, _: Ptr, flags: i32) {
+    STATE.with_borrow_mut(|e| e.photo = flags & 15);
+}
+
+#[no_mangle]
+extern "system" fn Java_space_aster_Main_pacing(_: Ptr, _: Ptr, heat: i32, slow: i32) {
+    STATE.with_borrow_mut(|e| {
+        if e.paced != (slow != 0) {
+            e.paced = slow != 0;
+            e.budget.count = 0;
+            e.budget.total = 0.;
+            e.motion = Default::default();
+        }
+        e.heat = heat.clamp(0, 25);
+    });
+}
+
+#[no_mangle]
 unsafe extern "system" fn Java_space_aster_Main_configure(
     _: Ptr,
     _: Ptr,
@@ -330,6 +387,7 @@ unsafe extern "system" fn Java_space_aster_Main_configure(
         };
         if next.slow != e.settings.slow || next.preset != e.settings.preset {
             e.budget = Budget::default();
+            e.motion = Default::default();
         }
         e.settings = next;
         let mode = weather.clamp(0, 6);

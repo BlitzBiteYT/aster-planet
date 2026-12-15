@@ -131,6 +131,7 @@ fn solar_cycle() {
         (1, 0.02..0.35),
         (2, -0.18..0.),
         (3, -1.1..-0.2),
+        (4, 0.02..0.15),
     ] {
         clock.select(index);
         let s = clock.sun();

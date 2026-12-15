@@ -29,13 +29,14 @@ pub(super) struct Surface {
     sky_air: [i32; 3],
     mirror: mirror::Mirror,
     pass: i32,
+    first_cell: i32,
     land_sun: i32,
     sky_sun: i32,
     scatter: scatter::Scatter,
     sky: u32,
     buffers: [u32; 2],
     view: i32,
-    origin: i32,
+    origin: [i32; 2],
     angles: i32,
     morph: i32,
     sky_view: i32,
@@ -48,6 +49,7 @@ pub(super) struct Surface {
 pub(super) use scatter::stream::Walk;
 impl Surface {
     pub(super) fn clear_world(&mut self) {
+        self.mirror.reset();
         self.scatter.clear_world();
     }
 
@@ -82,10 +84,11 @@ impl Surface {
         self.rain_air = Air::slots(self.rain);
         self.rain_size = loc(self.rain, c"sky");
         self.pass = loc(self.land, c"passInfo");
+        self.first_cell = loc(self.land, c"firstCell");
         self.land_sun = loc(self.land, c"sun");
         self.sky_sun = loc(self.sky, c"sun");
         self.view = loc(self.land, c"view");
-        self.origin = loc(self.land, c"origin");
+        self.origin = [loc(self.land, c"origin"), loc(self.land, c"eyeGround")];
         self.angles = loc(self.land, c"angles");
         self.morph = loc(self.land, c"morph");
         self.sky_view = loc(self.sky, c"sky");
@@ -153,14 +156,37 @@ impl Surface {
             8
         };
         let count = |n: i32, l: i32| 6 * n * n + (l - 1) * 6 * (n * n * 3 / 4);
+        // Drop only subpixel center rings in the high, downward view.
+        // Doubling the first cell while removing a ring retains the same
+        // world grid in all outer rings and the same horizon coverage.
+        let mut cell = 4.8828125;
+        let mut levels = levels;
+        while eye > 7300. && levels > 7 && cell < 0.35 * eye * 2. * k {
+            cell *= 2.;
+            levels -= 1;
+        }
+        glUniform1f(self.first_cell, cell);
         let n = 76;
         glUniform4f(self.view, x, y, eye, n as f32);
         use std::f32::consts::*;
-        let set_origin = |slot| {
+        // Sample once per frame instead of once per terrain, animal and
+        // plant vertex. Match metres(origin.xy), including UV rounding.
+        let u = 0.5 + cam.yaw / TAU;
+        let v = (0.5 + cam.pitch / PI).clamp(0., 1.);
+        let east = (u - 0.5) * 628318.53;
+        let north = (v - 0.5) * 314159.27;
+        let channel = (0. ..=1760.).contains(&east) && (1280. ..=2820.).contains(&north);
+        let ground = if dive == 0. && east * east + north * north < 6800. * 6800. && !channel {
+            audio_height(east, north).max(0.)
+        } else {
+            -1.
+        };
+        let set_origin = |[slot, height]: [i32; 2]| {
+            glUniform1f(height, ground);
             glUniform4f(
                 slot,
-                0.5 + cam.yaw / TAU,
-                (0.5 + cam.pitch / PI).clamp(0., 1.),
+                u,
+                v,
                 1. / (TAU * 100000. * cam.pitch.cos().max(0.025)),
                 1. / (PI * 100000.),
             )
@@ -172,9 +198,23 @@ impl Surface {
         glUniform1f(self.land_time, time);
         glUniform1f(self.morph, a * a * (3. - 2. * a));
         light(self.land_sun);
-        let reflect = quality.reflections > 1 && dive == 0. && eye < 240. && w >= 64.;
+        let reflect = quality.reflections > 1
+            && dive == 0.
+            && eye < 240.
+            && w >= 64.
+            && self.mirror.visible(cam, eye);
         let divisor = if high { 1 } else { 2 };
-        if reflect {
+        if reflect
+            && self.mirror.refresh(mirror::Sample {
+                camera: *cam,
+                size: [target.w, target.h],
+                shadows: quality.shadows,
+                divisor,
+                sun,
+                air,
+                time,
+            })
+        {
             self.mirror.begin(divisor);
             glUniform4f(self.pass, w, h, 1., 0.);
             let size = 48;

@@ -20,6 +20,9 @@ public final class Main extends Activity implements GLSurfaceView.Renderer {
     private static native int thunder();
     private static native void configure(int preset,int distance,int resolution,int foliage,
         int reflections,int shadows,int clouds,int slow,int noFlash,int weather);
+    private static native void photoMode(int flags);
+    private static native void upscale(int enabled);
+    private static native void pacing(int heat,int slow);
     private static native int frame(int w,int h,float dx,float dy,float scale,float ms,int reset);
     private static native long soundscape();
     private static native int travel(int x,int y,int slot,int version);
@@ -39,8 +42,18 @@ public final class Main extends Activity implements GLSurfaceView.Renderer {
     private volatile int[] settings;
     private int[] applied;
     private volatile boolean paused;
-    private boolean hidden,showStats,acceptTouch;
-    private long twoDown,nextFrame;
+    private boolean hidden,acceptTouch;
+    private volatile boolean showStats;
+    private volatile int preview;
+    private int shutter,photoSky;
+    private static final int SAVE_PHOTO=734;
+    private Bitmap pendingPhoto;
+    private android.app.AlertDialog photoDialog;
+    private long twoDown,nextFrame,lastInteraction,nextPoll;
+    private final Pacing policy=new Pacing();
+    private volatile int heat;
+    private volatile boolean capped;
+    private android.os.PowerManager power;
     private float lastX,lastY;
     private TextView stats,modeButton,compass,loading;
     private FrameLayout hud;
@@ -57,12 +70,27 @@ public final class Main extends Activity implements GLSurfaceView.Renderer {
     private final Object input=new Object();
     private float dx,dy,scale=1;
     private boolean cancel;
+    private final FrameStats timings=new FrameStats();
     private int reset,width,height,frames;
     private long soundTick,last,start,lastSave,lastLabel;
     private final Choreographer.FrameCallback scheduler=new Choreographer.FrameCallback(){
         public void doFrame(long now){
             if(paused)return;
-            long period=settings[7]==0?16666667L:33333333L;
+            if(now>=nextPoll){
+                int thermal=android.os.Build.VERSION.SDK_INT>=29?power.getCurrentThermalStatus():0;
+                heat=policy.update(now,thermal,power.isPowerSaveMode() || settings[7]==3);
+                nextPoll=now+2000000000L;
+            }
+            boolean limit=hidden || Pacing.slow(settings[7],options.visible() || atlas.visible(),now-lastInteraction,heat);
+            if(limit!=capped){nextFrame=0;capped=limit;}
+            long period=limit?33333333L:16666667L;
+            // Stop redrawing an unchanged frozen photo once pinch smoothing
+            // has settled. A new touch or dialog action wakes the preview.
+            if(preview==2 && now-lastInteraction>2500000000L){
+                nextFrame=0;
+                Choreographer.getInstance().postFrameCallback(this);
+                return;
+            }
             if(now+750000L>=nextFrame){
                 view.requestRender();
                 if(nextFrame==0 || now-nextFrame>period)nextFrame=now;
@@ -71,7 +99,7 @@ public final class Main extends Activity implements GLSurfaceView.Renderer {
             Choreographer.getInstance().postFrameCallback(this);
         }
     };
-    void applySettings(int[] snapshot){settings=snapshot;nextFrame=0;}
+    void applySettings(int[] snapshot){settings=snapshot;nextFrame=nextPoll=0;}
     int dp(int n){return Math.round(getResources().getDisplayMetrics().density*n);}
     private void notice(String text){
         runOnUiThread(()->{if(!paused && !isDestroyed())Toast.makeText(this,text,Toast.LENGTH_SHORT).show();});
@@ -94,6 +122,7 @@ public final class Main extends Activity implements GLSurfaceView.Renderer {
         // Activity re-creation and GL surface recovery must not roll a new address.
         launch=journal.launch(state!=null,new java.util.Random());
         audio=new Soundscape(this);
+        power=(android.os.PowerManager)getSystemService(POWER_SERVICE);
         options=new Options(this);
         atlas=new Atlas(this);
         view=new GLSurfaceView(this);
@@ -151,12 +180,16 @@ public final class Main extends Activity implements GLSurfaceView.Renderer {
         pinch.setQuickScaleEnabled(false);
         taps=new GestureDetector(this,new GestureDetector.SimpleOnGestureListener(){
             public boolean onDown(MotionEvent e){return true;}
+            public void onLongPress(MotionEvent e){
+                if(hidden && !pinch.isInProgress())photoTools();
+            }
             public boolean onSingleTapUp(MotionEvent e){
                 if(hidden)photo(false);
                 return true;
             }
         });
         view.setOnTouchListener((v,e)->{
+            lastInteraction=System.nanoTime();
             int event=e.getActionMasked();
             if(event==MotionEvent.ACTION_CANCEL){cancelGestures();return true;}
             if(event==MotionEvent.ACTION_DOWN){acceptTouch=true;twoDown=0;}
@@ -188,7 +221,56 @@ public final class Main extends Activity implements GLSurfaceView.Renderer {
     }
     void photo(boolean on){
         hidden=on;hud.setVisibility(on?View.GONE:View.VISIBLE);
-        if(on)notice("Tap once to restore controls");
+        if(on)photoSky=settings[9];
+        else options.restoreSky();
+        preview=on?1:0;
+        lastInteraction=System.nanoTime();
+        if(on)notice("Hold for photo tools. Tap to restore controls.");
+    }
+    private void photoTools(){
+        if(photoDialog!=null && photoDialog.isShowing())return;
+        String[] items={preview==2?"Resume time":"Freeze time","Sunrise","Day","Sunset",
+            "Twilight","Night","Cycle sky · "+Options.SKY[photoSky],"Save native PNG","Save 2× antialiased PNG","Exit Photo"};
+        photoDialog=new android.app.AlertDialog.Builder(this).setTitle("Photo")
+            .setItems(items,(d,i)->{
+                lastInteraction=System.nanoTime();
+                if(i==0)preview=preview==2?1:2;
+                else if(i<=5)jump(i==1?16:i);
+                else if(i==6){
+                    photoSky=(photoSky+1)%Options.SKY.length;
+                    options.previewSky(photoSky);
+                }
+                else if(i<=8){
+                    if(pendingPhoto!=null)return;
+                    tasks.add(()->shutter=i==8?8:4);
+                }else photo(false);
+            }).show();
+    }
+    // The system picker grants write access to just the chosen destination.
+    private void choosePhoto(Bitmap image,boolean fallback){
+        if(paused || isDestroyed() || pendingPhoto!=null){image.recycle();return;}
+        pendingPhoto=image;
+        if(fallback)notice("Using native resolution to limit memory or heat");
+        android.content.Intent save=new android.content.Intent(android.content.Intent.ACTION_CREATE_DOCUMENT)
+            .addCategory(android.content.Intent.CATEGORY_OPENABLE).setType("image/png")
+            .putExtra(android.content.Intent.EXTRA_TITLE,"Aster-"+System.currentTimeMillis()+".png");
+        try{startActivityForResult(save,SAVE_PHOTO);}
+        catch(android.content.ActivityNotFoundException missing){
+            pendingPhoto=null;image.recycle();notice("No document picker available");
+        }
+    }
+    @Override protected void onActivityResult(int request,int result,android.content.Intent data){
+        super.onActivityResult(request,result,data);
+        if(request!=SAVE_PHOTO || pendingPhoto==null)return;
+        Bitmap image=pendingPhoto;pendingPhoto=null;
+        if(result!=RESULT_OK || data==null || data.getData()==null){image.recycle();return;}
+        disk.execute(()->{
+            try(OutputStream out=getContentResolver().openOutputStream(data.getData(),"wt")){
+                if(out==null || !image.compress(Bitmap.CompressFormat.PNG,100,out))throw new IOException();
+            }catch(IOException | RuntimeException error){notice("Could not save photo");return;}
+            finally{image.recycle();}
+            notice("Photo saved");
+        });
     }
     void jump(int action){
         tasks.add(()->{reset=action;lastLabel=0;});
@@ -330,7 +412,8 @@ public final class Main extends Activity implements GLSurfaceView.Renderer {
     public void onDrawFrame(GL10 gl){
         int[] values=settings;
         if(values!=applied){
-            configure(values[0],values[1],values[2],values[3],values[4],values[5],values[6],values[7],values[8],values[9]);
+            configure(values[0],values[1],values[2],values[3],values[4],values[5],values[6],values[7]==1?1:0,values[8],values[9]);
+            upscale(values[12]);
             applied=values;
         }
         long now=System.nanoTime();
@@ -346,13 +429,24 @@ public final class Main extends Activity implements GLSurfaceView.Renderer {
         if(launch!=null)return;
         int r=reset;reset=0;
         if(r>=7 && r<=15 && currentBody()!=0)r=6;
+        pacing(heat,capped?1:0);
+        int scene=preview;
+        int shot=scene!=0?shutter:0;shutter=0;
+        photoMode(scene|shot);
         int quality=frame(width,height,x,y,zoom.step(s,ms,r),ms,r);
+        if(shot!=0){
+            try{
+                Bitmap image=Photo.read(width,height);
+                runOnUiThread(()->choosePhoto(image,shot==8 && quality!=200));
+            }catch(RuntimeException | OutOfMemoryError failed){notice("Photo unavailable at this size");}
+            last=start=0;
+        }
         remember();
         boolean roll=thunder()!=0;
         if(roll || now-soundTick>=95000000L){
             audio.update(now,soundscape(),roll,values);soundTick=now;
         }
-        if(now-lastLabel>160000000L){
+        if(scene==0 && now-lastLabel>160000000L){
             int bearing=((int)Math.round(Math.toDegrees(pose(2)))%360+360)%360;
             String[] points={"N","NE","E","SE","S","SW","W","NW"};
             String heading=points[((bearing+22)/45)%8]+"  ·  "+bearing+"°";
@@ -363,12 +457,14 @@ public final class Main extends Activity implements GLSurfaceView.Renderer {
             });
             lastLabel=now;
         }
-        if(start==0){start=now;frames=0;}
+        if(start==0){start=now;frames=0;timings.clear();}
+        timings.add(ms);
         frames++;
-        if(now-start>1000000000L){
+        if(!showStats || scene!=0){start=0;frames=0;}
+        else if(now-start>1000000000L){
             int metres=clearance();
             String label=metres==0?"ORBIT":metres+" m AGL";
-            String message=String.format(Locale.US,"%s   ·   %.1f FPS   ·   %d × %d",label,frames*1e9/(now-start),Math.max(1,(width*quality+50)/100),Math.max(1,(height*quality+50)/100));
+            String message=String.format(Locale.US,"%s   ·   %.1f FPS   ·   %d × %d",label,frames*1e9/(now-start),Math.max(1,(width*quality+50)/100),Math.max(1,(height*quality+50)/100))+"\n"+timings.summary();
             stats.post(()->{if(showStats)stats.setText(message);});
             start=now;frames=0;
         }
@@ -383,11 +479,12 @@ public final class Main extends Activity implements GLSurfaceView.Renderer {
         paused=true;cancelGestures();
         Choreographer.getInstance().removeFrameCallback(scheduler);
         view.onPause();
+        last=start=0;
         save();audio.pause();super.onPause();
     }
-    protected void onDestroy(){atlas.dismiss();options.dismiss();audio.release();super.onDestroy();}
+    protected void onDestroy(){if(photoDialog!=null)photoDialog.dismiss();if(pendingPhoto!=null)pendingPhoto.recycle();atlas.dismiss();options.dismiss();audio.release();super.onDestroy();}
     protected void onResume(){
-        super.onResume();paused=false;nextFrame=0;audio.resume();
+        super.onResume();paused=false;nextFrame=nextPoll=0;lastInteraction=System.nanoTime();audio.resume();
         view.onResume();
         Choreographer.getInstance().postFrameCallback(scheduler);
     }
