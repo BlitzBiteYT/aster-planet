@@ -57,6 +57,7 @@ public final class Main extends Activity implements GLSurfaceView.Renderer {
     private final Object input=new Object();
     private float dx,dy,scale=1;
     private boolean cancel;
+    private final FrameStats timings=new FrameStats();
     private int reset,width,height,frames;
     private long soundTick,last,start,lastSave,lastLabel;
     private final Choreographer.FrameCallback scheduler=new Choreographer.FrameCallback(){
@@ -363,12 +364,13 @@ public final class Main extends Activity implements GLSurfaceView.Renderer {
             });
             lastLabel=now;
         }
-        if(start==0){start=now;frames=0;}
+        if(start==0){start=now;frames=0;timings.clear();}
+        timings.add(ms);
         frames++;
         if(now-start>1000000000L){
             int metres=clearance();
             String label=metres==0?"ORBIT":metres+" m AGL";
-            String message=String.format(Locale.US,"%s   ·   %.1f FPS   ·   %d × %d",label,frames*1e9/(now-start),Math.max(1,(width*quality+50)/100),Math.max(1,(height*quality+50)/100));
+            String message=String.format(Locale.US,"%s   ·   %.1f FPS   ·   %d × %d",label,frames*1e9/(now-start),Math.max(1,(width*quality+50)/100),Math.max(1,(height*quality+50)/100))+"\n"+timings.summary();
             stats.post(()->{if(showStats)stats.setText(message);});
             start=now;frames=0;
         }
@@ -383,6 +385,7 @@ public final class Main extends Activity implements GLSurfaceView.Renderer {
         paused=true;cancelGestures();
         Choreographer.getInstance().removeFrameCallback(scheduler);
         view.onPause();
+        last=start=0;
         save();audio.pause();super.onPause();
     }
     protected void onDestroy(){atlas.dismiss();options.dismiss();audio.release();super.onDestroy();}
