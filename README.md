@@ -1,5 +1,7 @@
 # Aster · Performance
 
+**[Download the Performance prerelease](https://github.com/BlitzBiteYT/aster-planet/releases/tag/v0.9.0-performance)** · Aster Performance installs alongside Aster and Aster Preview with separate saves. Keep your existing app to retain its discoveries.
+
 Start a fresh journey on an unexplored planet every time you launch Aster. Walk through a forest, find an open plain, then fly over the mountains to see how the landscape fits together. The game runs offline on Android 6+ (ARMv7 or ARM64) with Rust and OpenGL ES 3.0.
 
 Choose **Atlas → Explore → Sunrise** for first light. Wind now moves through grass and tree crowns, the shoreline darkens with each wave, and Wildlands planets have more color variations.
@@ -152,7 +154,7 @@ cargo build --release --locked
 adb install -r target/apk/Aster.apk
 ```
 
-The build signs with a local test key and runs tests/apk.sh. Keep target/apk/debug.p12 to install updates over a previous local build. If the previous key is unavailable, run `SIDE_BY_SIDE=1 ./build-apk.sh` to install `target/apk/Aster-preview.apk` as a separate app named Aster Preview. An update requires a matching package and certificate. For an x86_64 emulator, add the Rust target x86_64-linux-android and use `EMULATOR=1 ./build-apk.sh` to produce Aster-emulator.apk. Do not distribute the key or use it for store releases.
+Run `PERFORMANCE_PREVIEW=1 ./build-apk.sh` for the separate `space.aster.performance` package. The build signs with a local test key and runs tests/apk.sh. Keep target/apk/debug.p12 to install updates over a previous local build. If the previous key is unavailable, run `SIDE_BY_SIDE=1 ./build-apk.sh` to install `target/apk/Aster-preview.apk` as a separate app named Aster Preview. An update requires a matching package and certificate. For an x86_64 emulator, add the Rust target x86_64-linux-android and use `EMULATOR=1 ./build-apk.sh` to produce Aster-emulator.apk. Do not distribute the key or use it for store releases.
 
 ## Validation
 

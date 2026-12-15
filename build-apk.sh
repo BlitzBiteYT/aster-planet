@@ -37,7 +37,14 @@ python3 tools/ambience.py "$tmp/assets"
 manifest=android/AndroidManifest.xml
 apk="$dir/Aster.apk"
 if [[ "${EMULATOR:-0}" == 1 ]]; then apk="$dir/Aster-emulator.apk"; fi
-if [[ "${SIDE_BY_SIDE:-0}" == 1 ]]; then
+if [[ "${PERFORMANCE_PREVIEW:-0}" == 1 ]]; then
+ # Independent test certificate. Leave both existing installations intact.
+ manifest="$tmp/AndroidManifest.xml"
+ sed -e 's/package="space.aster"/package="space.aster.performance"/' \
+     -e 's/android:name=".Main"/android:name="space.aster.Main"/' \
+     -e 's/android:label="Aster"/android:label="Aster Performance"/' android/AndroidManifest.xml > "$manifest"
+ apk="$dir/Aster-Performance.apk"
+elif [[ "${SIDE_BY_SIDE:-0}" == 1 ]]; then
  # Keep the Activity and JNI class names while installing under a distinct ID.
  manifest="$tmp/AndroidManifest.xml"
  sed -e 's/package="space.aster"/package="space.aster.preview"/' \
