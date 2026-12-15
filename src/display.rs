@@ -27,6 +27,10 @@ extern "C" {
     );
 }
 
+pub(super) unsafe fn discard_depth() {
+    glInvalidateFramebuffer(FB, 1, &DEPTH);
+}
+
 #[derive(Default)]
 pub(super) struct Display {
     fb: u32,
@@ -85,7 +89,7 @@ impl Display {
         if frame.fb != 0 {
             // Keep the scene bound for reading. Blit covers the complete window
             // independently of the viewport used for the low-resolution draw.
-            glInvalidateFramebuffer(FB, 1, &DEPTH);
+            discard_depth();
             glBindFramebuffer(0x8ca9, 0); // GL_DRAW_FRAMEBUFFER
             glBlitFramebuffer(
                 0,

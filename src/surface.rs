@@ -48,6 +48,7 @@ pub(super) struct Surface {
 pub(super) use scatter::stream::Walk;
 impl Surface {
     pub(super) fn clear_world(&mut self) {
+        self.mirror.reset();
         self.scatter.clear_world();
     }
 
@@ -172,9 +173,23 @@ impl Surface {
         glUniform1f(self.land_time, time);
         glUniform1f(self.morph, a * a * (3. - 2. * a));
         light(self.land_sun);
-        let reflect = quality.reflections > 1 && dive == 0. && eye < 240. && w >= 64.;
+        let reflect = quality.reflections > 1
+            && dive == 0.
+            && eye < 240.
+            && w >= 64.
+            && self.mirror.visible(cam, eye);
         let divisor = if high { 1 } else { 2 };
-        if reflect {
+        if reflect
+            && self.mirror.refresh(mirror::Sample {
+                camera: *cam,
+                size: [target.w, target.h],
+                shadows: quality.shadows,
+                divisor,
+                sun,
+                air,
+                time,
+            })
+        {
             self.mirror.begin(divisor);
             glUniform4f(self.pass, w, h, 1., 0.);
             let size = 48;
@@ -210,7 +225,17 @@ impl Surface {
             w,
             h,
             if high { 0. } else { -1. },
-            if reflect {
+            if reflect
+                && self.mirror.refresh(mirror::Sample {
+                    camera: *cam,
+                    size: [target.w, target.h],
+                    shadows: quality.shadows,
+                    divisor,
+                    sun,
+                    air,
+                    time,
+                })
+            {
                 ((240. - eye) / 125.).clamp(0., 1.)
             } else {
                 0.
