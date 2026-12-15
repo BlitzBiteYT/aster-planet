@@ -9,7 +9,7 @@ import android.widget.*;
 
 /** UI-thread preferences. Publish an immutable snapshot to the GL thread. */
 final class Options {
-    static final String[] SKY={"Auto","Clear","Clouds","Rain","Storm","Fog","Calm"};
+    static final String[] SKY={"Auto","Clear","Clouds","Rain","Storm","Fog","Calm","Snow","Blizzard","Sandstorm","Volcanic ash","After rain","Light rain"};
     private static final String[] KEYS={"preset","distance","resolution","models","reflection","shadow","cloud","fps","flash","weather","ambience","weatherVolume","upscale"};
     private static final String[] LABELS={"Quality","Loading distance","Resolution","Plants & rocks","Reflections","Shadows","Weather detail","Frame limit","Lightning & thunder","Sky","Ambience","Weather volume","Upscaling"};
     private static final String[][] CHOICES={

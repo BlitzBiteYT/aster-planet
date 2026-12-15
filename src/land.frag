@@ -114,6 +114,9 @@ void main(){
     // A turquoise shelf remains visible through the low-angle reflection.
     sea+=vec3(.08,.079,.08)*bottom*bottom;
     sea=mix(sea,lagoon*.85,fresnel*.36);
+    // Advect long swells separately from the fine surface normals.
+    float swell=sin(dot(m,vec2(.215,.33))-wind*930.+breaks.g*2.);
+    rip+=swell*vec2(.08,.22)*(.48+storm.y);
     vec3 normal=normalize(vec3(rip.x*.12,1.,rip.y*.21));
     vec3 reflected=reflect(ray,normal);
     float alignment=max(0.,dot(reflected,sun));
@@ -132,6 +135,13 @@ void main(){
     }
     sea+=sunlight*day*(.22*pow(alignment,55.)+1.7*pow(alignment,1250.)*(1.-.85*smoothstep(300.,4200.,view.z)));
     sea+=vec3(.78,.91,1.)*day*smoothstep(.161,.32,rip.y)*(.52+.38*fresnel);
+    sea+=vec3(.64,.76,.83)*day*smoothstep(.92,1.,swell)*smoothstep(.59,.76,breaks.r)*(.24+.7*storm.y);
+    if(storm.w>0.)sea+=storm.w*.64*discharge(reflected,front.z,.012);
+    if(storm.y>.1 && eventInfo.x<7.){
+       vec2 drops=m*2.7;
+       float ripple=length(fract(drops)-.5)-.46*fract(front.z*1.6+facets(floor(drops)));
+       sea+=vec3(.14,.19,.23)*storm.y*(1.-smoothstep(.018,.055,abs(ripple)))*(1.-smoothstep(15.,52.,d));
+    }
     float wave=height+tide(wind,breaks,stone)+min(6.,pixelHeight)*2.2*(breaks.g-.5);
     float fringe=max(.024,min(7.,pixelHeight*1.45));
     float foam=1.-smoothstep(fringe*.15,fringe*1.6,abs(wave+.065));
@@ -144,10 +154,18 @@ void main(){
     // Submerged sandbars seen through the shallow shelf.
     float shelf=bottom*(1.-fresnel)*(1.-smoothstep(.18,1.4,footprint));
     sea+=shelf*day*vec3(.21,.16,.085)*smoothstep(.41,.73,breaks.r+.15*w.x);
+    if(worldInfo.w>1. && shelf>.01){
+       float caustic=sin(dot(m,vec2(1.7,.7))+w.x*9.+t)*sin(dot(m,vec2(-.6,1.9))+w.y*8.-t);
+       sea+=shelf*day*smoothstep(.67,.94,caustic)*vec3(.31,.24,.15);
+       vec2 fish=mod(m+vec2(t*.75,sin(m.x*.4+t)*.36),vec2(8.,6.))-vec2(4.,3.);
+       float mask=min(length(fish*vec2(3.,11.)),length((fish-vec2(.34,0.))*vec2(11.,8.)));
+       sea*=1.-shelf*.49*(1.-smoothstep(.56,1.,mask));
+    }
     // The incoming current softens the regular ocean surf at the estuary.
     float mouth=1.-smoothstep(34.,140.,length(m-vec2(channel.x,1450.)));
     foam*=1.-.76*mouth;
     surface=mix(sea,vec3(.96,.99,1.)*(.29+.71*day),clamp(foam+.15*bottom*breaks.g,0.,1.));
+    surface+=vec3(.03,.66,.72)*foam*(1.-day)*(.24+.76*lace);
     surface=waterBiome(surface,m,climate,day,breaks.r+.065*sin(wind*480.+stone.r*11.));
  }else{
     float slope=1.-n.y;
@@ -160,11 +178,14 @@ void main(){
         base*=1.+island*(.22*(stone.r-.45)+.098*fleck*(1.-smoothstep(2.,16.,footprint)));
     }
     base=groundDetail(base,height,slope,beach,footprint,pixelHeight,stone,breaks,m);
+    float wet=max(eventInfo.x==11.?1.:0.,storm.y*float(eventInfo.x<=6.||eventInfo.x==12.));
+    base*=1.-.22*wet;
     float diffuse=dot(n,sun);
     float direct=(.25*smoothstep(-.036,.088,diffuse)+.19*smoothstep(.46,.68,diffuse)+.56*max(0.,diffuse))*shade;
     vec3 shadow=mix(vec3(.25,.30,.44),vec3(.255,.344,.464),n.y);
     shadow=mix(shadow,vec3(.31,.245,.42),glow);
     vec3 lit=base*(shadow+sunlight*direct*1.035)+vec3(.034,.044,.064);
+    lit+=wet*pow(max(0.,dot(reflect(ray,n),sun)),24.)*sunlight*.24;
     float facing=dot(n,-ray);
     float rim=pow(clamp(1.-facing,0.,1.),3.)*smoothstep(-.04,.55,diffuse);
     lit+=vec3(.87,.99,.68)*rim*(.091+.52*low)*shade*(1.-beach);
@@ -192,15 +213,29 @@ void main(){
     surface=mix(surface,riverLight,stream);
  }
  surface=aerial(surface,ray,d,view.z,height,sun);
- if(view.z>1600.){
+ // Thin veils collect over cold lakes and wet valleys near first light.
+ if(worldInfo.w>1. && d>20. && view.z<3500.){
+    float pool=exp(-max(0.,height)*.012)*glow*worldInfo.y;
+    float mist=smoothstep(18.,430.,d)*pool*(.13+.21*stone.r);
+    surface=mix(surface,horizonLight(ray,sun),mist);
+ }
+ if(view.z>1220.){
     float cover=storm.x;
     if(front.w<0.) cover=.66-.34*cos(front.z*.06981317-dot(m,vec2(.00034,.00016)));
     float bank=textureLod(cloudsTex,m/12566.37+front.z*vec2(3.,1.)/360.,max(0.,log2(d/10000.))).r;
-    surface=mix(surface,vec3(.85,.9,.96)*(.19+.81*day),.56*smoothstep(1600.,3500.,view.z)*smoothstep(.85,1.02,bank+cover*.72));
+    float slab=smoothstep(.85,1.02,bank+cover*.72)*smoothstep(1220.,2140.,view.z);
+    slab*=1.-smoothstep(1250.,2090.,height);
+    vec3 top=mix(vec3(.85,.9,.96),lowSun(sun),glow*.41)*(.19+.81*day);
+    surface=mix(surface,top,slab*(.61+.27*bank));
  }
  float veil=storm.z*(1.-exp(-d*.0027))*(.42+.58*exp(-max(0.,height)*.0019));
  surface*=1.-storm.y*.42;
- surface=mix(surface,vec3(.68,.765,.825)*(.24+.76*day),veil);
- surface+=vec3(.17,.205,.29)*storm.w;
+ surface=mix(surface,weatherColor(vec3(.68,.765,.825),eventInfo.x)*(.24+.76*day),veil);
+ if(storm.w>0.){
+    float angle=.54+1.4*sin(floor(front.z/9.)*17.);
+    vec3 toBolt=vec3(sin(angle),.37,cos(angle))*abs(eventInfo.w)-local;
+    float falloff=1./(1.+dot(toBolt,toBolt)*.000003);
+    surface+=vec3(.17,.205,.29)*storm.w*(1.+2.*falloff*max(0.,dot(n,normalize(toBolt))));
+ }
  color=vec4(mirror?surface:spectrum(surface),morph);
 }

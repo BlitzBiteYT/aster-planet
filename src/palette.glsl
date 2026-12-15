@@ -1,3 +1,7 @@
+#ifndef WORLD_INFO
+#define WORLD_INFO
+uniform highp vec4 worldInfo,eventInfo;
+#endif
 // Display-space swatches shared by the map, terrain, vegetation and sky.
 const vec3 lagoon = vec3(.13,.746,.706);
 const vec3 deepSea = vec3(.031,.265,.467);
@@ -11,6 +15,7 @@ vec3 coast(float height){
 }
 float iceCover(vec3 climate){return 1.-smoothstep(.12,.21,climate.x);}
 float lavaBasin(vec2 m,vec3 climate){
+ if(worldInfo.x==6. && eventInfo.w<0.)return climate.z;
  return climate.z*(1.-smoothstep(680.,820.,length(m-vec2(4920.,-1050.))));
 }
 vec3 waterBiome(vec3 water,vec2 m,vec3 climate,float day,float vein){
@@ -119,5 +124,40 @@ vec3 aerial(vec3 surface,vec3 ray,float distanceM,float eye,float height,vec3 li
  float path=max(0.,distanceM-max(eye,0.))*(.000068+.000222*low)*density;
  float column=.055*smoothstep(400.,10500.,eye);
  vec3 transmission=exp(-vec3(.77,1.,1.26)*(path+column));
- return mix(horizonLight(ray,light),surface,transmission);
+ return mix(horizonLight(ray,light),surface,pow(transmission,vec3(worldInfo.y)));
+}
+
+// The ocean samples the same bolt silhouette as the sky. Positive height
+// traces the trunk from the horizon, alternate strikes bridge two clouds.
+vec3 discharge(vec3 ray,float seconds,float width){
+ float cycle=floor(seconds/9.);
+ float target=.54+1.4*sin(cycle*17.);
+ float az=atan(ray.x,ray.z)-target;
+ float dx=atan(sin(az),cos(az));
+ bool bridge=mod(cycle,3.)==1.;
+ float h=bridge?dx+.24:ray.y;
+ float u=bridge?ray.y-.31:dx;
+ float seed=cycle*7.63;
+ float bend=.039*sin(h*36.+seed)+.013*sin(h*117.-seed)+.006*sin(h*271.+seed);
+ float dist=abs(u-bend);
+ float branch=0.;
+ if(worldInfo.w>1.){
+   for(int i=0;i<4;i++){
+     float root=.16+float(i)*.082;
+     float k=root-h;
+     float split=(mod(float(i),2.)*2.-1.)*k*(.34+float(i)*.127);
+     float f=abs(u-bend-split+.013*sin(k*86.)*smoothstep(0.,.1,k));
+     branch+=step(0.,k)*(1.-smoothstep(.02,.145,k))*(1.-smoothstep(0.,width,f));
+   }
+ }
+ float core=1.-smoothstep(width*.26,width,dist);
+ float envelope=(1.-smoothstep(.43,.59,h))*smoothstep(-.04,.01,h);
+ float glow=exp(-dist*48.);
+ return vec3(.63,.77,1.)*(.112+.37*exp(-abs(dx)*4.)+envelope*(2.*core+glow+.95*branch));
+}
+vec3 weatherColor(vec3 haze,float kind){
+ if(kind==9.)return vec3(.87,.524,.251);
+ if(kind==10.)return vec3(.385,.269,.284);
+ if(kind==8.)return vec3(.855,.925,1.);
+ return haze;
 }

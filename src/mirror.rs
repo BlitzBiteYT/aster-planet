@@ -80,7 +80,7 @@ impl Sample {
         let age = (next.time - self.time) * 500.;
         let weather_age = next.air.field[2] - self.air.field[2];
         let limit = if self.divisor == 1 { 0.066 } else { 0.125 };
-        self.camera == next.camera
+        self.camera == next.camera && self.air.event[0]==next.air.event[0] && self.air.world==next.air.world
             && self.size == next.size
             && self.shadows == next.shadows
             && self.divisor == next.divisor

@@ -49,7 +49,13 @@ void main(){
       star=0.;
    }
    sky+=star*mix(vec3(.58,.75,1.),vec3(1.,.86,.68),hash(floor(cell)+17.));
-   float shell=.81*exp((1.-r)*63.)+.21*exp((1.-r)*11.);
+   float shell=.81*exp((1.-r)*63./worldInfo.y)+.21*exp((1.-r)*11./worldInfo.y);
+   if(worldInfo.x>0. && mod(worldInfo.z,4.)<2.){
+     vec2 ring=mat2(.94,-.342,.342,.94)*p;
+     float radius=length(ring*vec2(1.,3.9));
+     float opacity=smoothstep(1.27,1.39,radius)*(1.-smoothstep(1.92,2.21,radius));
+     sky=mix(sky,vec3(.64,.55,.46)*(.68+.27*limb),opacity*(.59+.23*sin(radius*78.)));
+   }
    color=vec4(sky+spectrum(scatter)*(.07+.93*limb)*shell,1.);
    return;
  }

@@ -296,7 +296,7 @@ struct View {
 pub(super) struct Scatter {
     life: life::Life,
     pub(super) islands: islands::Islands,
-    air: [i32; 3],
+    air: [i32; 5],
     shader: u32,
     buffers: [u32; BATCHES + 1],
     uploaded: Option<(View, f32, Detail)>,

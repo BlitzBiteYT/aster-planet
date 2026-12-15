@@ -22,11 +22,14 @@ const BUFFER: u32 = 0x8893;
 #[derive(Default)]
 pub(super) struct Surface {
     land: u32,
+    motes:u32,
+    mote_air:[i32;5],
+    mote_slots:[i32;5],
     rain: u32,
     rain_size: i32,
-    rain_air: [i32; 3],
-    land_air: [i32; 3],
-    sky_air: [i32; 3],
+    rain_air: [i32; 5],
+    land_air: [i32; 5],
+    sky_air: [i32; 5],
     mirror: mirror::Mirror,
     pass: i32,
     first_cell: i32,
@@ -63,6 +66,7 @@ impl Surface {
                 include_str!("land.frag")
             ),
         );
+        self.motes=program(grounded!("motes.vert"),include_str!("rain.frag"));
         self.rain = program(include_str!("rain.vert"), include_str!("rain.frag"));
         self.sky = program(
             VERT,
@@ -72,13 +76,16 @@ impl Surface {
                 include_str!("sky.frag")
             ),
         );
-        if self.rain == 0 || !self.scatter.init() || self.land == 0 || self.sky == 0 {
+        if self.motes==0 || self.rain == 0 || !self.scatter.init() || self.land == 0 || self.sky == 0 {
             return false;
         }
         let loc = |id, name: &std::ffi::CStr| glGetUniformLocation(id, name.as_ptr().cast());
         if !self.mirror.init() {
             return false;
         }
+        self.mote_air=Air::slots(self.motes);
+        self.mote_slots=[c"view",c"angles",c"sun",c"origin",c"eyeGround"].map(|s|loc(self.motes,s));
+        for (name,unit) in [(c"isles",5),(c"terrain",1),(c"ridges",2)]{glUniform1i(loc(self.motes,name),unit);}
         self.land_air = Air::slots(self.land);
         self.sky_air = Air::slots(self.sky);
         self.rain_air = Air::slots(self.rain);
@@ -299,6 +306,22 @@ impl Surface {
                 scatter::Pass::Spray,
                 set_origin,
             );
+            glDisable(BLEND);
+            glDepthMask(1);
+        }
+        if dive==0. && eye<120. && air.values[1]<0.45 && ground>=0.1 {
+            glEnable(DEPTH);
+            glDepthMask(0);
+            glEnable(BLEND);
+            glBlendFunc(0x302,0x303);
+            glUseProgram(self.motes);
+            air.bind(self.mote_air);
+            let [v,angles,solar,uv,height]=self.mote_slots;
+            set_origin([uv,height]);
+            light(solar);
+            glUniform4f(v,x,y,eye,0.);
+            glUniform4f(angles,s,c,sn,cs);
+            glDrawArrays(4,0,3*[0,64,155,264,422][air.world[3] as usize]);
             glDisable(BLEND);
             glDepthMask(1);
         }

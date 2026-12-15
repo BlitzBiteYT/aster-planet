@@ -331,7 +331,7 @@ pub(super) struct Life {
     data: Vec<Vertex>,
     shader: u32,
     buffer: u32,
-    air: [i32; 3],
+    air: [i32; 5],
     view: i32,
     angles: i32,
     sun: i32,
@@ -363,6 +363,28 @@ impl Life {
     fn geometry(&mut self, pos: Pos, eye: f32, t: f32, detail: Detail) {
         self.data.clear();
         let distance = |[x, z]: Pos| (x - pos[0]).hypot(z - pos[1]).hypot(eye);
+        // Flocks orbit deterministic home cells. Keep positions in world
+        // space and clear the terrain under each bird, even over ridges.
+        if eye<250. && detail.foliage>1 {
+            let seed=planet::read(|p|p.plants);
+            for ix in -1..=1 {for iz in -1..=1 {
+                let x=(pos[0]/150.).round() as i32+ix;
+                let z=(pos[1]/150.).round() as i32+iz;
+                let h=super::hash(x,z,seed);
+                if h%3!=0 {continue}
+                let center=[x as f32*150.,z as f32*150.];
+                let d=distance(center);
+                if d>216. {continue}
+                for k in 0..4 {
+                    let a=t*std::f32::consts::TAU*0.026+(h%200) as f32+k as f32*0.084;
+                    let (s,c)=a.sin_cos();
+                    let r=42.+k as f32*2.;
+                    let at=offset(center,s*r,c*r);
+                    let y=ground(at)+23.+3.*(a*2.).sin()+k as f32;
+                    wing(&mut self.data,[at[0],y,at[1]],0.82*((216.-d)/42.).min(1.),a+1.5708,0.33*(t*8.79646+a).sin(),0.,false);
+                }
+            }}
+        }
         if !planet::home() {
             // Native fauna follow the local climate instead of the starter tour.
             let region = match planet::read(|p| p.biome()) {
