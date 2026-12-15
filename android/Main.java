@@ -42,9 +42,10 @@ public final class Main extends Activity implements GLSurfaceView.Renderer {
     private volatile int[] settings;
     private int[] applied;
     private volatile boolean paused;
-    private boolean hidden,showStats,acceptTouch;
+    private boolean hidden,acceptTouch;
+    private volatile boolean showStats;
     private volatile int preview;
-    private int shutter;
+    private int shutter,photoSky;
     private static final int SAVE_PHOTO=734;
     private Bitmap pendingPhoto;
     private android.app.AlertDialog photoDialog;
@@ -83,6 +84,13 @@ public final class Main extends Activity implements GLSurfaceView.Renderer {
             boolean limit=hidden || Pacing.slow(settings[7],options.visible() || atlas.visible(),now-lastInteraction,heat);
             if(limit!=capped){nextFrame=0;capped=limit;}
             long period=limit?33333333L:16666667L;
+            // Stop redrawing an unchanged frozen photo once pinch smoothing
+            // has settled. A new touch or dialog action wakes the preview.
+            if(preview==2 && now-lastInteraction>2500000000L){
+                nextFrame=0;
+                Choreographer.getInstance().postFrameCallback(this);
+                return;
+            }
             if(now+750000L>=nextFrame){
                 view.requestRender();
                 if(nextFrame==0 || now-nextFrame>period)nextFrame=now;
@@ -213,18 +221,25 @@ public final class Main extends Activity implements GLSurfaceView.Renderer {
     }
     void photo(boolean on){
         hidden=on;hud.setVisibility(on?View.GONE:View.VISIBLE);
+        if(on)photoSky=settings[9];
+        else options.restoreSky();
         preview=on?1:0;
+        lastInteraction=System.nanoTime();
         if(on)notice("Hold for photo tools. Tap to restore controls.");
     }
     private void photoTools(){
         if(photoDialog!=null && photoDialog.isShowing())return;
         String[] items={preview==2?"Resume time":"Freeze time","Sunrise","Day","Sunset",
-            "Twilight","Night","Cycle sky · "+options.skyName(),"Save native PNG","Save 2× antialiased PNG","Exit Photo"};
+            "Twilight","Night","Cycle sky · "+Options.SKY[photoSky],"Save native PNG","Save 2× antialiased PNG","Exit Photo"};
         photoDialog=new android.app.AlertDialog.Builder(this).setTitle("Photo")
             .setItems(items,(d,i)->{
+                lastInteraction=System.nanoTime();
                 if(i==0)preview=preview==2?1:2;
                 else if(i<=5)jump(i==1?16:i);
-                else if(i==6)options.cycle();
+                else if(i==6){
+                    photoSky=(photoSky+1)%Options.SKY.length;
+                    options.previewSky(photoSky);
+                }
                 else if(i<=8){
                     if(pendingPhoto!=null)return;
                     tasks.add(()->shutter=i==8?8:4);
@@ -431,7 +446,7 @@ public final class Main extends Activity implements GLSurfaceView.Renderer {
         if(roll || now-soundTick>=95000000L){
             audio.update(now,soundscape(),roll,values);soundTick=now;
         }
-        if(now-lastLabel>160000000L){
+        if(scene==0 && now-lastLabel>160000000L){
             int bearing=((int)Math.round(Math.toDegrees(pose(2)))%360+360)%360;
             String[] points={"N","NE","E","SE","S","SW","W","NW"};
             String heading=points[((bearing+22)/45)%8]+"  ·  "+bearing+"°";
@@ -445,7 +460,8 @@ public final class Main extends Activity implements GLSurfaceView.Renderer {
         if(start==0){start=now;frames=0;timings.clear();}
         timings.add(ms);
         frames++;
-        if(now-start>1000000000L){
+        if(!showStats || scene!=0){start=0;frames=0;}
+        else if(now-start>1000000000L){
             int metres=clearance();
             String label=metres==0?"ORBIT":metres+" m AGL";
             String message=String.format(Locale.US,"%s   ·   %.1f FPS   ·   %d × %d",label,frames*1e9/(now-start),Math.max(1,(width*quality+50)/100),Math.max(1,(height*quality+50)/100))+"\n"+timings.summary();

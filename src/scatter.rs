@@ -305,7 +305,7 @@ pub(super) struct Scatter {
     batches: Batches,
     previous: Batches,
     view: i32,
-    origin: i32,
+    origin: [i32; 2],
     angles: i32,
     sun: i32,
     time: i32,
@@ -333,7 +333,7 @@ impl Scatter {
         self.sun = loc(c"sun");
         self.time = loc(c"wind");
         self.ranges = loc(c"ranges");
-        self.origin = loc(c"origin");
+        self.origin = [loc(c"origin"), loc(c"eyeGround")];
         glUniform1i(loc(c"isles"), 5);
         glUniform1i(loc(c"terrain"), 1);
         glUniform1i(loc(c"ridges"), 2);
@@ -359,7 +359,7 @@ impl Scatter {
         sun: [f32; 3],
         time: f32,
         air: Air,
-        set_origin: impl Fn(i32),
+        set_origin: impl Fn([i32; 2]),
     ) {
         let [x, y, eye, _] = view;
         let [s, c, sn, cs] = angles;

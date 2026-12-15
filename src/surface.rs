@@ -36,7 +36,7 @@ pub(super) struct Surface {
     sky: u32,
     buffers: [u32; 2],
     view: i32,
-    origin: i32,
+    origin: [i32; 2],
     angles: i32,
     morph: i32,
     sky_view: i32,
@@ -88,7 +88,7 @@ impl Surface {
         self.land_sun = loc(self.land, c"sun");
         self.sky_sun = loc(self.sky, c"sun");
         self.view = loc(self.land, c"view");
-        self.origin = loc(self.land, c"origin");
+        self.origin = [loc(self.land, c"origin"), loc(self.land, c"eyeGround")];
         self.angles = loc(self.land, c"angles");
         self.morph = loc(self.land, c"morph");
         self.sky_view = loc(self.sky, c"sky");
@@ -169,11 +169,24 @@ impl Surface {
         let n = 76;
         glUniform4f(self.view, x, y, eye, n as f32);
         use std::f32::consts::*;
-        let set_origin = |slot| {
+        // Sample once per frame instead of once per terrain, animal and
+        // plant vertex. Match metres(origin.xy), including UV rounding.
+        let u = 0.5 + cam.yaw / TAU;
+        let v = (0.5 + cam.pitch / PI).clamp(0., 1.);
+        let east = (u - 0.5) * 628318.53;
+        let north = (v - 0.5) * 314159.27;
+        let channel = (0. ..=1760.).contains(&east) && (1280. ..=2820.).contains(&north);
+        let ground = if dive == 0. && east * east + north * north < 6800. * 6800. && !channel {
+            audio_height(east, north).max(0.)
+        } else {
+            -1.
+        };
+        let set_origin = |[slot, height]: [i32; 2]| {
+            glUniform1f(height, ground);
             glUniform4f(
                 slot,
-                0.5 + cam.yaw / TAU,
-                (0.5 + cam.pitch / PI).clamp(0., 1.),
+                u,
+                v,
                 1. / (TAU * 100000. * cam.pitch.cos().max(0.025)),
                 1. / (PI * 100000.),
             )

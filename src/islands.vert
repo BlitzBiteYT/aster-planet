@@ -9,7 +9,7 @@ void main(){
  vec3 root=center;
  root.xz=(center.xz-front.xy)*vec2(1./(628318.53*origin.z),1.);
  water=vec4(0.);
- root.y=root.y*mirrorSign-elevation(origin.xy).z-view.z;
+ root.y=root.y*mirrorSign-cameraSurface()-view.z;
  float d=length(root);
  // Reduce the silhouette to a point before the regional projection starts.
  vec3 shape=point;

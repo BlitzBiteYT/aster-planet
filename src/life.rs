@@ -335,7 +335,7 @@ pub(super) struct Life {
     view: i32,
     angles: i32,
     sun: i32,
-    origin: i32,
+    origin: [i32; 2],
 }
 
 impl Life {
@@ -353,7 +353,7 @@ impl Life {
         self.view = loc(c"view");
         self.angles = loc(c"angles");
         self.sun = loc(c"sun");
-        self.origin = loc(c"origin");
+        self.origin = [loc(c"origin"), loc(c"eyeGround")];
         glUniform1i(loc(c"isles"), 5);
         glUniform1i(loc(c"terrain"), 1);
         glUniform1i(loc(c"ridges"), 2);
@@ -423,7 +423,7 @@ impl Life {
         air: Air,
         time: f32,
         detail: Detail,
-        set_origin: impl Fn(i32),
+        set_origin: impl Fn([i32; 2]),
     ) {
         if view[2] > 1300. || air.field[0].abs() > 8000. || air.field[1].abs() > 8000. {
             return;

@@ -134,7 +134,7 @@ void main(){
  p*=size;
  if(shadow)p.y=elevation(groundUV(pos+p.xz)).z-h+.036;
  p.xz+=pos;
- p.y+=h-elevation(origin.xy).z-view.z-dot(pos,pos)/200000.;
+ p.y+=h-cameraSurface()-view.z-dot(pos,pos)/200000.;
  gl_Position=projectLocal(p);
  float day=smoothstep(-.19,.2,sun.y);
  float diffuse=max(0.,dot(n,sun));

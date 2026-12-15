@@ -5,7 +5,7 @@ out vec4 tint;
 void main(){
  vec3 p=point;
  p.xz=(p.xz-front.xy)*vec2(1./(628318.53*origin.z),1.);
- p.y-=elevation(origin.xy).z+view.z+dot(p.xz,p.xz)/200000.;
+ p.y-=cameraSurface()+view.z+dot(p.xz,p.xz)/200000.;
  gl_Position=projectLocal(p);
  vec3 n=face.xyz*inversesqrt(max(1.e-16,dot(face.xyz,face.xyz)));
  float day=smoothstep(-.19,.20,sun.y);

@@ -28,6 +28,12 @@ final class Options {
     private final TextView[] buttons=new TextView[LABELS.length];
     String skyName(){return SKY[values[9]];}
     void cycle(){change(9,(values[9]+1)%SKY.length);}
+    void previewSky(int sky){
+        int[] temporary=values.clone();
+        temporary[9]=sky;
+        host.applySettings(temporary);
+    }
+    void restoreSky(){publish();}
     private Dialog dialog;
 
     Options(Main activity){
