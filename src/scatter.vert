@@ -12,7 +12,6 @@ void main(){
  float a=tall?-1.-root.z:root.z,b=root.w;
  float d=length(pos);
  vec2 uv=groundUV(pos);
- vec3 slope;
  bool farTree=face.w>3.5;
  bool grass=face.w==3.,tree=abs(face.w)<1.5||farTree,shadow=face.w<0.;
  int kind=int(site.y);
@@ -20,14 +19,8 @@ void main(){
  float h=site.x,grade=site.z;
  gl_Position=vec4(2.,2.,2.,1.);
  tint=vec4(0.);
- if(h< -900.){
-    h=elevationAndSlope(uv,slope).x;
-    grade=length(slope.xy);
- }
  if(h<.035||h>1120.)return;
  if(tree && (h<.16||h>875.||grade>.65))return;
- if(grass && (grade>.63||h>840.||h<.23|| (h<6. && b>.23+.11*h)))return;
- if(tall && (h<3.||d<5.))return;
  float range=bush?ranges.y:tree?ranges.x:(grass?(tall?ranges.w:ranges.z):ranges.y);
  float ceiling=bush?36.:tree?215.:(grass?12.:36.);
  float fade=(1.-smoothstep(grass?.56:.74,1.,d/range))*(1.-smoothstep(.6,1.,view.z/ceiling));
@@ -46,9 +39,15 @@ void main(){
  if(!shadow && (grass || (tree && kind!=6))){
     vec2 field=metres(uv);
     float clock=wind*6.2831853;
-    gust=(.61*sin(dot(field,vec2(.184,.092))-clock*107.)
-         +.39*sin(dot(field,vec2(.31,.26))-clock*192.))*(1.+.83*storm.y);
-    flutter=sin(clock*397.+6.2831853*b+point.y*1.7);
+    gust=.61*sin(dot(field,vec2(.184,.092))-clock*107.);
+    // At distance only the travelling front is resolvable. Fade out
+    // secondary wind before the first billboard transition.
+    if(!farTree){
+        float localWind=1.-smoothstep(48.,80.,d);
+        gust+=localWind*.39*sin(dot(field,vec2(.31,.26))-clock*192.);
+        flutter=localWind*sin(clock*397.+6.2831853*b+point.y*1.7);
+    }
+    gust*=1.+.83*storm.y;
  }
  if(shadow){
     // Feather a contact patch under the canopy or stone. The fan's y stores radius.
