@@ -309,6 +309,19 @@ unsafe extern "C" fn aster_probe(
 }
 
 #[no_mangle]
+extern "system" fn Java_space_aster_Main_pacing(_: Ptr, _: Ptr, heat: i32, slow: i32) {
+    STATE.with_borrow_mut(|e| {
+        if e.paced != (slow != 0) {
+            e.paced = slow != 0;
+            e.budget.count = 0;
+            e.budget.total = 0.;
+            e.motion = Default::default();
+        }
+        e.heat = heat.clamp(0, 25);
+    });
+}
+
+#[no_mangle]
 unsafe extern "system" fn Java_space_aster_Main_configure(
     _: Ptr,
     _: Ptr,

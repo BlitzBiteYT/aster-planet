@@ -24,7 +24,8 @@ fi
 compiler=(javac)
 if [[ -n "${ECJ:-}" ]]; then compiler=(java -jar "$ECJ"); fi
 mkdir "$tmp/classes" "$tmp/tests"
-"${compiler[@]}" -source 8 -target 8 -proc:none -bootclasspath "$ANDROID_JAR" -d "$tmp/tests" android/Zoom.java android/Journal.java tests/ZoomTest.java tests/JournalTest.java
+"${compiler[@]}" -source 8 -target 8 -proc:none -bootclasspath "$ANDROID_JAR" -d "$tmp/tests" android/Zoom.java android/Journal.java android/Pacing.java android/FrameStats.java tests/PacingTest.java tests/ZoomTest.java tests/JournalTest.java
+java -ea -cp "$tmp/tests" space.aster.PacingTest
 java -ea -cp "$tmp/tests" space.aster.ZoomTest
 java -ea -cp "$tmp/tests" space.aster.JournalTest "$tmp/saves"
 "${compiler[@]}" -source 8 -target 8 -proc:none -bootclasspath "$ANDROID_JAR:$BT/core-lambda-stubs.jar" -d "$tmp/classes" android/*.java

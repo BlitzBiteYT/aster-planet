@@ -20,7 +20,7 @@ final class Options {
         {"Preset","Off","Terrain","Terrain & falls"},
         {"Preset","Contact","Full"},
         {"Preset","Light","Full"},
-        {"60 fps","30 fps"},{"On","Off"},SKY
+        {"60 fps","30 fps","30 when idle","Battery saver"},{"On","Off"},SKY
     };
     private final Main host;
     private final SharedPreferences store;
@@ -167,5 +167,6 @@ final class Options {
         win.setLayout(Math.min(dp(446),host.getWindow().getDecorView().getWidth()-dp(24)),
                       Math.min(dp(700),host.getWindow().getDecorView().getHeight()-dp(32)));
     }
+    boolean visible(){return dialog!=null && dialog.isShowing();}
     void dismiss(){if(dialog!=null)dialog.dismiss();}
 }

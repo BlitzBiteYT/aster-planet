@@ -70,6 +70,7 @@ final class Atlas {
         TextView t=text(s,13,0xffbfd8e0);t.setPadding(dp(5),dp(7),dp(5),dp(7));
         body.addView(t,-1,-2);
     }
+    boolean visible(){return sheet!=null && sheet.isShowing();}
     void dismiss(){
         if(prompt!=null)prompt.dismiss();
         if(sheet!=null)sheet.dismiss();

@@ -20,6 +20,7 @@ public final class Main extends Activity implements GLSurfaceView.Renderer {
     private static native int thunder();
     private static native void configure(int preset,int distance,int resolution,int foliage,
         int reflections,int shadows,int clouds,int slow,int noFlash,int weather);
+    private static native void pacing(int heat,int slow);
     private static native int frame(int w,int h,float dx,float dy,float scale,float ms,int reset);
     private static native long soundscape();
     private static native int travel(int x,int y,int slot,int version);
@@ -40,7 +41,11 @@ public final class Main extends Activity implements GLSurfaceView.Renderer {
     private int[] applied;
     private volatile boolean paused;
     private boolean hidden,showStats,acceptTouch;
-    private long twoDown,nextFrame;
+    private long twoDown,nextFrame,lastInteraction,nextPoll;
+    private final Pacing policy=new Pacing();
+    private volatile int heat;
+    private volatile boolean capped;
+    private android.os.PowerManager power;
     private float lastX,lastY;
     private TextView stats,modeButton,compass,loading;
     private FrameLayout hud;
@@ -63,7 +68,14 @@ public final class Main extends Activity implements GLSurfaceView.Renderer {
     private final Choreographer.FrameCallback scheduler=new Choreographer.FrameCallback(){
         public void doFrame(long now){
             if(paused)return;
-            long period=settings[7]==0?16666667L:33333333L;
+            if(now>=nextPoll){
+                int thermal=android.os.Build.VERSION.SDK_INT>=29?power.getCurrentThermalStatus():0;
+                heat=policy.update(now,thermal,power.isPowerSaveMode() || settings[7]==3);
+                nextPoll=now+2000000000L;
+            }
+            boolean limit=Pacing.slow(settings[7],options.visible() || atlas.visible(),now-lastInteraction,heat);
+            if(limit!=capped){nextFrame=0;capped=limit;}
+            long period=limit?33333333L:16666667L;
             if(now+750000L>=nextFrame){
                 view.requestRender();
                 if(nextFrame==0 || now-nextFrame>period)nextFrame=now;
@@ -72,7 +84,7 @@ public final class Main extends Activity implements GLSurfaceView.Renderer {
             Choreographer.getInstance().postFrameCallback(this);
         }
     };
-    void applySettings(int[] snapshot){settings=snapshot;nextFrame=0;}
+    void applySettings(int[] snapshot){settings=snapshot;nextFrame=nextPoll=0;}
     int dp(int n){return Math.round(getResources().getDisplayMetrics().density*n);}
     private void notice(String text){
         runOnUiThread(()->{if(!paused && !isDestroyed())Toast.makeText(this,text,Toast.LENGTH_SHORT).show();});
@@ -95,6 +107,7 @@ public final class Main extends Activity implements GLSurfaceView.Renderer {
         // Activity re-creation and GL surface recovery must not roll a new address.
         launch=journal.launch(state!=null,new java.util.Random());
         audio=new Soundscape(this);
+        power=(android.os.PowerManager)getSystemService(POWER_SERVICE);
         options=new Options(this);
         atlas=new Atlas(this);
         view=new GLSurfaceView(this);
@@ -158,6 +171,7 @@ public final class Main extends Activity implements GLSurfaceView.Renderer {
             }
         });
         view.setOnTouchListener((v,e)->{
+            lastInteraction=System.nanoTime();
             int event=e.getActionMasked();
             if(event==MotionEvent.ACTION_CANCEL){cancelGestures();return true;}
             if(event==MotionEvent.ACTION_DOWN){acceptTouch=true;twoDown=0;}
@@ -331,7 +345,7 @@ public final class Main extends Activity implements GLSurfaceView.Renderer {
     public void onDrawFrame(GL10 gl){
         int[] values=settings;
         if(values!=applied){
-            configure(values[0],values[1],values[2],values[3],values[4],values[5],values[6],values[7],values[8],values[9]);
+            configure(values[0],values[1],values[2],values[3],values[4],values[5],values[6],values[7]==1?1:0,values[8],values[9]);
             applied=values;
         }
         long now=System.nanoTime();
@@ -347,6 +361,7 @@ public final class Main extends Activity implements GLSurfaceView.Renderer {
         if(launch!=null)return;
         int r=reset;reset=0;
         if(r>=7 && r<=15 && currentBody()!=0)r=6;
+        pacing(heat,capped?1:0);
         int quality=frame(width,height,x,y,zoom.step(s,ms,r),ms,r);
         remember();
         boolean roll=thunder()!=0;
@@ -390,7 +405,7 @@ public final class Main extends Activity implements GLSurfaceView.Renderer {
     }
     protected void onDestroy(){atlas.dismiss();options.dismiss();audio.release();super.onDestroy();}
     protected void onResume(){
-        super.onResume();paused=false;nextFrame=0;audio.resume();
+        super.onResume();paused=false;nextFrame=nextPoll=0;lastInteraction=System.nanoTime();audio.resume();
         view.onResume();
         Choreographer.getInstance().postFrameCallback(scheduler);
     }
