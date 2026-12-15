@@ -29,6 +29,7 @@ pub(super) struct Surface {
     sky_air: [i32; 3],
     mirror: mirror::Mirror,
     pass: i32,
+    first_cell: i32,
     land_sun: i32,
     sky_sun: i32,
     scatter: scatter::Scatter,
@@ -83,6 +84,7 @@ impl Surface {
         self.rain_air = Air::slots(self.rain);
         self.rain_size = loc(self.rain, c"sky");
         self.pass = loc(self.land, c"passInfo");
+        self.first_cell = loc(self.land, c"firstCell");
         self.land_sun = loc(self.land, c"sun");
         self.sky_sun = loc(self.sky, c"sun");
         self.view = loc(self.land, c"view");
@@ -154,6 +156,16 @@ impl Surface {
             8
         };
         let count = |n: i32, l: i32| 6 * n * n + (l - 1) * 6 * (n * n * 3 / 4);
+        // Drop only subpixel center rings in the high, downward view.
+        // Doubling the first cell while removing a ring retains the same
+        // world grid in all outer rings and the same horizon coverage.
+        let mut cell = 4.8828125;
+        let mut levels = levels;
+        while eye > 7300. && levels > 7 && cell < 0.35 * eye * 2. * k {
+            cell *= 2.;
+            levels -= 1;
+        }
+        glUniform1f(self.first_cell, cell);
         let n = 76;
         glUniform4f(self.view, x, y, eye, n as f32);
         use std::f32::consts::*;

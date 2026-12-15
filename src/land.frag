@@ -35,6 +35,7 @@ float tide(float clock,vec4 waves,vec4 stone){
 }
 vec3 groundDetail(vec3 base,float height,float slope,float beach,float footprint,
                   float pixelHeight,vec4 stone,vec4 grain,vec2 m){
+ if(footprint>=.52 && slope<=.106 && beach==0.)return base;
  float close=1.-smoothstep(.085,.52,footprint);
  float fine=1.-smoothstep(.014,.073,footprint);
  float rock=smoothstep(.106,.28,slope);
@@ -47,6 +48,7 @@ vec3 groundDetail(vec3 base,float height,float slope,float beach,float footprint
  // Scattered dark mineral grains with a sunlit edge, confined to dry land.
  float grit=smoothstep(.68,.82,grain.r+.18*(grain.g-.5));
  base+=fine*grit*.56*(vec3(.16,.13,.095)*grain.b-base*.39);
+ if(beach==0.)return base;
  float wet=beach*(1.-smoothstep(.012,.18,height+tide(wind,grain,stone)));
  return mix(base,base*vec3(.81,.79,.81)+vec3(.019,.027,.048),wet);
 }
@@ -75,8 +77,11 @@ void main(){
  float island=terrainSlope.z;
  // Broad faces read as a single color rather than a field of flecks.
  float normalLod=clamp(log2(max(1.,d/4000.)),1.15,2.25);
- vec2 grad=(textureLod(isles,m/20000.+.5,normalLod).ba*255.-128.)/80.;
- vec2 slopeXZ=mix(terrainSlope.xy,tan(grad),island);
+ vec2 slopeXZ=terrainSlope.xy;
+ if(island>0.){
+    vec2 grad=(textureLod(isles,m/20000.+.5,normalLod).ba*255.-128.)/80.;
+    slopeXZ=mix(slopeXZ,tan(grad),island);
+ }
  vec3 broad=normalize(vec3(slopeXZ.x,1.,slopeXZ.y));
  // The cross product spans the actual triangle in east/up/north metres.
  // Use unmirrored elevation in both passes. Derivatives must run before discard.
@@ -103,7 +108,8 @@ void main(){
     vec2 w=textureLod(ridges,rippleUV*vec2(.7,2.)+vec2(t,-t*.4),max(0.,log2(d*.018))).ba-.502;
     vec2 rip=w+.65*(breaks.ba-.502);
     float bottom=exp(min(0.,height*.061));
-    float fresnel=pow(1.-abs(ray.y),3.);
+    float grazing=1.-abs(ray.y);
+    float fresnel=grazing*grazing*grazing;
     vec3 sea=coast(height);
     // A turquoise shelf remains visible through the low-angle reflection.
     sea+=vec3(.08,.079,.08)*bottom*bottom;
@@ -159,9 +165,10 @@ void main(){
     vec3 shadow=mix(vec3(.25,.30,.44),vec3(.255,.344,.464),n.y);
     shadow=mix(shadow,vec3(.31,.245,.42),glow);
     vec3 lit=base*(shadow+sunlight*direct*1.035)+vec3(.034,.044,.064);
-    float rim=pow(clamp(1.-dot(n,-ray),0.,1.),3.)*smoothstep(-.04,.55,diffuse);
+    float facing=dot(n,-ray);
+    float rim=pow(clamp(1.-facing,0.,1.),3.)*smoothstep(-.04,.55,diffuse);
     lit+=vec3(.87,.99,.68)*rim*(.091+.52*low)*shade*(1.-beach);
-    float edge=pow(clamp(1.-abs(dot(n,-ray)),0.,1.),6.);
+    float edge=pow(clamp(1.-abs(facing),0.,1.),6.);
     lit+=edge*(1.-beach)*vec3(1.,.966,.66)*low*smoothstep(-.09,.14,diffuse)*shade*.55;
     lit=min(lit,vec3(.78))+.22*(1.-exp(-max(vec3(0.),lit-.78)*3.8));
     surface=mix(nightLand(base,n,sun),lit,day);
