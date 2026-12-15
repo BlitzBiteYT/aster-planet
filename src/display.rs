@@ -5,6 +5,9 @@ const RB: u32 = 0x8d41;
 const COLOR: u32 = 0x8ce0;
 const DEPTH: u32 = 0x8d00;
 extern "C" {
+    fn glDeleteFramebuffers(n: i32, ids: *const u32);
+    fn glDeleteRenderbuffers(n: i32, ids: *const u32);
+    fn glGetIntegerv(name: u32, value: *mut i32);
     fn glGenFramebuffers(n: i32, ids: *mut u32);
     fn glBindFramebuffer(target: u32, id: u32);
     fn glGenRenderbuffers(n: i32, ids: *mut u32);
@@ -55,6 +58,18 @@ impl Display {
         if percent == 100 {
             return direct;
         }
+        // 2x is used only with a fresh one-shot display. Limit extra
+        // RGBA8 + D16 storage to about 60 MiB and check hardware limits.
+        let factor = if percent == 200 {
+            let mut max = 0;
+            glGetIntegerv(0x84e8, &mut max);
+            if w.max(h) > max / 2 || i64::from(w) * i64::from(h) > 2_600_000 {
+                return direct;
+            }
+            2
+        } else {
+            1
+        };
         if self.fb == 0 {
             glGenFramebuffers(1, &mut self.fb);
             glGenRenderbuffers(2, self.buffers.as_mut_ptr());
@@ -68,10 +83,13 @@ impl Display {
                 .zip([(COLOR, 0x8058), (DEPTH, 0x81a5)])
             {
                 glBindRenderbuffer(RB, id);
-                glRenderbufferStorage(RB, format, w, h);
+                glRenderbufferStorage(RB, format, w * factor, h * factor);
                 glFramebufferRenderbuffer(FB, point, RB, id);
             }
             self.ready = glCheckFramebufferStatus(FB) == 0x8cd5;
+        }
+        if factor == 2 && super::glGetError() != 0 {
+            self.ready = false;
         }
         if !self.ready {
             glBindFramebuffer(FB, 0);
@@ -83,6 +101,12 @@ impl Display {
             w: scale(w),
             h: scale(h),
             percent,
+        }
+    }
+    pub unsafe fn release(self) {
+        if self.fb != 0 {
+            glDeleteFramebuffers(1, &self.fb);
+            glDeleteRenderbuffers(2, self.buffers.as_ptr());
         }
     }
     pub unsafe fn present(&self, frame: &Frame) -> i32 {
