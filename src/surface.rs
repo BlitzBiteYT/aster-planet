@@ -237,17 +237,7 @@ impl Surface {
             w,
             h,
             if high { 0. } else { -1. },
-            if reflect
-                && self.mirror.refresh(mirror::Sample {
-                    camera: *cam,
-                    size: [target.w, target.h],
-                    shadows: quality.shadows,
-                    divisor,
-                    sun,
-                    air,
-                    time,
-                })
-            {
+            if reflect {
                 ((240. - eye) / 125.).clamp(0., 1.)
             } else {
                 0.
