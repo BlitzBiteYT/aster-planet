@@ -55,6 +55,13 @@ public final class JournalTest {
             reopened.visit(next);
         }
         assert Journal.decode(reopened.encode()).visits.size()==515;
+        for(int t=1;t<=6;t++){
+            Journal.Recipe custom=Journal.design(t,new int[]{t,3,3,3,3,3,3});
+            assert custom.version==(Journal.CUSTOM|0x7ff8|t);
+            reopened.visit(custom);
+            assert Journal.decode(reopened.encode()).here().recipe.version==custom.version;
+        }
+        assert !Journal.supported(3) && !Journal.supported(Journal.CUSTOM|7);
         byte[] newer=backup.encode();
         newer[7]=2;
         java.util.zip.CRC32 crc=new java.util.zip.CRC32();

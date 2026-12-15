@@ -184,7 +184,7 @@ impl Travel {
     }
     unsafe fn request(&mut self, body: Body, version: i32) -> i32 {
         if !body.valid()
-            || !(1..=planet::VERSION).contains(&version)
+            || !planet::supported(version)
             || (body == planet::HOME && version != 1)
         {
             return -1;

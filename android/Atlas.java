@@ -196,10 +196,56 @@ final class Atlas {
         y=Math.max(-8388608,Math.min(8388607,y+b));page(2);
     }
     private void visit(Journal.Recipe recipe){dismiss();host.visit(recipe);}
+    private static final String[] TEMPS={"Random","Frozen","Cold","Temperate","Warm","Hot","Extreme"};
+    private void design(){
+        ScrollView scroll=new ScrollView(host);
+        LinearLayout panel=new LinearLayout(host);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setPadding(dp(20),dp(6),dp(20),dp(6));
+        scroll.addView(panel);
+        String[] labels={"Temperature","Terrain","Vegetation","Ocean coverage","Atmosphere","Day length","Weather"};
+        String[][] options={TEMPS,{"Random","Plains","Rolling","Mountainous"},
+            {"Native","Sparse","Normal","Dense"},{"Natural","Low","Medium","High"},
+            {"Native","Thin","Normal","Thick"},{"6 minutes","15 minutes","30 minutes","60 minutes"},
+            {"Dynamic","Clear","Overcast","Stormy"}};
+        int[] values=new int[labels.length];
+        for(int i=0;i<labels.length;i++){
+            final int k=i;
+            LinearLayout line=row(panel);
+            add(line,button(labels[i]+"   ·   "+options[i][0]+"   ›",()->{
+                values[k]=(values[k]+1)%options[k].length;
+                ((TextView)line.getChildAt(0)).setText(labels[k]+"   ·   "+options[k][values[k]]+"   ›");
+            }),1);
+        }
+        EditText seed=new EditText(host);
+        seed.setSingleLine();seed.setHint("Number seed · blank for random");
+        seed.setInputType(android.text.InputType.TYPE_CLASS_NUMBER|android.text.InputType.TYPE_NUMBER_FLAG_SIGNED);
+        panel.addView(seed);
+        TextView note=new TextView(host);
+        note.setText("Tap a row to cycle. Each seed has one address. Choose Auto sky to follow local weather.");
+        panel.addView(note);
+        prompt=new AlertDialog.Builder(host).setTitle("Design a planet").setView(scroll)
+            .setNeutralButton("Surprise me",(d,i)->visit(book.fresh(new java.util.Random())))
+            .setNegativeButton("Cancel",null).setPositiveButton("Generate",null).show();
+        prompt.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
+            String input=seed.getText().toString().trim();
+            try{
+                long key=input.isEmpty()?new java.util.Random().nextInt(1000000000):Long.parseLong(input);
+                Journal.Recipe r=Journal.design(key,values);
+                Journal.Visit known=book.visits.get(r.id());
+                if(known!=null && known.recipe.version!=r.version){
+                    seed.setError("Address already discovered. Choose another seed.");return;
+                }
+                android.widget.Toast.makeText(host,"Seed "+key,android.widget.Toast.LENGTH_LONG).show();
+                visit(r);
+            }catch(NumberFormatException e){seed.setError("Enter an integer");}
+        });
+    }
     private void worlds(){
         LinearLayout routes=row(body);
         add(routes,button("New planet",()->visit(book.fresh(new java.util.Random()))),1);
         if(book.current!=0)add(routes,button("Visit Aster",()->visit(Journal.HOME)),1);
+        if(!book.readOnly)add(row(body),button("Design a planet   ›",this::design),1);
         hint("A fresh launch discovers another planet. Your earlier worlds are listed below.");
         section("SYSTEM    "+x+"  /  "+y);
         LinearLayout directions=row(body);
@@ -211,7 +257,7 @@ final class Atlas {
             Journal.Recipe candidate=new Journal.Recipe(x,y,i,Journal.VERSION);
             Journal.Visit visit=book.visits.get(candidate.id());
             Journal.Recipe r=visit==null?candidate:visit.recipe;
-            String region=r.id()==0?"Sunward Isles":BIOMES[(int)((seed(r,1)&0xffffffffL)%(r.version==1?6:8))];
+            String region=r.id()==0?"Sunward Isles":r.version>=Journal.CUSTOM?TEMPS[r.version&7]:BIOMES[(int)((seed(r,1)&0xffffffffL)%(r.version==1?6:8))];
             TextView b=button((i+1)+"   "+name(r)+"    ·    "+region+
                 (r.id()==book.current?"     Here":visit==null?"     ›":"     ◆"),()->visit(r));
             if(book.current==r.id()){b.setTextColor(GOLD);b.setEnabled(false);}
@@ -223,7 +269,7 @@ final class Atlas {
         java.util.Collections.reverse(recent);
         for(Journal.Visit v:recent){
             Journal.Recipe r=v.recipe;
-            add(row(body),button(name(r)+"    "+address(r)+"    ·    "+v.pins.size()+" saved",
+            add(row(body),button(name(r)+(r.version>=Journal.CUSTOM?" · "+TEMPS[r.version&7]:"")+"    "+address(r)+"    ·    "+v.pins.size()+" saved",
                 ()->{if(book.current==r.id())page(0);else visit(r);}),1);
         }
     }
