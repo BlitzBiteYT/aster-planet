@@ -64,6 +64,9 @@ struct Engine {
     surface: surface::Surface,
     cam: Camera,
     budget: Budget,
+    motion: quality::Motion,
+    heat: i32,
+    paced: bool,
     settings: quality::Settings,
     weather: weather::Weather,
     air: [i32; 3],
@@ -156,7 +159,9 @@ unsafe extern "system" fn Java_space_aster_Main_frame(
         } else {
             reset
         };
-        e.budget.tick_target(ms, e.settings.slow);
+        let slow = e.settings.slow || e.paced;
+        e.budget.tick_target(ms, slow);
+        e.motion.tick(ms, [x, y, zoom], slow, e.budget.percent);
         if matches!(reset, 1 | 6..=15) {
             e.walk.active = false;
             e.dive = 0.;
@@ -216,7 +221,7 @@ unsafe extern "system" fn Java_space_aster_Main_frame(
             }
             e.time = (e.time + ms.min(50.) * 0.000002) % 1.;
         }
-        let quality = e.settings.resolve(e.budget.percent, w, h);
+        let quality = e.motion.quality(e.settings, e.budget.percent, w, h, e.heat);
         let mut air = e
             .weather
             .tick(&e.cam, ms, reset, if quality.clouds { 100 } else { 55 });
@@ -332,6 +337,7 @@ unsafe extern "system" fn Java_space_aster_Main_configure(
         };
         if next.slow != e.settings.slow || next.preset != e.settings.preset {
             e.budget = Budget::default();
+            e.motion = Default::default();
         }
         e.settings = next;
         let mode = weather.clamp(0, 6);
