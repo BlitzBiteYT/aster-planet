@@ -18,7 +18,9 @@ assert args.frames > 0
 ctx = Context(args.library)
 gl = ctx.gl
 if args.low:
-    ctx.reduce_quality()
+    # Match Auto at budget 55, including contact shadows. Zero-time scene
+    # setup frames would otherwise trigger quality recovery partway through.
+    ctx.app.Java_space_aster_Main_configure(None, None, 2, 2, 1, 2, 2, 1, 1, 0, 0, 0)
 
 # GPU timestamps are optional. Discard disjoint samples. Never wait for GL
 # in the app itself. Submission includes driver work and any queue stalls.
@@ -26,8 +28,11 @@ gl.glGetString.restype = c.c_char_p
 timer = b"GL_EXT_disjoint_timer_query" in gl.glGetString(0x1F03).split()
 if timer:
     ctx.egl.eglGetProcAddress.restype = c.c_void_p
+    getter = ctx.egl.eglGetProcAddress(b"glGetQueryObjectui64vEXT")
+    timer = bool(getter)
+if timer:
     read_ns = c.CFUNCTYPE(None, c.c_uint, c.c_uint, c.POINTER(c.c_uint64))(
-        ctx.egl.eglGetProcAddress(b"glGetQueryObjectui64vEXT"))
+        getter)
     query, ns, disjoint = c.c_uint(), c.c_uint64(), c.c_int()
     gl.glGenQueries(1, c.byref(query))
 
@@ -57,6 +62,7 @@ for scene, action in [("orbit",1), ("descent",1), ("beach",6), ("grove",6),
         start = time.perf_counter()
         scale = ctx.frame(zoom=zoom, ms=17)
         submit.append(1000*(time.perf_counter()-start))
+        assert scale == (55 if args.low else 100)
         if timer:
             gl.glEndQuery(0x88BF)
         gl.glFinish()
