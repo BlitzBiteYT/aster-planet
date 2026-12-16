@@ -28,6 +28,7 @@ public final class Main extends Activity implements GLSurfaceView.Renderer {
     private static native void pacing(int heat,int slow);
     private static native int frame(int w,int h,float dx,float dy,float scale,float ms,int reset);
     private static native long soundscape();
+    private static native long acoustics();
     private static native int travel(int x,int y,int slot,int version);
     private static native int advance();
     private static native long currentBody();
@@ -545,7 +546,7 @@ public final class Main extends Activity implements GLSurfaceView.Renderer {
         if(now-lastGame>1000000000L){checkpoint();lastGame=now;}
         boolean roll=thunder()!=0;
         if(roll || now-soundTick>=95000000L){
-            audio.update(now,soundscape(),roll,values);soundTick=now;
+            audio.update(now,soundscape(),acoustics(),roll,values);soundTick=now;
         }
         if(scene==0 && now-lastLabel>160000000L){
             int bearing=((int)Math.round(Math.toDegrees(pose(2)))%360+360)%360;
