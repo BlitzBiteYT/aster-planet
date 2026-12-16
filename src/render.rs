@@ -232,11 +232,10 @@ unsafe extern "system" fn Java_space_aster_Main_frame(
             e.time = 0.;
         } else {
             if !foundations::building() {
-                let y = if e.walk.active && foundations::enabled() {
-                    foundations::look(y);
-                    0.
+                let (x, y) = if e.walk.active && foundations::enabled() {
+                    (foundations::look(x, y), 0.)
                 } else {
-                    y
+                    (x, y)
                 };
                 e.walk.input(&mut e.cam, x, y, zoom);
             }

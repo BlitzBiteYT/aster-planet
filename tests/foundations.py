@@ -69,6 +69,7 @@ call("configure", 3, 0, 0, 0, 0, 0, 0, 0, 0, 0)
 ctx.frame(6)
 assert play(1, 1) == 0 and q(0) and call("mode", 3) == 1
 assert play(10, 1) == 5 and play(18) == 16
+assert q(2) == 1 and play(2) == 0 and q(2) == 0
 assert play(2) == 0 and q(2) == 1
 assert q(38) == 5
 assert play(6, 6) == 0 and q(19) == 11
@@ -153,7 +154,7 @@ if "--gallery" in sys.argv:
         assert play(1, i % 3) == 0
         assert q(38) >= 4, (i, q(38))
         build(0)
-        play(2)
+        assert q(2) == 1
         wait(34)
         shot(f"landing-{i}")
 print("Survey, plot rejection, construction, five workers, harvest, upgrades, travel and restoration passed")

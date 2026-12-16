@@ -8,6 +8,12 @@ use surface::audio_height as height;
 #[path = "plots.rs"]
 mod plots;
 pub use plots::*;
+#[path = "gait.rs"]
+mod gait;
+pub use gait::{delta, Gait};
+#[path = "worksites.rs"]
+mod worksites;
+pub use worksites::*;
 #[path = "expedition_save.rs"]
 mod expedition_save;
 type Pos = [f32; 2];
@@ -45,7 +51,7 @@ pub struct Game {
     pub active: bool,
     pub crest: usize,
     pub third: bool,
-    look: f32,
+    pub look: f32,
     pub chase: f32,
     pub survival: bool,
     pub stock: Stock,
@@ -68,9 +74,12 @@ pub struct Game {
     pub wet: bool,
     pub stick: Pos,
     pub sprint: bool,
-    pub stride: f32,
+    pub gait: Gait,
+    watching: Option<usize>,
+    focus: Pos,
+    sight: f32,
     pub jump: f32,
-    speed: f32,
+    pub speed: f32,
     stamina: f32,
     hunger: f32,
     temp: i32,
@@ -113,6 +122,13 @@ pub fn obscures(x: f32, z: f32, layer: usize) -> bool {
         if g.hidden([x, z]) {
             return true;
         }
+        if g.walking
+            && layer > 1
+            && g.gait.orbit.is_some()
+            && (x - g.focus[0]).hypot(z - g.focus[1]) < 1.24
+        {
+            return true;
+        }
         if !g.walking || layer > 1 {
             return false;
         }
@@ -120,9 +136,9 @@ pub fn obscures(x: f32, z: f32, layer: usize) -> bool {
             let [w, d] = l.extent();
             return (x - l.at[0]).abs() < w + 1. && (z - l.at[1]).abs() < d + 1.;
         }
-        if g.third && g.chase > 0. {
-            let (s, c) = g.heading.sin_cos();
-            let (dx, dz) = (x - g.feet[0], z - g.feet[1]);
+        if g.chase > 0. {
+            let (s, c) = g.sight.sin_cos();
+            let (dx, dz) = (x - g.focus[0], z - g.focus[1]);
             let back = -dx * s - dz * c;
             return back > 0.
                 && back < g.chase + 1.2
@@ -172,6 +188,7 @@ impl Game {
     fn new(crest: usize) -> Self {
         let mut g = Self {
             active: true,
+            third: true,
             crest,
             stock: [35, 25, 10, 4, 1, 0, 0],
             stamina: 100.,
@@ -263,7 +280,12 @@ impl Game {
             let l = Lot::blueprint(if self.lots.is_empty() { HALL } else { HOUSE });
             for ring in 0..15 {
                 for n in 0..16 {
-                    let at = shifted(here, n as f32 * 0.392699, 0., 8. + ring as f32 * 2.);
+                    let at = shifted(
+                        here,
+                        n as f32 * std::f32::consts::FRAC_PI_8,
+                        0.,
+                        8. + ring as f32 * 2.,
+                    );
                     let mut trial = Lot { at, ..l };
                     if self.validate(&mut trial, here, false) == 0 {
                         return Some(Target { at, kind: LAND });
@@ -321,6 +343,8 @@ impl Game {
         self.add(loot);
         self.scan = None;
         self.burst = t;
+        self.gait.reach = 1.;
+        self.gait.scan = 0.;
         self.flash = 0.8;
         40 + t.kind as i32
     }
@@ -383,8 +407,14 @@ impl Game {
         }
         let moving =
             self.walking && self.preview.is_none() && self.stick[0].hypot(self.stick[1]) > 0.05;
-        if moving {
-            self.stride += dt * if self.sprint { 14. } else { 9. };
+        if self.walking {
+            if moving || self.preview.is_some() {
+                self.gait.orbit = None
+            }
+            self.gait
+                .advance(dt, self.feet, self.heading, self.wet, self.jump);
+        } else {
+            self.gait = Gait::default();
         }
         if self.survival && self.walking {
             let warm = self.kit & 4 != 0
@@ -430,13 +460,32 @@ impl Game {
         if !self.walking {
             return c;
         }
-        let p = pos(c);
+        if self.gait.orbit.is_none() {
+            self.watching = None;
+        }
+        let tracked = self.watching.and_then(|index| self.subject(index));
+        if self.watching.is_some() && tracked.is_none() {
+            self.watching = None;
+            self.gait.orbit = None;
+            self.look = 0.;
+        }
+        let p = tracked.map_or(pos(c), |s| s.0);
+        self.focus = p;
         let base = self.deck(p).unwrap_or_else(|| floor(p));
         let (angle, back, up, tilt) = if self.preview.is_some() {
             (c.heading + self.turn, 8., 32., 1.06)
+        } else if let Some(phi) = self.gait.orbit {
+            self.chase = if tracked.is_some() { 2.42 } else { 2.65 };
+            let (yaw, center) = tracked.map_or(
+                (c.heading, 0.97 + self.jump - 0.7 * self.gait.swimming),
+                |s| (s.1, s.2),
+            );
+            let a = yaw + phi;
+            let up = (center + 0.22 + 1.95 * self.look.clamp(-0.21, 0.85)).max(0.64);
+            (a, self.chase, up, ((up - center) / self.chase).atan())
         } else if self.third {
-            let mut distance = 8.6;
-            for n in 1..=17 {
+            let mut distance: f32 = 5.85;
+            for n in 1..=12 {
                 let q = shifted(p, c.heading, 0., -0.5 * n as f32);
                 if self.lots.iter().any(|l| {
                     let [w, d] = l.extent();
@@ -453,8 +502,8 @@ impl Game {
             (
                 c.heading,
                 distance,
-                1.79 + distance * 0.23 + self.jump,
-                0.078 + self.look.clamp(-0.14, 0.58),
+                1.66 + distance * 0.197 + self.jump - 0.51 * self.gait.swimming,
+                0.161 + self.look.clamp(-0.19, 0.58),
             )
         } else {
             (
@@ -464,6 +513,7 @@ impl Game {
                 0.055 + self.look,
             )
         };
+        self.sight = angle;
         c.heading = angle;
         let q = shifted(p, angle, 0., -back);
         c.yaw = q[0] / 1e5;
@@ -509,10 +559,19 @@ pub(super) fn step(e: &mut Engine, ms: f32) -> Camera {
         g.camera(e)
     })
 }
-pub fn look(delta: f32) {
-    if delta.is_finite() {
-        GAME.with_borrow_mut(|g| g.look = (g.look - delta * 1.32).clamp(-0.92, 1.03))
+pub fn look(x: f32, y: f32) -> f32 {
+    if !x.is_finite() || !y.is_finite() {
+        return 0.;
     }
+    GAME.with_borrow_mut(|g| {
+        g.look = (g.look - y * 1.32).clamp(-0.92, 1.03);
+        if let Some(phi) = &mut g.gait.orbit {
+            *phi = (*phi - x * 3.5).rem_euclid(std::f32::consts::TAU);
+            0.
+        } else {
+            x
+        }
+    })
 }
 pub fn building() -> bool {
     read(|g| g.preview.is_some())
@@ -601,6 +660,8 @@ impl Game {
             46 => self.harvested.len() as i32,
             47 => l.rot,
             48 => self.tick as i32,
+            50 => self.gait.orbit.is_some() as i32,
+            51 => self.watching.map_or(-1, |i| i as i32),
             49 => self.sites.get(i as usize).map_or(-1, |t| t.kind as i32),
             _ => -1,
         }
@@ -610,6 +671,7 @@ impl Game {
         let i = a as usize;
         match op {
             2 => {
+                self.gait.orbit = None;
                 self.third = !self.third;
                 self.look = 0.;
             }
@@ -627,6 +689,10 @@ impl Game {
             5 => return self.collect(p),
             6 => {
                 self.scan = self.locate(a, p);
+                if self.scan.is_some() {
+                    self.gait.scan = 1.;
+                    self.gait.reach = 0.;
+                }
                 if self.scan.is_none() {
                     return 21;
                 }
@@ -714,6 +780,23 @@ impl Game {
             }
             27 => self.scan = None,
             28 => self.look = 0.,
+            36 => {
+                if self.subject(i).is_none() {
+                    return 29;
+                }
+                self.look = 0.;
+                self.gait.orbit = Some(0.);
+                self.watching = Some(i);
+            }
+            29 => {
+                self.watching = None;
+                self.look = 0.;
+                self.gait.orbit = if self.gait.orbit.is_some() {
+                    None
+                } else {
+                    Some(std::f32::consts::PI + 0.46)
+                };
+            }
             _ => return 31,
         }
         if matches!(op, 12..=14) {
@@ -794,6 +877,7 @@ extern "system" fn Java_space_aster_Main_play(_: Ptr, _: Ptr, op: i32, a: i32, b
             GAME.with_borrow_mut(|g| {
                 g.look = 0.;
                 g.scan = None;
+                g.gait.orbit = None;
             });
             return return_home(e);
         }
@@ -819,7 +903,7 @@ extern "system" fn Java_space_aster_Main_play(_: Ptr, _: Ptr, op: i32, a: i32, b
             }
             return 21;
         }
-        if !e.walk.active && matches!(op,4..=6|10..=15) {
+        if !e.walk.active && matches!(op,4..=6|10..=15|29|36) {
             return 27;
         }
         GAME.with_borrow_mut(|g| g.command(op, a, b, e.cam))
