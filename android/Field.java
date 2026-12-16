@@ -64,6 +64,22 @@ final class Field {
         if(back*Math.cos(cz)+Math.sin(lat)*Math.sin(cz)<0)return null;
         return new float[]{(float)(Math.cos(lat)*Math.sin(dx)),(float)(back*Math.sin(cz)-Math.sin(lat)*Math.cos(cz))};
     }
+    // Keep the point under the fingers fixed as an orthographic globe scales.
+    // Invert latitude first, then recover the longitude of the new centre.
+    static float[] anchor(double u,double v,double ratio,double cx,double cz){
+        float[] target=unproject(u,v,cx,cz);
+        u*=ratio;v*=ratio;
+        double w2=1-u*u-v*v;
+        if(target==null || w2<=0)return new float[]{(float)cx,(float)cz};
+        double w=Math.sqrt(w2),k=Math.sin(target[1])/Math.sqrt(1-u*u);
+        if(Math.abs(k)>1)return new float[]{(float)cx,(float)cz};
+        double offset=Math.atan2(v,w),lat=Math.asin(k);
+        double a=lat+offset,b=wrap(Math.PI-lat+offset);
+        double z=Math.abs(b-cz)<Math.abs(a-cz)?b:a;
+        if(Math.abs(z)>Math.PI/2)return new float[]{(float)cx,(float)cz};
+        double x=target[0]-Math.atan2(u,w*Math.cos(z)+v*Math.sin(z));
+        return new float[]{(float)wrap(x),(float)z};
+    }
     static float[] unproject(double u,double v,double cx,double cz){
         double r=1-u*u-v*v;if(r<0)return null;
         double w=Math.sqrt(r);

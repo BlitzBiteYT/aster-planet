@@ -10,7 +10,11 @@ import android.widget.FrameLayout;
 final class TabletFrame extends FrameLayout {
     static final int INK=0xff091e27, PAPER=0xfff5f4e6, EDGE=0xff263d44;
     static final int[] ACCENTS={0xff87f2cf,0xffffc477,0xffd8b4ff};
-    private final Main host;
+    private final Runnable stow;
+    private final float[] projection=new float[9];
+    private final Matrix face=new Matrix();
+    private final float[] edge=new float[4];
+    private final int slop;
     private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path shape=new Path();
     private final RectF screen=new RectF(),shell=new RectF();
@@ -18,13 +22,14 @@ final class TabletFrame extends FrameLayout {
     private LinearGradient metal;
     private int accent=ACCENTS[0],weather,minute;
     private boolean cheap,back,turning,night;
-    private final boolean still;
+    private boolean still,pressHeader,dragging;
+    private float downX,downY,pull,turn;
     private float lift;
     private ValueAnimator motion;
-    TabletFrame(Main activity,boolean reduced){
-        super(activity);host=activity;d=getResources().getDisplayMetrics().density;
+    TabletFrame(Main activity,boolean reduced,Runnable stow){
+        super(activity);this.stow=stow;
+        slop=ViewConfiguration.get(activity).getScaledTouchSlop();d=getResources().getDisplayMetrics().density;
         still=reduced;setWillNotDraw(false);setClipChildren(false);
-        setCameraDistance(d*3200);
     }
     void light(int hue,int sky,int time,boolean saving){
         boolean dark=time<360||time>1080;
@@ -45,43 +50,94 @@ final class TabletFrame extends FrameLayout {
         metal=new LinearGradient(0,shell.top,w,shell.bottom,new int[]{0xfff6ebcf,0xffc9c3b3,0xff9a958a},null,Shader.TileMode.CLAMP);
         setPivotY(h*.85f);setPivotX(w*.5f);
     }
-    void lift(boolean up,Runnable done){
-        if(motion!=null)motion.cancel();
-        animate().cancel();setRotationY(0);
-        if(still){setAlpha(up?1:0);if(done!=null)done.run();return;}
-        motion=ValueAnimator.ofFloat(lift,up?1:0);
-        motion.setDuration(up?465:285);
-        motion.setInterpolator(new android.view.animation.PathInterpolator(.25f,.04f,.25f,1));
-        motion.addUpdateListener(a->{
-            lift=(float)a.getAnimatedValue();float t=1-lift;
-            setTranslationY(t*getHeight()*1.13f);setTranslationX(-t*getWidth()*.13f);
-            setRotationX(t*38);setRotation(-t*13);setAlpha(Math.min(1,lift*6));
-            getChildAt(0).setAlpha(Math.max(0,1-t*4));
+    private void cancel(){
+        if(motion==null)return;
+        // Cancelling during pause must not run an obsolete dismiss callback.
+        motion.removeAllListeners();motion.removeAllUpdateListeners();
+        motion.cancel();motion=null;
+    }
+    void reduce(boolean value){still=value;}
+    private void play(float from,float to,int ms,ValueAnimator.AnimatorUpdateListener step,Runnable done){
+        cancel();
+        motion=ValueAnimator.ofFloat(from,to);
+        motion.setInterpolator(null);
+        motion.setDuration(Math.max(1,ms));
+        motion.addUpdateListener(step);
+        motion.addListener(new android.animation.AnimatorListenerAdapter(){
+            @Override public void onAnimationEnd(android.animation.Animator a){
+                motion=null;
+                if(done!=null)done.run();
+            }
         });
-        if(done!=null)motion.addListener(new android.animation.AnimatorListenerAdapter(){
-            public void onAnimationEnd(android.animation.Animator a){done.run();}
-        });
-        setAlpha(up?0:1);
-        if(up)motion.setStartDelay(165);
         motion.start();
     }
-    void stop(){if(motion!=null)motion.cancel();animate().cancel();}
+    void lift(boolean up,Runnable done){
+        cancel();
+        float end=up?1:0;
+        if(still || lift==end){lift=end;invalidate();if(done!=null)done.run();return;}
+        int ms=cheap?(up?220:155):(up?620:420);
+        play(lift,end,Math.round(ms*Math.abs(end-lift)),a->{
+            lift=(float)a.getAnimatedValue();invalidate();
+        },done);
+    }
+    void stop(){cancel();}
+    private void side(boolean reverse){
+        if(reverse==back)return;
+        back=reverse;getChildAt(0).setVisibility(back?INVISIBLE:VISIBLE);
+        setContentDescription(back?"Back of Atlas. Tap to return to screen.":null);
+        setClickable(back);
+    }
     void flip(){
-        if(turning)return;
+        if(turning || lift<1 || dragging)return;
+        float end=back?0:1;
+        if(still){turn=end;side(!back);invalidate();return;}
         turning=true;
-        Runnable swap=()->{
-            back=!back;getChildAt(0).setVisibility(back?INVISIBLE:VISIBLE);
-            setContentDescription(back?"Back of Atlas. Tap to return to screen.":null);
-            setClickable(back);invalidate();
-            if(!still){setRotationY(-90);animate().rotationY(0).setDuration(155).withEndAction(()->turning=false);}
-            else turning=false;
-        };
-        if(still)swap.run();else animate().rotationY(90).setDuration(155).withEndAction(swap);
+        play(turn,end,cheap?245:490,a->{
+            turn=TabletMotion.ease((float)a.getAnimatedValue());
+            side(turn>=.5f);invalidate();
+        },()->turning=false);
     }
     boolean reversed(){return back;}
-    public boolean onInterceptTouchEvent(MotionEvent event){return back||turning||(!still && lift<.95f);}
+    // The clock and empty space in the header have no touch target.
+    // Watch the whole stream so a swipe can begin there or on a button.
+    @Override public boolean dispatchTouchEvent(MotionEvent e){
+        int action=e.getActionMasked();
+        if(action==MotionEvent.ACTION_DOWN){
+            downX=e.getX();downY=e.getY();
+            pressHeader=!turning && !back && lift==1 && downY<screen.top+46*d;
+        }
+        if(e.getPointerCount()>1)pressHeader=false;
+        if(pressHeader && !dragging && action==MotionEvent.ACTION_MOVE && e.getY()-downY>slop
+                && e.getY()-downY>Math.abs(e.getX()-downX)){
+            cancel();dragging=true;
+        }
+        if(dragging && !still){
+            pull=Math.min(.45f,Math.max(0,e.getY()-downY)/Math.max(1,getHeight())*.85f);
+            invalidate();
+        }
+        return super.dispatchTouchEvent(e);
+    }
+    @Override public boolean onInterceptTouchEvent(MotionEvent e){
+        return turning || lift<1 || back || dragging;
+    }
     public boolean onTouchEvent(MotionEvent e){
-        if(back && e.getActionMasked()==MotionEvent.ACTION_UP)performClick();
+        if(turning || lift<1)return true;
+        int action=e.getActionMasked();
+        if(back){
+            if(action==MotionEvent.ACTION_UP)performClick();
+        }else if(dragging){
+            float delta=Math.max(0,e.getY()-downY);
+            if(action==MotionEvent.ACTION_UP || action==MotionEvent.ACTION_CANCEL){
+                dragging=pressHeader=false;
+                if(action==MotionEvent.ACTION_UP && delta>Math.min(84*d,getHeight()*.20f))stow.run();
+                else if(pull>0)play(0,1,180,new ValueAnimator.AnimatorUpdateListener(){
+                    final float start=pull;
+                    public void onAnimationUpdate(ValueAnimator a){
+                        pull=start*(1-TabletMotion.ease((float)a.getAnimatedValue()));invalidate();
+                    }
+                },null);
+            }
+        }
         return true;
     }
     public boolean performClick(){super.performClick();if(back)flip();return true;}
@@ -143,9 +199,17 @@ final class TabletFrame extends FrameLayout {
         c.drawText("A  S  T  E  R",x,b-2*d,p);
     }
     private void glove(Canvas c,boolean right){
-        c.save();c.translate(right?getWidth():0,getHeight());
+        float release=(float)Math.sin(Math.PI*turn);
+        float grasp=1-TabletMotion.ease((lift-(right?.38f:.51f))/.38f);
+        float loose=cheap?0:grasp+(right?1.42f:0)*release;
+        // One glove follows the hinge while the other releases and regrips.
+        float inward=right?0:shell.width()*.5f*(1-Math.abs((float)Math.cos(Math.PI*turn)));
+        c.save();c.translate((right?getWidth():inward)+(right?1:-1)*screen.left*loose*.65f,
+                             getHeight()+loose*getHeight()*.29f);
+        c.rotate((right?1:-1)*loose*12+release*16);
         float w=screen.left;
         c.scale((right?-1:1)*w/60,Math.min(getHeight()*.46f/180,w/55));
+        poly(c,0xff948c7d,-4,-15,63,-16,105,170,-54,170);
         poly(c,0xff212f36,-4,8,-4,-139,12,-150,34,-135,50,-91,42,-48,68,10);
         poly(c,0xff55676b,-2,-130,13,-144,26,-123,16,-75,-2,-95);
         poly(c,0xff10212a,0,-111,24,-153,40,-184,53,-190,59,-183,56,-158,45,-131,42,-95,22,-73);
@@ -158,8 +222,63 @@ final class TabletFrame extends FrameLayout {
         poly(c,accent,0,-76,42,-96,46,-82,0,-62);
         c.restore();
     }
-    protected void onDraw(Canvas c){shell(c);}
-    protected void dispatchDraw(Canvas c){
+    // Rotate the two faces about a common hinge and project the exposed
+    // rail separately. The case keeps a visible edge even at exactly 90°.
+    private void project(Canvas c,float pitch,float yaw,float thickness){
+        // Pinhole projection of a rigid plane, yaw then pitch. Keep a
+        // nonzero determinant at the edge so touch and Canvas inverses exist.
+        double rx=Math.toRadians(pitch),ry=Math.toRadians(yaw);
+        float sx=(float)Math.sin(rx),cx=(float)Math.cos(rx),sy=(float)Math.sin(ry);
+        float focus=2600*d;
+        projection[0]=Math.max(.0001f,(float)Math.cos(ry));
+        projection[3]=sx*sy;projection[4]=cx;
+        projection[6]=cx*sy/focus;projection[7]=-sx/focus;projection[8]=1;
+        face.setValues(projection);
+        float x=shell.centerX(),y=shell.centerY();
+        face.preTranslate(-x,-y);face.postTranslate(x,y);
+        if(thickness>0){
+            float dir=back?-1:1;
+            float left=back?shell.right:shell.left;
+            edge[0]=edge[2]=left;edge[1]=shell.top;edge[3]=shell.bottom;
+            face.mapPoints(edge);
+            float a=edge[0]-dir*thickness*.5f,b=edge[0]+dir*thickness*.5f;
+            c.save();c.translate(a,edge[1]);c.scale(dir,1);
+            float h=edge[3]-edge[1];
+            round(c,0,0,thickness+d,h,5*d,EDGE);
+            round(c,thickness*.19f,17*d,thickness*.76f,h-17*d,2*d,0xffaaa592);
+            round(c,thickness*.38f,h*.18f,thickness*.86f,h*.34f,2*d,0xffeea547);
+            c.restore();face.postTranslate(b-edge[0],0);
+        }
+        c.concat(face);
+    }
+    @Override protected void dispatchDraw(Canvas c){
+        if(lift==0)return;
+        float rise=TabletMotion.ease((lift-.19f)/.61f);
+        float settle=TabletMotion.ease((lift-.78f)/.22f);
+        float travel=1-rise;
+        float spring=cheap?0:rise*(1-settle);
+        float flip=(float)Math.sin(Math.PI*turn);
+        float arc=(float)Math.sin(Math.PI*rise);
+        float depth=travel+pull;
+        c.drawColor(((int)(64*rise*(1-pull)))<<24);
+        c.save();
+        if(lift<1 || flip>.0001f || pull>0){
+            c.translate(getWidth()*(.12f*travel+.055f*arc),
+                getHeight()*(1.18f*depth-.025f*spring+.028f*flip));
+            float scale=1-.14f*travel-.11f*flip;
+            c.scale(scale,scale,shell.centerX(),shell.centerY());
+            c.rotate(11*depth-2.5f*arc-.9f*spring+3*flip,shell.centerX(),shell.centerY());
+            c.save();
+            float yaw=180*(back?turn-1:turn);
+            project(c,cheap?0:36*depth-3*spring+6*flip,yaw+9*travel,flip*d*19);
+        }else c.save();
+        shell(c);
+        drawPanel(c);
+        c.restore();
+        glove(c,false);glove(c,true);c.restore();
+    }
+    private void drawPanel(Canvas c){
+        if(back)return;
         c.save();shape.rewind();shape.addRoundRect(screen,13*d,13*d,Path.Direction.CW);c.clipPath(shape);
         super.dispatchDraw(c);
         if(!cheap&&!back){
@@ -179,6 +298,21 @@ final class TabletFrame extends FrameLayout {
                 }else if(weather==9||weather==10)dot(c,dx,y+h-(i%8)*d,r*.75f,0x8ab78651);
             }
         }
-        c.restore();glove(c,false);glove(c,true);
+        if(turn>0 && turn<.5f && !cheap){
+            float x=screen.right-2*turn*screen.width();
+            float l=screen.width()*.2f;
+            poly(c,0x23eafafb,x,screen.top,x+l,screen.top,x,screen.bottom,x-l,screen.bottom);
+        }
+        if(lift<1){
+            float wake=TabletMotion.ease((lift-.52f)/.42f);
+            c.drawColor(((int)(255*(1-wake)))<<24 | 0x061822);
+            if(!cheap && wake>0 && wake<1){
+                float x=screen.left+screen.width()*wake;
+                float l=screen.width()*.16f;
+                poly(c,0x21ddfffa,x,screen.top,x+l,screen.top,x,screen.bottom,x-l,screen.bottom);
+                line(c,screen.left,screen.top,x,screen.top,3*d,accent);
+            }
+        }
+        c.restore();
     }
 }

@@ -873,7 +873,13 @@ extern "system" fn Java_space_aster_Main_play(_: Ptr, _: Ptr, op: i32, a: i32, b
         }
         if op == 37 {
             e.reading = a != 0;
-            GAME.with_borrow_mut(|g| g.gait.reading = a != 0);
+            GAME.with_borrow_mut(|g| {
+                g.gait.reading = a != 0;
+                // Reduced motion snaps the rig and the Android close-up together.
+                if b != 0 {
+                    g.gait.tablet = if a != 0 { 1. } else { 0. };
+                }
+            });
             if a != 0 {
                 e.rig.clear();
             }

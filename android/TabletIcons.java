@@ -12,7 +12,8 @@ final class TabletIcons extends Drawable {
         {4,3,20,3,20,21,4,21,4,3,-1,8,3,8,21,-1,11,8,16,8,-1,11,12,14,12},
         {12,1,22,12,12,23,2,12,12,1,-1,8,15,12,7,16,15,12,13,8,15},
         {2,10,7,6,7,14,2,10,-1,22,14,17,10,17,18,22,14,-1,7,10,14,10,18,7,18,4,-1,17,14,10,14,6,17,6,20},
-        {5,3,19,3,19,21,12,16,5,21,5,3}
+        {5,3,19,3,19,21,12,16,5,21,5,3},
+        {1,12,5,12,-1,19,12,23,12,-1,12,1,12,5,-1,12,19,12,23}
     };
     private final Paint pen=new Paint(3);
     private final Path trace=new Path();
@@ -27,6 +28,10 @@ final class TabletIcons extends Drawable {
             float y=path[i++];
             if(start)trace.moveTo(x,y);else trace.lineTo(x,y);
             start=false;
+        }
+        if(k==8){
+            trace.addCircle(12,12,7,Path.Direction.CW);
+            trace.addCircle(12,12,2,Path.Direction.CW);
         }
         if(k==2)trace.addCircle(12,12,4,Path.Direction.CW);
     }

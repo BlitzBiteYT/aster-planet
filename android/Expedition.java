@@ -140,6 +140,7 @@ final class Expedition {
     }
     private TextView button(String label,Runnable click){
         TextView v=text(label,13,MINT);v.setBackground(bg(SEA,16));v.setMinHeight(dp(46));
+        TabletMotion.feedback(v,dp(16));
         v.setOnClickListener(view->click.run());return v;
     }
     private void attach(FrameLayout parent,View view,int gravity,int x,int y,int w,int h){

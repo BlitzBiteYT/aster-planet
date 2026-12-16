@@ -1,5 +1,6 @@
 package space.aster;
 
+import android.animation.ValueAnimator;
 import android.app.AlertDialog;
 import android.app.Dialog;
 import android.graphics.*;
@@ -52,7 +53,8 @@ final class Atlas {
         TextView t=text(label,14,TEAL);
         t.setGravity(Gravity.CENTER);t.setPadding(dp(9),dp(6),dp(9),dp(6));
         t.setMinHeight(dp(48));t.setBackground(bg(SEA,13));
-        t.setOnClickListener(v->action.run());
+        TabletMotion.feedback(t,dp(13));
+        t.setOnClickListener(v->{if(!closing)action.run();});
         return t;
     }
     private LinearLayout row(LinearLayout parent){
@@ -75,6 +77,8 @@ final class Atlas {
     private static final int[] ORDER={HOME,MAP,SCAN,CAMP,LOG};
     private final FieldLog log;
     private TabletFrame frame;
+    private TabletMotion.Dock dock;
+    private ValueAnimator transition;
     private TextView clock,forecast,report,skyText,selection,stock,light;
     private PlanetChart wallpaper;
     private Bitmap landscape;
@@ -92,10 +96,15 @@ final class Atlas {
     private int generation;
 
     boolean visible(){return sheet!=null && sheet.isShowing();}
-    private void stow(){
+    private void stow(){stow(null);}
+    private void stow(Runnable after){
         if(!visible()||closing)return;
         closing=true;
-        frame.lift(false,this::dismiss);
+        host.tabletPose(false);
+        frame.lift(false,()->{
+            dismiss();
+            if(after!=null)after.run();
+        });
     }
     void dismiss(){
         if(prompt!=null){prompt.dismiss();prompt=null;}
@@ -103,7 +112,8 @@ final class Atlas {
         Dialog old=sheet;sheet=null;serial++;generation++;lifetime++;
         landscape=null;scenery=null;inset=null;loadingInset=false;activeChart=null;
         host.detachCamp();host.tablet(false);old.dismiss();
-        frame.stop();frame=null;closing=false;
+        if(transition!=null){transition.cancel();transition=null;}
+        frame.stop();frame=null;dock=null;closing=false;
         wallpaper=null;body=null;scroll=null;clock=null;book=null;
         java.util.Arrays.fill(tabs,null);
         forecast=report=skyText=selection=stock=light=null;
@@ -127,10 +137,9 @@ final class Atlas {
         };
         Window window=sheet.getWindow();
         window.setBackgroundDrawableResource(android.R.color.transparent);
-        window.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
-        window.setDimAmount(.24f);
+        window.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
         window.setWindowAnimations(0);
-        frame=new TabletFrame(host,log.reduced());
+        frame=new TabletFrame(host,host.reducedMotion(),this::stow);
         LinearLayout panel=new LinearLayout(host);panel.setOrientation(LinearLayout.VERTICAL);
         panel.setBackgroundColor(INK);frame.addView(panel,-1,-1);
         LinearLayout head=row(panel);head.setPadding(dp(7),0,dp(4),0);
@@ -149,13 +158,14 @@ final class Atlas {
         body=new LinearLayout(host);body.setOrientation(LinearLayout.VERTICAL);
         scroll.addView(body,-1,-2);
         panel.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
-        LinearLayout nav=row(panel);
+        dock=new TabletMotion.Dock(host);panel.addView(dock,-1,-2);
         for(int i=0;i<5;i++){
             final int k=ORDER[i];
             TextView t=tabs[i]=button(new String[]{"Home","Map","Scan","Camp","Log"}[i],()->page(k));
             t.setPadding(0,dp(4),0,dp(4));t.setTextSize(12);
             t.setCompoundDrawablePadding(dp(3));
-            nav.addView(t,new LinearLayout.LayoutParams(0,dp(53),1));
+            t.setBackgroundColor(Color.TRANSPARENT);
+            dock.addView(t,new LinearLayout.LayoutParams(0,dp(53),1));
         }
         sheet.setContentView(frame);
         // Dialog dispatches Back to onBackPressed only for cancelable windows.
@@ -178,21 +188,37 @@ final class Atlas {
             wallpaper.setVisibility(View.GONE);
         }
     }
+    private static int tabFor(int page){
+        for(int i=1;i<ORDER.length;i++)if(ORDER[i]==page)return i;
+        return 0;
+    }
     private void page(int which){
-        if(sheet==null)return;
-        if(!log.reduced() && generation!=0 && app!=which && visible()){
-            body.animate().cancel();body.setAlpha(.5f);body.setTranslationY(dp(6));
-            body.animate().alpha(1).translationY(0).setDuration(140).start();
+        if(sheet==null || closing)return;
+        boolean animate=visible() && TabletMotion.enabled(host);
+        int target=tabFor(which);
+        int direction=Integer.compare(target,tabFor(app));
+        if(transition!=null){transition.cancel();transition=null;}
+        if(animate && app!=which){
+            int dx=direction*dp(22),dy=direction==0?dp(which==HOME?-10:10):0;
+            transition=ValueAnimator.ofFloat(1,0);transition.setDuration(205);
+            transition.setInterpolator(new android.view.animation.DecelerateInterpolator(1.6f));
+            transition.addUpdateListener(a->{
+                float t=(float)a.getAnimatedValue();
+                body.setTranslationX(dx*t);body.setTranslationY(dy*t);body.setAlpha(1-.64f*t);
+            });
+            transition.start();
+        }else{
+            body.setAlpha(1);body.setTranslationX(0);body.setTranslationY(0);
         }
         host.detachCamp();app=which;generation++;activeChart=null;
         accent=TabletFrame.ACCENTS[log.color(book.current,camp.f[1])];
         body.removeAllViews();forecast=report=skyText=selection=stock=light=null;wallpaper=null;scenery=null;
         int margin=which==HOME?0:dp(9);
         body.setPadding(margin,0,margin,dp(8));
+        dock.select(target,accent,animate);
         for(int i=0;i<5;i++){
-            boolean active=ORDER[i]==which || i==0&&(which==EXPLORE||which==WORLDS||which==DEVICE);
+            boolean active=i==target;
             int ink=active?accent:0xffb8cdd1;
-            tabs[i].setBackgroundColor(active?0xff173941:INK);
             tabs[i].setTextColor(ink);tabs[i].setSelected(active);
             tabs[i].setCompoundDrawables(null,new TabletIcons(i,dp(20),ink),null,null);
         }
@@ -348,13 +374,14 @@ final class Atlas {
             log.prefs.edit().putBoolean("globe",!log.globe()).apply();page(DEVICE);
         });
         full("Reduce motion   ·   "+(log.reduced()?"On":"Off"),()->{
-            log.prefs.edit().putBoolean("reduce",!log.reduced()).apply();page(DEVICE);
+            log.prefs.edit().putBoolean("reduce",!log.reduced()).apply();
+            frame.reduce(host.reducedMotion());page(DEVICE);
         });
-        hint("Motion and landscape changes apply on the next open. Light and battery saver use the globe.");
+        hint("Pull down on the header to stow. The landscape updates on next open. Light and battery saver use the globe.");
         full("Graphics, controls & sound",()->{dismiss();host.settingsPanel();});
     }
     private void go(float[] pose){
-        host.goTo(book.current,pose);dismiss();
+        long id=book.current;stow(()->host.goTo(id,pose));
     }
     private String range(Field.Pin p){
         float[] a=book.here().camera;
@@ -398,7 +425,12 @@ final class Atlas {
         // Keep a scrollable strip beside the chart, even in short landscape windows.
         LinearLayout map=row(body);
         int height=Math.max(dp(144),Math.min(dp(300),host.getResources().getDisplayMetrics().heightPixels/3));
-        map.addView(chart,new LinearLayout.LayoutParams(0,height,1));
+        FrameLayout viewport=new FrameLayout(host);viewport.addView(chart,-1,-1);
+        TextView center=button("",chart::center);center.setContentDescription("Recenter on player");
+        center.setCompoundDrawables(new TabletIcons(8,dp(22),PALE),null,null,null);
+        center.setBackground(bg(0xb7071a27,13));center.setPadding(dp(13),0,dp(13),0);
+        viewport.addView(center,new FrameLayout.LayoutParams(dp(48),dp(48),Gravity.END|Gravity.BOTTOM));
+        map.addView(viewport,new LinearLayout.LayoutParams(0,height,1));
         LinearLayout rail=new LinearLayout(host);rail.setOrientation(LinearLayout.VERTICAL);
         map.addView(rail,dp(64),-2);
         TextView plus=button("+",()->chart.scale(1.7f));plus.setContentDescription("Zoom in");
@@ -450,37 +482,15 @@ final class Atlas {
             int kind=Field.kind(data);
             log.record(id,kind);signal=new Field.Pin(id,Field.x(data),Field.z(data),Field.KINDS[kind]);
         }
-        if(app==SCAN||app==HOME||app==MAP||app==LOG)page(app);
+        if((k>=8 && app==HOME)||(k<8 && app==SCAN))page(app);
     }
     private void scanner(){
         LinearLayout target=row(body);
         final float[] a=book.here().camera;
-        View scope=new View(host){
-            final Paint brush=new Paint(Paint.ANTI_ALIAS_FLAG);
-            protected void onDraw(Canvas c){
-                float r=getWidth()*.43f;
-                c.translate(getWidth()/2f,getHeight()/2f);
-                brush.setStyle(Paint.Style.STROKE);brush.setStrokeWidth(dp(1));brush.setColor(0x708ce6cc);
-                for(int i=1;i<=3;i++)c.drawCircle(0,0,i*r/3,brush);
-                c.drawLine(0,-r,0,r,brush);c.drawLine(-r,0,r,0,brush);
-                brush.setStyle(Paint.Style.FILL);brush.setColor(accent);
-                c.drawCircle(0,0,dp(3),brush);
-                if(signal!=null){
-                    float angle=Field.bearing(a[0],a[1],signal.x,signal.z)-(float)Math.toDegrees(a[2]);
-                    c.rotate(angle);
-                    float distance=(float)Field.distance(a[0],a[1],signal.x,signal.z);
-                    float radius=r*Math.min(1,distance/(signalFilter==4?400:(camp.f[7]&2)!=0?150:80));
-                    brush.setColor(GOLD);c.drawCircle(0,-radius,dp(4),brush);
-                    brush.setColor(0x55ffd788);c.drawCircle(0,-radius,dp(8),brush);
-                }else{
-                    brush.setColor(0x5555e3c1);
-                    c.drawArc(-r,-r,r,r,awaiting?System.currentTimeMillis()%1100*360f/1100:-90,55,true,brush);
-                    if(awaiting&&!host.lowPower())postInvalidateDelayed(42);
-                }
-            }
-        };
+        int reach=signalFilter==4?400:(camp.f[7]&2)!=0?150:80;
+        Radar scope=new Radar(host,accent,signal,a,reach,awaiting && filter<8);
         target.addView(scope,dp(96),dp(96));
-        add(target,text(awaiting?"Scanning…":signal==null?"Select a signal":"Detected   /   "+signal.label+"\n"+range(signal),15,accent),1);
+        add(target,text(awaiting && filter<8?"Scanning…":signal==null?"Select a signal":"Detected   /   "+signal.label+"\n"+range(signal),15,accent),1);
         if(signal!=null){
             LinearLayout next=row(body);
             add(next,main("Track",()->track(signal)),1);
@@ -497,6 +507,9 @@ final class Atlas {
             if(i%2==0)pair=row(body);
             int k=i+1;
             TextView t=button(options[i],()->search(k));
+            if((awaiting&&filter==k) || (signal!=null && signalFilter==k)){
+                t.setBackground(bg(accent,13));t.setTextColor(INK);
+            }
             if(!camp.active() && (k==4||k==5||k==7)){t.setEnabled(false);t.setTextColor(0xff93a2a8);}
             add(pair,t,1);
         }

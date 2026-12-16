@@ -42,7 +42,7 @@ impl Gait {
             return;
         }
         self.tablet =
-            (self.tablet + if self.reading { dt * 2.25 } else { -dt * 3.25 }).clamp(0., 1.);
+            (self.tablet + if self.reading { dt / 0.62 } else { -dt / 0.42 }).clamp(0., 1.);
         let from = old.unwrap_or(at);
         let d = dist(from, at);
         let d = if d > 2. { 0. } else { d };
@@ -107,6 +107,30 @@ mod tests {
             m.reach = 1.;
             m.advance(0., [0., 3.8], 0., false, 0.);
             assert_eq!(m.reach, 1.);
+        }
+    }
+    #[test]
+    fn reading_reverses_without_a_jump_at_any_frame_rate() {
+        for hz in [30, 60, 120] {
+            let mut m = Gait {
+                reading: true,
+                ..Gait::default()
+            };
+            let dt = 1. / hz as f32;
+            for _ in 0..(hz * 3 / 10) {
+                m.advance(dt, [0.; 2], 0., false, 0.);
+            }
+            assert!((m.tablet - 0.30 / 0.62).abs() < 0.0001);
+            let partial = m.tablet;
+            m.reading = false;
+            m.advance(0., [0.; 2], 0., false, 0.);
+            assert_eq!(partial, m.tablet);
+            m.advance(dt, [0.; 2], 0., false, 0.);
+            assert!((m.tablet - partial + dt / 0.42).abs() < 0.0001);
+            for _ in 0..hz {
+                m.advance(dt, [0.; 2], 0., false, 0.);
+            }
+            assert_eq!(m.tablet, 0.);
         }
     }
     #[test]

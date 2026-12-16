@@ -152,6 +152,24 @@ fn hinge(start: V, end: V, pole: V, length: f32) -> V {
     add(lerp(start, end, 0.5), mul(bend, extension))
 }
 
+// One rigid frame drives the case and both wrist targets. Lead with the
+// drawing hand, turn the case clear of the belt, then absorb its weight.
+fn held_tablet(t: f32, breath: f32) -> Bone {
+    let draw = smooth((t - 0.21) / 0.42);
+    let meet = smooth((t - 0.42) / 0.46);
+    let raise = smooth((t - 0.47) / 0.40);
+    let settle = smooth((t - 0.85) / 0.15);
+    let center = [
+        (0.195 + 0.235 * draw) * (1. - meet),
+        1.027 - 0.036 * (PI * draw).sin() + 0.269 * raise - 0.031 * settle + 0.007 * breath,
+        -0.179 + 0.486 * draw + 0.105 * meet - 0.019 * settle,
+    ];
+    Bone::new(center)
+        .yaw(FRAC_PI_2 * (1. - smooth((t - 0.38) / 0.41)))
+        .roll(-0.24 * (PI * meet).sin())
+        .pitch(0.86 * raise - 0.09 * settle + 0.009 * breath * settle)
+}
+
 struct Model<'a> {
     v: &'a mut Mesh,
     lod: u8,
@@ -464,16 +482,33 @@ impl Model<'_> {
         let lean = lean + (0.23 + 0.875 * p.pace - lean) * p.swim;
         let h = 0.952 - lift - 0.037 * stride - 0.094 * p.run - 0.46 * crouch - 0.167 * p.land
             + 0.007 * breath;
-        let hip = [0.022 * p.phase.sin() * stride, h, -0.12 * crouch];
+        // Eyes lead the shoulders on the draw. The hips counterbalance the
+        // turn and the helmet settles towards the screen before the wrists.
+        let t = p.tablet;
+        let draw = smooth(t / 0.29) * (1. - smooth((t - 0.33) / 0.37));
+        let attention = smooth(t / 0.24);
+        let read = smooth((t - 0.34) / 0.43);
+        let hip = [
+            0.022 * p.phase.sin() * stride - 0.028 * draw,
+            h - 0.027 * draw,
+            -0.12 * crouch,
+        ];
+        let lean = lean + 0.052 * draw + 0.035 * read;
         let b = Bone::new(hip)
-            .yaw(swing * 0.183)
-            .roll(-p.drift * 0.18)
+            .yaw(swing * 0.183 + 0.29 * draw)
+            .roll(-p.drift * 0.18 - 0.073 * draw)
             .pitch(lean);
         let head = b
             .child([0., 0.706, 0.])
-            .yaw(p.turn + 0.094 * (p.time * 1.43).sin() - 0.115 * swing)
+            .yaw(
+                (p.turn + 0.094 * (p.time * 1.43).sin() - 0.115 * swing) * (1. - attention)
+                    + 0.31 * draw
+                    + 0.033 * read * (1.77 * p.time).sin(),
+            )
             .pitch(
-                p.look - lean * 0.85
+                p.look * (1. - attention) - lean * 0.85
+                    + 0.26 * draw
+                    + 0.40 * read
                     + 0.035 * (p.time * 1.78).sin()
                     + crouch * 0.49
                     + p.scan * 0.52
@@ -620,30 +655,18 @@ impl Model<'_> {
             hand = lerp(hand, add(joint, lerp(tread, paddle, p.pace)), p.swim);
             pole = lerp(pole, [s, 0.3, 0.], p.swim);
             if p.tablet > 0. {
-                let t = p.tablet;
-                let lift = smooth((t - 0.33) * 1.5);
-                let reach = smooth(t * 3.);
-                // The right hand reaches behind the hip and swings the case around the belt.
-                let around = smooth((t - 0.30) * 3.);
-                let center = lerp([0.32, 1.04, -0.21], [0., 1.26, 0.39], lift);
-                let b = Bone::new(add(
-                    center,
-                    [
-                        0.19 * (PI * around).sin(),
-                        -0.09 * (PI * lift).sin(),
-                        0.16 * (PI * around).sin(),
-                    ],
-                ))
-                .yaw((1. - around) * 1.57)
-                .pitch(0.79 * lift);
-                if i == 0 && t > 0.27 {
+                let b = held_tablet(t, breath);
+                if i == 0 && t > 0.19 {
                     self.tablet(b, p.crest);
                 }
                 let weight = if s > 0. {
-                    reach
+                    smooth(t / 0.25)
                 } else {
-                    smooth((t - 0.47) * 2.8)
+                    // The supporting hand rises ahead of contact, palm up.
+                    hand = lerp(hand, [-0.27, 1.16, 0.30], smooth((t - 0.26) / 0.36));
+                    smooth((t - 0.59) / 0.22)
                 };
+                pole = lerp(pole, [s * 0.62, -1., -0.19], weight);
                 hand = lerp(hand, b.p([s * 0.199, -0.032, 0.]), weight);
             }
             self.arm(joint, hand, s, p.role, pole);
@@ -903,6 +926,22 @@ impl Scene<'_> {
 mod tests {
     use super::*;
 
+    #[test]
+    fn tablet_grips_follow_a_single_rigid_case() {
+        let mut old = held_tablet(0., 0.);
+        for i in 1..=120 {
+            let b = held_tablet(i as f32 / 120., 0.);
+            let wrist = |frame: Bone, sign: f32| frame.p([sign * 0.199, -0.032, 0.]);
+            let span = sub(wrist(b, 1.), wrist(b, -1.));
+            assert!((dot(span, span).sqrt() - 0.398).abs() < 0.00001);
+            for side in [-1., 1.] {
+                let d = sub(wrist(b, side), wrist(old, side));
+                assert!(dot(d, d).sqrt() < 0.035);
+            }
+            old = b;
+        }
+        assert!(old.at[2] > 0.38 && old.at[1] > 1.24 && old.at[0].abs() < 0.001);
+    }
     #[test]
     fn two_link_joints_keep_segment_length() {
         let start = [0., 1., 0.];

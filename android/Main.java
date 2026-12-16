@@ -47,12 +47,22 @@ public final class Main extends Activity implements GLSurfaceView.Renderer {
     }
     boolean readingTablet(){return reading;}
     boolean lowPower(){return heat>0 || settings[0]==1 || settings[7]==3;}
+    boolean reducedMotion(){
+        return log.reduced() || (android.os.Build.VERSION.SDK_INT>=26 &&
+            !android.animation.ValueAnimator.areAnimatorsEnabled());
+    }
+    // Release the physical grip as the overlay drops, but keep gameplay
+    // input covered until the stow animation is finished.
+    void tabletPose(boolean open){
+        int snap=reducedMotion()?1:0;
+        tasks.add(()->play(37,open?1:0,snap));
+    }
     void tablet(boolean open){
         reading=open;
         hud.setVisibility(open||hidden?View.GONE:View.VISIBLE);
         audio.tablet(open,settings[10]);
         nextFrame=0;lastInteraction=System.nanoTime();
-        tasks.add(()->play(37,open?1:0,0));
+        tabletPose(open);
     }
     void track(long id,Field.Pin pin){
         log.pin(id,pin);route=pin;lastInteraction=System.nanoTime();

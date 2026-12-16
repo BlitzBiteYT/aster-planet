@@ -29,6 +29,15 @@ public final class FieldTest {
                 near(pos[1],lat,.000002);
             }
         }
+        for(double lon:new double[]{.15,3.12,-3.11}){
+            for(double lat:new double[]{-.85,.4,1.1}){
+                float[] before=Field.unproject(.23,.27,lon,lat);
+                float[] center=Field.anchor(.23,.27,.55,lon,lat);
+                float[] after=Field.project(before[0],before[1],center[0],center[1]);
+                near(after[0],.23*.55,.000001);
+                near(after[1],.27*.55,.000001);
+            }
+        }
         assert Field.clock(389).equals("06:29");
         assert Field.clock(1051).equals("17:31");
         assert Field.countdown(720,1).equals("Sunset in 1m 30s");

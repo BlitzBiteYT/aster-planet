@@ -1,5 +1,6 @@
 package space.aster;
 
+import android.animation.ValueAnimator;
 import android.graphics.*;
 import android.view.*;
 import android.widget.*;
@@ -50,11 +51,12 @@ public class TabletUiTest {
         root.layout(0,0,w,b);
         Bitmap image=Bitmap.createBitmap(w,b,Bitmap.Config.ARGB_8888);
         Canvas c=new Canvas(image);
-        c.drawBitmap(landscape,null,new Rect(0,0,w,b),null);c.drawColor(0x3d000000);
+        c.drawBitmap(landscape,null,new Rect(0,0,w,b),null);
         root.draw(c);
         try(FileOutputStream out=new FileOutputStream(file+".png")){
             image.compress(Bitmap.CompressFormat.PNG,100,out);
         }
+        image.recycle();
         TextView[] tabs=get(a,"tabs");
         for(TextView t:tabs)assertTrue(t.getWidth()>=48 && t.getHeight()>=48);
     }
@@ -115,5 +117,82 @@ public class TabletUiTest {
         a.show(j,map,region,get(h,"options"),Atlas.HOME,1|(24<<8),2,e.current());
         root=get(a,"frame");tap("Stop tracking");assertNull(log.pin(0));
         a.dismiss();
+        exerciseMotion(log,e,j,map,region,berry,chart);
+    }
+
+    private void frames(String name,ValueAnimator... animators)throws Exception{
+        for(ValueAnimator anim:animators)assertNotNull(name,anim);
+        long ms=animators[0].getDuration();
+        int count=System.getenv("ATLAS_REEL")==null?4:Math.max(1,Math.round(ms*.030f));
+        for(int i=0;i<=count;i++){
+            for(ValueAnimator anim:animators)anim.setCurrentPlayTime(Math.min(ms*i/count,anim.getDuration()));
+            save(name+"-"+String.format(java.util.Locale.US,"%03d",i));
+        }
+        for(ValueAnimator anim:animators)anim.end();
+    }
+
+    private void header(int action,float y){
+        MotionEvent e=MotionEvent.obtain(0,20,action,420,y,0);
+        root.dispatchTouchEvent(e);e.recycle();
+    }
+
+    private void exerciseMotion(FieldLog log,Expedition e,Journal j,Bitmap map,
+                                Bitmap region,long berry,Method chart)throws Exception{
+        log.prefs.edit().putBoolean("reduce",false).commit();
+        ValueAnimator.setDurationScale(1);
+        a.show(j,map,region,get(h,"options"),Atlas.HOME,1|(24<<8),2,e.current());
+        a.setScene(landscape);
+        root=get(a,"frame");
+        frames("raise",(ValueAnimator)get(root,"motion"));
+        assertEquals(1f,(float)get(root,"lift"),0);
+        root.flip();frames("turn",(ValueAnimator)get(root,"motion"));
+        assertTrue(root.reversed());
+        root.performClick();frames("return",(ValueAnimator)get(root,"motion"));
+        assertFalse(root.reversed());
+
+        // Interrupt a page transition and start a second one before it settles.
+        page(Atlas.LOG);
+        ValueAnimator old=get(a,"transition");
+        old.setCurrentPlayTime(60);
+        page(Atlas.SCAN);
+        assertFalse(old.isRunning());
+        Object dock=get(a,"dock");
+        frames("dock",get(dock,"slide"),get(a,"transition"));
+        a.result(0,3,get(a,"serial"),berry);
+        LinearLayout body=get(a,"body");
+        Radar scope=(Radar)((ViewGroup)body.getChildAt(0)).getChildAt(0);
+        frames("sweep",(ValueAnimator)get(scope,"sweep"));
+        assertEquals(1f,(float)get(scope,"phase"),0);
+
+        tap("Map");
+        PlanetChart local=get(a,"activeChart");
+        local.detail((Bitmap)chart.invoke(null,16384));
+        frames("trace",get(local,"route"),get(dock,"slide"),get(a,"transition"));
+        assertEquals(1f,(float)get(local,"traced"),0);
+        float radius=get(local,"radius");
+        float x=local.getWidth()/2f+radius*.005f;
+        float lon=(float)get(local,"x")+.005f*.12288f;
+        local.pinchAt(x,local.getHeight()/2f,.55f);
+        float newRadius=get(local,"radius");
+        assertEquals(lon,(float)get(local,"x")+.005f*radius/newRadius*.12288f,1e-7);
+        local.center();frames("center",(ValueAnimator)get(local,"travel"));
+        assertEquals(4f,(float)get(local,"zoom"),.001f);
+
+        // A short header drag springs back without letting go of the game.
+        header(MotionEvent.ACTION_DOWN,55);header(MotionEvent.ACTION_MOVE,94);
+        header(MotionEvent.ACTION_UP,94);
+        ValueAnimator spring=get(root,"motion");assertNotNull(spring);spring.end();
+        assertEquals(0f,(float)get(root,"pull"),0);assertTrue(a.visible());
+        tap("Stow");frames("lower",(ValueAnimator)get(root,"motion"));
+        assertFalse(a.visible());
+
+        a.show(j,map,region,get(h,"options"),Atlas.HOME,1|(24<<8),2,e.current());
+        root=get(a,"frame");
+        ValueAnimator rise=get(root,"motion");rise.end();save("again");
+        header(MotionEvent.ACTION_DOWN,55);header(MotionEvent.ACTION_MOVE,190);
+        header(MotionEvent.ACTION_UP,190);
+        ValueAnimator away=get(root,"motion");assertNotNull(away);
+        assertTrue((boolean)get(a,"closing"));a.dismiss();
+        assertFalse(away.isRunning());assertFalse(h.readingTablet());
     }
 }

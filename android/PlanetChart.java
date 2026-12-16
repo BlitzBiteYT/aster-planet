@@ -1,5 +1,6 @@
 package space.aster;
 
+import android.animation.ValueAnimator;
 import android.graphics.*;
 import android.view.*;
 import java.util.*;
@@ -22,6 +23,9 @@ final class PlanetChart extends View {
     private float x,z,zoom=1,radius,startX,startY,lastX,lastY;
     private final ScaleGestureDetector pinch;
     private boolean drag,dirty=true;
+    private ValueAnimator travel,route;
+    private float traced=1;
+    private final DashPathEffect dash;
     private int minute;
     private Field.Pin selected;
     private final List<Field.Pin> marks;
@@ -30,6 +34,7 @@ final class PlanetChart extends View {
         super(h);host=h;visit=v;this.local=local;this.wallpaper=wallpaper;this.region=region;
         this.listener=listener;this.marks=marks;this.selected=selected;minute=h.currentMinute();
         d=h.getResources().getDisplayMetrics().density;
+        dash=new DashPathEffect(new float[]{7*d,4*d},0);
         x=v.camera[0];z=v.camera[1];
         if(local){x=clamp(x,.12288f);z=clamp(z,.06144f);zoom=4;
             if(selected!=null){
@@ -45,13 +50,65 @@ final class PlanetChart extends View {
         }
         setContentDescription(local?"Landing map. Drag to move or tap to mark a destination.":"Planet globe. Drag to rotate or pinch to zoom.");
         pinch=new ScaleGestureDetector(h,new ScaleGestureDetector.SimpleOnScaleGestureListener(){
-            public boolean onScale(ScaleGestureDetector g){scale(g.getScaleFactor());drag=true;return true;}
+            public boolean onScale(ScaleGestureDetector g){
+                pinchAt(g.getFocusX(),g.getFocusY(),g.getScaleFactor());
+                drag=true;return true;
+            }
         });
-        if(!wallpaper)setClickable(true);
+        if(!wallpaper){
+            setClickable(true);
+            if(selected!=null)trace();
+        }
     }
     private static float clamp(float n,float limit){return Math.max(-limit,Math.min(n,limit));}
     void detail(Bitmap tile){inset=tile;invalidate();}
-    void scale(float amount){zoom=Math.max(1,Math.min(local?64:5,zoom*amount));invalidate();}
+    private float bounded(float value){return Math.max(1,Math.min(local?64:5,value));}
+    private void move(float lon,float lat,float scale){
+        if(!local && (lon!=x || lat!=z))dirty=true;
+        x=local?clamp(lon,.12288f):(float)Field.wrap(lon);
+        z=clamp(lat,local?.06144f:1.57079f);
+        radius*=scale/zoom;zoom=scale;invalidate();
+    }
+    void pinchAt(float a,float b,float amount){
+        float next=bounded(zoom*amount);
+        if(radius<=0 || next==zoom)return;
+        float u=(a-getWidth()/2f)/radius,v=(b-getHeight()/2f)/radius;
+        float ratio=zoom/next;
+        if(local){
+            move(x+.12288f*u*(1-ratio),z-.12288f*v*(1-ratio),next);
+        }else{
+            float[] center=Field.anchor(u,v,ratio,x,z);
+            move(center[0],center[1],next);
+        }
+    }
+    private void glide(float lon,float lat,float scale,int ms){
+        if(travel!=null)travel.cancel();
+        if(!TabletMotion.enabled(host)){move(lon,lat,scale);return;}
+        float fromX=x,fromZ=z,fromZoom=zoom;
+        float dx=local?lon-x:(float)Field.wrap(lon-x);
+        travel=ValueAnimator.ofFloat(0,1);travel.setDuration(ms);
+        travel.setInterpolator(new android.view.animation.DecelerateInterpolator(1.5f));
+        travel.addUpdateListener(a->{
+            float t=(float)a.getAnimatedValue();
+            move(fromX+t*dx,fromZ+t*(lat-fromZ),fromZoom+t*(scale-fromZoom));
+        });
+        travel.start();
+    }
+    void scale(float amount){glide(x,z,bounded(zoom*amount),190);}
+    void center(){glide(visit.camera[0],visit.camera[1],local?4:1,345);}
+    private void trace(){
+        if(route!=null)route.cancel();
+        if(!TabletMotion.enabled(host)){traced=1;return;}
+        traced=0;
+        route=ValueAnimator.ofFloat(0,1);route.setDuration(620);route.setInterpolator(null);
+        route.addUpdateListener(a->{traced=(float)a.getAnimatedValue();invalidate();});
+        route.start();
+    }
+    @Override protected void onDetachedFromWindow(){
+        if(travel!=null)travel.cancel();
+        if(route!=null)route.cancel();
+        super.onDetachedFromWindow();
+    }
     void time(int m){
         if(wallpaper && minute/10!=m/10){
             minute=m;dirty=true;invalidate();
@@ -147,10 +204,20 @@ final class PlanetChart extends View {
             if(b!=null){
                 if(here!=null){
                     p.setColor(0xffffd37f);p.setStrokeWidth(2*d);
-                    p.setPathEffect(new DashPathEffect(new float[]{7*d,4*d},0));
-                    c.drawLine(here[0],here[1],b[0],b[1],p);p.setPathEffect(null);
+                    float length=TabletMotion.ease(traced/.6f);
+                    float px=here[0]+(b[0]-here[0])*length;
+                    float py=here[1]+(b[1]-here[1])*length;
+                    p.setPathEffect(dash);
+                    c.drawLine(here[0],here[1],px,py,p);p.setPathEffect(null);
+                    if(length<1)c.drawCircle(px,py,3*d,p);
                 }
+                float settle=TabletMotion.ease((traced-.48f)/.52f);
                 pin(c,b,0xffffc36b,8);
+                if(settle<1){
+                    p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(1.75f*d);
+                    p.setAlpha((int)(220*(1-settle)));
+                    c.drawCircle(b[0],b[1],d*(12+14*settle),p);p.setStyle(Paint.Style.FILL);
+                }
             }
         }
         if(here!=null){
@@ -170,16 +237,18 @@ final class PlanetChart extends View {
         switch(e.getActionMasked()){
             case MotionEvent.ACTION_DOWN:
                 getParent().requestDisallowInterceptTouchEvent(true);
+                if(travel!=null)travel.cancel();
                 drag=false;startX=lastX=a;startY=lastY=b;break;
             case MotionEvent.ACTION_POINTER_DOWN:drag=true;break;
+            case MotionEvent.ACTION_POINTER_UP:
+                // Follow the remaining finger instead of the one that just left.
+                int remaining=e.getActionIndex()==0?1:0;
+                lastX=e.getX(remaining);lastY=e.getY(remaining);break;
             case MotionEvent.ACTION_MOVE:
                 if(Math.hypot(a-startX,b-startY)>6*d)drag=true;
                 if(drag && e.getPointerCount()==1 && !pinch.isInProgress()){
                     float k=(local?.12288f:1f)/Math.max(1,radius);
-                    x-=k*(a-lastX);z+=k*(b-lastY);
-                    if(local){x=clamp(x,.12288f);z=clamp(z,.06144f);}
-                    else{x=(float)Field.wrap(x);z=clamp(z,1.57079f);dirty=true;}
-                    invalidate();
+                    move(x-k*(a-lastX),z+k*(b-lastY),zoom);
                 }
                 lastX=a;lastY=b;break;
             case MotionEvent.ACTION_UP:
@@ -201,6 +270,6 @@ final class PlanetChart extends View {
             double delta=Math.hypot(a[0]-startX,a[1]-startY);
             if(delta<best){best=delta;selected=item;}
         }
-        listener.select(selected);invalidate();return true;
+        listener.select(selected);trace();invalidate();return true;
     }
 }
