@@ -137,7 +137,7 @@ void main(){
     sea+=vec3(.78,.91,1.)*day*smoothstep(.161,.32,rip.y)*(.52+.38*fresnel);
     sea+=vec3(.64,.76,.83)*day*smoothstep(.92,1.,swell)*smoothstep(.59,.76,breaks.r)*(.24+.7*storm.y);
     if(storm.w>0.)sea+=storm.w*.64*discharge(reflected,front.z,.012);
-    if(storm.y>.1 && (eventInfo.x<7. || eventInfo.x==12.)){
+    if(d<52. && storm.y>.1 && (eventInfo.x<7. || eventInfo.x==12.)){
        vec2 drops=m*2.7;
        float ripple=length(fract(drops)-.5)-.46*fract(front.z*1.6+facets(floor(drops)));
        sea+=vec3(.14,.19,.23)*storm.y*(1.-smoothstep(.018,.055,abs(ripple)))*(1.-smoothstep(15.,52.,d));
@@ -195,9 +195,12 @@ void main(){
     surface=mix(nightLand(base,n,sun),lit,day);
     // Narrow rain-fed cascades follow exposed, steep strata in wet worlds.
     if(worldInfo.w>1. && eventInfo.w<0. && climate.y<.46 && height>40. && slope>.16){
-       float stripe=abs(fract((m.x+.47*m.y)/185.+stone.g*.28)-.5);
-       float width=.011+.022*storm.y;
-       float ribbon=(1.-smoothstep(width,width+max(.003,footprint/185.),stripe))*smoothstep(.16,.36,slope);
+       float span=(m.x+.47*m.y)/340.+stone.g*.19;
+       float basin=fract(floor(span)*.618034+worldInfo.z*.143);
+       float flow=smoothstep(.55,.82,basin+.18*wet);
+       float stripe=abs(fract(span)-(.21+.58*fract(3.47*basin)));
+       float width=.005+.013*wet;
+       float ribbon=flow*(1.-smoothstep(width,width+max(.002,footprint/340.),stripe))*smoothstep(.16,.36,slope);
        float streak=.5+.5*sin(height*.86+front.z*14.+breaks.g*5.);
        vec3 foam=vec3(.6,.84,.98)*(.73+.27*streak)*(.21+.79*day);
        surface=mix(surface,foam,ribbon*smoothstep(40.,110.,height)*(1.-smoothstep(800.,1150.,height)));

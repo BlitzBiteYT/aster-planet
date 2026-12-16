@@ -2,6 +2,7 @@
 precision highp float;
 uniform highp sampler2D scene,depthMap;
 uniform vec4 sizes,solar,extent;
+flat in float meter;
 out vec4 color;
 vec2 coord(vec2 p){return clamp(p,vec2(.5),sizes.xy-.5)/extent.xy;}
 vec3 readScene(vec2 p){return textureLod(scene,coord(p),0.).rgb;}
@@ -9,15 +10,13 @@ float luminance(vec3 rgb){return dot(rgb,vec3(.23,.68,.09));}
 void main(){
  vec2 uv=gl_FragCoord.xy/extent.zw;
  vec2 p=uv*sizes.xy;
- // Extract bright spots and average scene light for the exposure meter.
+ // Extract bright spots at quarter resolution.
  vec3 glow=vec3(0.);
- float light=0.;
  for(int i=0;i<8;i++){
     float angle=float(i)*2.39996;
     vec2 dir=vec2(cos(angle),sin(angle));
     vec3 c=readScene(p+dir*sqrt(float(i))*2.2);
     glow+=c*smoothstep(.79,.99,luminance(c));
-    light+=luminance(readScene((.5+.36*dir)*sizes.xy));
  }
  glow*=.125;
  vec2 sun=solar.xy;
@@ -45,5 +44,5 @@ void main(){
       glow+=vec3(.16,.36,.24)*exp(-abs(spot-.059)*130.)*visible*disc*gate;
    }
  }
- color=vec4(glow,light*.125);
+ color=vec4(glow,meter);
 }

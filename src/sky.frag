@@ -16,11 +16,12 @@ float hash(vec2 p){
 // planet stream for latitude, colour, orbital phase and ring inclination.
 vec3 satellite(vec3 background,vec3 ray,vec3 axis,float radius,float phase,
                vec3 stone,bool rings,float dim){
+ if(dim<=0. || dot(ray,axis)<=0.)return background;
  vec3 east=normalize(vec3(axis.z,0.,-axis.x));
  vec3 north=cross(axis,east);
  vec2 p=vec2(dot(ray,east),dot(ray,north))/radius;
  float r=dot(p,p);
- if(dot(ray,axis)<0. || r>7.)return background;
+ if(r>7.)return background;
  vec2 ring=mat2(.94,-.342,.342,.94)*p;
  float d=length(ring*vec2(1.,3.9));
  float opacity=(1.-smoothstep(2.11,2.31,d))*smoothstep(1.21,1.34,d);
@@ -43,9 +44,11 @@ vec3 satellite(vec3 background,vec3 ray,vec3 axis,float radius,float phase,
 vec3 heavens(vec3 air,vec3 ray,float day,float h,float t){
  float seed=worldInfo.z;
  float night=(1.-day)*smoothstep(.0,.12,h);
+ if(night<=0.)return air;
  float a=systemSky.x>=0.?(systemSky.y>.5?-.85:.85):.58*sin(seed*1.81);
  vec3 axis=normalize(vec3(a,.32+.08*cos(seed),1.));
- bool giant=mod(seed,4.)<2.;
+ // Systems with a visible ringed neighbour already have a primary.
+ bool giant=systemSky.x<0. && mod(seed,4.)<2.;
  float phase=seed*.37+eventInfo.z*1.8+t*.0174533;
  vec3 stone=mix(vec3(.94,.65,.45),vec3(.48,.73,.98),.5+.5*sin(seed));
  air=satellite(air,ray,axis,giant?.131:.057,phase,stone,giant,night*.94);

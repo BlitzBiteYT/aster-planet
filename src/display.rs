@@ -58,7 +58,7 @@ impl Display {
     }
     unsafe fn init(&mut self) {
         self.passes = [
-            program(VERT, include_str!("radiance.frag")),
+            program(include_str!("radiance.vert"), include_str!("radiance.frag")),
             program(VERT, include_str!("upscale.frag")),
         ];
         for (k, id) in self.passes.into_iter().enumerate() {
