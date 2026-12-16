@@ -1,6 +1,14 @@
 # Aster · Cinematic Worlds
 
-[See all six climates, camera controls and frame times](docs/rework/cinematic-worlds.md) · [Build this branch](#test-and-build-on-linux-x86-64)
+**[Download Aster.apk from main](https://github.com/BlitzBiteYT/aster-planet/raw/refs/heads/main/Aster.apk)** · [SHA-256](SHA256SUMS.txt) · [Cinematic Worlds prerelease](https://github.com/BlitzBiteYT/aster-planet/releases/tag/v0.9.0-cinematic)
+
+**Version 0.9-cinematic · Build 16** includes Cinematic Worlds, Founder & Crew and the building mode crash fix. Requires Android 6+, ARMv7 or ARM64 and OpenGL ES 3.0.
+
+- **First install** — Use Aster.apk above. It installs as `space.aster`.
+- **Already have Aster or Preview?** Keep the old installation to protect your saves. The new Aster.apk uses a different test certificate from Founder & Crew. [Install the same game as Aster Performance](https://github.com/BlitzBiteYT/aster-planet/raw/refs/heads/android-builds/Aster-Performance.apk) alongside it. Each package has separate saves.
+- **Already have Aster Performance?** Use the Performance download. It retains the package ID and signing certificate from build 13.
+
+[See all six climates, camera controls and frame times](docs/rework/cinematic-worlds.md) · [Build this version](#test-and-build-on-linux-x86-64)
 
 Open **Atlas → Worlds → Design a planet** to choose a temperature, terrain, vegetation, ocean level, atmosphere, day length and weather. Try a cold mountain world at night or a hot desert under a sandstorm. Leave the seed blank for a new address.
 
@@ -24,7 +32,7 @@ Start an **Expedition** to name your settlement, explore, gather, craft and buil
 
 <img src="docs/rework/foundations/02-village.png" width="64%" alt="A new village with a hall, farm, lumber mill and workers">
 
-Aster runs offline on Android 6+ with ARMv7 or ARM64 and OpenGL ES 3.0. The regular and Preview builds update the corresponding Foundations apps. Aster Performance remains a separate install with its own saves.
+Aster runs offline. The older Founder & Crew downloads above update the matching Foundations apps.
 
 Choose **Atlas → Explore → Sunrise** for first light. Wind now moves through grass and tree crowns, the shoreline darkens with each wave, and Wildlands planets have more color variations.
 
