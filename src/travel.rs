@@ -183,10 +183,7 @@ impl Travel {
         glGetError() == 0
     }
     unsafe fn request(&mut self, body: Body, version: i32) -> i32 {
-        if !body.valid()
-            || !(1..=planet::VERSION).contains(&version)
-            || (body == planet::HOME && version != 1)
-        {
+        if !body.valid() || !planet::supported(version) || (body == planet::HOME && version != 1) {
             return -1;
         }
         let serial = self.ticket.fetch_add(1, Ordering::AcqRel) + 1;
@@ -269,6 +266,7 @@ unsafe extern "system" fn Java_space_aster_Main_advance(_: Ptr, _: Ptr) -> i32 {
         if status == 100 {
             foundations::reset();
             e.surface.clear_world();
+            e.rig.clear();
             e.cam = Camera {
                 zoom: 512.,
                 ..Camera::default()

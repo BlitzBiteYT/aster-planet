@@ -52,7 +52,9 @@ void main(){
  if(shadow){
     // Feather a contact patch under the canopy or stone. The fan's y stores radius.
     // Keep the fan center at the trunk. Only the outer rim leans away from the light.
-    p.xz-=sun.xz*point.y*(tree?(kind==6?.75:1.45):.56);
+    vec2 castDir=sun.y<-.13?-sun.xz:sun.xz;
+    float reach=mix(1.,2.64,1.-smoothstep(.04,.57,abs(sun.y)));
+    p.xz-=castDir*reach*point.y*(tree?(kind==6?.75:1.45):.56);
     p.y=0.;
     base=vec3(0.);
  }else if(grass){
@@ -147,6 +149,9 @@ void main(){
  tint.rgb*=1.-storm.y*.42;
  tint.rgb=mix(tint.rgb,vec3(.68,.765,.825)*(.24+.76*day),storm.z*(1.-exp(-d*.0027)));
  tint.rgb+=vec3(.17,.205,.29)*storm.w;
+ if(bush && face.w>1.2)tint.rgb+=vec3(.16,.73,.58)*(1.-day);
+ if(tree && worldInfo.x>0. && worldInfo.x<=2. && n.y>.28)tint.rgb=mix(tint.rgb,vec3(.78,.88,1.)*(.31+.69*day),.56);
+ if(tree && kind==10)tint.rgb+=vec3(.03,.17,.14)*(1.-day)*smoothstep(.83,1.,b);
  tint.rgb=spectrum(tint.rgb);
  if(shadow)tint=vec4(.055,.078,.13,(1.-point.y)*(.35+.36*day)*fade);
 }

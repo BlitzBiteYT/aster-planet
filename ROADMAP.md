@@ -4,7 +4,14 @@ Aster is an offline planet explorer for Android. The goal is to pick a place fro
 
 [Stage 1 APKs and install notes](https://github.com/BlitzBiteYT/aster-planet/releases/tag/v0.9.0-rework.1) · [0.9 Weather and Sky](https://github.com/BlitzBiteYT/aster-planet/releases/tag/v0.9.0) · [Engine history](PLAN.md) · [Contributor handoff](AGENTS.md)
 
-## Current source · Founder & Crew
+## Current source · Cinematic Worlds
+
+[Nine stages, gallery, measurements and device checks](docs/rework/cinematic-worlds.md)
+
+- Measure sustained frame times during storms, dusk flights and settlement visits on both Android architectures. Check the transition from Auto to lower detail as the phone heats up.
+- Test the planet designer and Photo panel in portrait and landscape. Check saved crops in the system picker and listen for thunder, footsteps and audio focus recovery.
+
+## Founder & Crew
 
 [Character models, actions and close-ups](docs/rework/crew.md)
 

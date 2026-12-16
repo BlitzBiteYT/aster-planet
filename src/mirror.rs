@@ -68,6 +68,7 @@ impl Mirror {
 #[derive(Clone, Copy)]
 pub(super) struct Sample {
     pub camera: Camera,
+    pub framing: [f32; 3],
     pub size: [i32; 2],
     pub shadows: i32,
     pub divisor: i32,
@@ -81,6 +82,9 @@ impl Sample {
         let weather_age = next.air.field[2] - self.air.field[2];
         let limit = if self.divisor == 1 { 0.066 } else { 0.125 };
         self.camera == next.camera
+            && self.framing == next.framing
+            && self.air.event[0] == next.air.event[0]
+            && self.air.world == next.air.world
             && self.size == next.size
             && self.shadows == next.shadows
             && self.divisor == next.divisor
@@ -167,6 +171,7 @@ mod tests {
         let cam = Camera::default();
         let mut sample = Sample {
             camera: cam,
+            framing: [0.; 3],
             size: [1088, 500],
             shadows: 2,
             divisor: 1,

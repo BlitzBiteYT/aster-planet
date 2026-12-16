@@ -19,6 +19,19 @@ final class Journal {
             return x>=-8388608 && x<8388608 && y>=-8388608 && y<8388608 && slot>=0 && slot<4;
         }
     }
+    static final int CUSTOM=0x30000;
+    static boolean supported(int v){
+        return (v>=1 && v<=VERSION) || ((v&~0x7fff)==CUSTOM && (v&7)>0 && (v&7)<7);
+    }
+    static Recipe design(long seed,int[] choices){
+        Random rng=new Random(seed);
+        int temp=choices[0]==0?1+rng.nextInt(6):choices[0];
+        int v=CUSTOM|temp;
+        for(int i=1;i<=6;i++)v|=choices[i]<<(2*i+1);
+        // Keep the address reproducible even when the temperature changes.
+        rng.setSeed(seed);
+        return new Recipe(rng.nextInt()>>8,rng.nextInt()>>8,rng.nextInt(4),v);
+    }
     static final Recipe HOME=new Recipe(0,0,0,1);
 
     // Keep the complete signed address space. Never replace a known recipe
@@ -136,7 +149,7 @@ final class Journal {
         for(int i=count(in,65536);i>0;i--){
             Recipe r=new Recipe(in.readInt(),in.readInt(),in.readInt(),in.readInt());
             check(r.valid());
-            if(r.version<1 || r.version>VERSION || (r.id()==0 && r.version!=1))throw new Unsupported();
+            if(!supported(r.version) || (r.id()==0 && r.version!=1))throw new Unsupported();
             Visit v=new Visit(r);
             check(j.visits.put(r.id(),v)==null);
             v.camera=pose(in);
