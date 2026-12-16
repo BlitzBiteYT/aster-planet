@@ -2,7 +2,7 @@
 
 **Branch source · 0.9-atlas · build 17** · [Eight stages, gallery and device checks](docs/rework/atlas-tablet.md) · [Build locally](#test-and-build-on-linux-x86-64)
 
-Tap **Atlas** to raise the tablet. Open **Golden Hour Finder** on the surface and choose **Track ridge** to walk there or **Fly at** to set the camera and clock for the shot. Tap **Stow** to put the tablet away.
+Tap **Atlas** to raise the tablet. Open **Golden Hour Finder** on the surface and choose **Track ridge** to walk there or **Fly at** to set the camera and clock for the shot. Tap **Stow** or pull down from the tablet header to put it away. [Watch the founder draw the tablet, scan for food and mark a route](docs/rework/atlas-tablet.md#motion-preview).
 
 <img src="docs/rework/tablet/ridge.png" width="63%" alt="Android tablet layout with a sunset route"> <img src="docs/rework/tablet/tablet-reading.png" width="35%" alt="Founder holding the tablet on the beach">
 
