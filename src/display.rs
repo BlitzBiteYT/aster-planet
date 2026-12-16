@@ -147,6 +147,7 @@ impl Display {
         if i==0{glViewport(0,0,lw,lh);}else{glViewport(0,0,w,h);}
         glDrawArrays(4,0,3);
     }
+    glViewport(0,0,frame.w,frame.h);
     if depth{glEnable(0x0b71);}
     frame.percent
  }

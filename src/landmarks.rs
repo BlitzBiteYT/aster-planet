@@ -2,7 +2,7 @@
 // They remain navigation aids even with the shortest foliage distance.
 use super::*;
 
-fn shard(v: &mut Vec<Vertex>, [x, h, z]: Point, r: f32, m: f32) {
+pub(super) fn shard(v: &mut Vec<Vertex>, [x, h, z]: Point, r: f32, m: f32) {
     solid(
         v,
         5,

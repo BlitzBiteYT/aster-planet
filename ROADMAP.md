@@ -4,7 +4,22 @@ Aster is an offline planet explorer for Android. The goal is to pick a place fro
 
 [Stage 1 APKs and install notes](https://github.com/BlitzBiteYT/aster-planet/releases/tag/v0.9.0-rework.1) · [0.9 Weather and Sky](https://github.com/BlitzBiteYT/aster-planet/releases/tag/v0.9.0) · [Engine history](PLAN.md) · [Contributor handoff](AGENTS.md)
 
-## Current source · Performance
+## Current source · Founder & Crew
+
+[Character models, actions and close-ups](docs/rework/crew.md)
+
+- Check orbit framing on narrow screens, busy worksites and slopes. Measure frame times at the 20-resident limit on both Android architectures.
+- Use the existing lift, carry and set-down poses for future deliveries between buildings. The current cycles stay near the assigned site.
+
+## Foundations
+
+[Expedition and construction guide](docs/rework/foundations.md)
+
+- Test simultaneous touch controls, save migration and long sessions on both Android variants.
+- Extend local crew jobs into independent citizens, delivery routes and district planning.
+- Connect the first spaceports to interplanetary trade before adding diplomacy or conquest.
+
+## Performance
 
 [Seven stages, measurements and field checks](docs/rework/performance.md)
 
@@ -33,7 +48,7 @@ Aster is an offline planet explorer for Android. The goal is to pick a place fro
 
 - Walk on dry slopes, switch to flight, restore a safe landing and save named views. Use the Atlas to see the planet or landing region and choose a destination.
 - Visit four planets per system, follow discoveries back to earlier worlds and resume at the last position on each. Only Aster has the original tour and watershed.
-- Next is Stage 6. Reserve village footprints and paths, then place a founding hall on the bluff. Construction, crews and trade are still planned.
+- Foundations adds the first playable hall, route tiles, worker jobs and local dock trade.
 
 ## Stage 3 prerelease · Waterfalls and wildlife
 

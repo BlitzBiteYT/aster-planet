@@ -2,7 +2,7 @@ uniform vec4 storm,front;
 uniform highp sampler2D cloudsTex;
 uniform vec4 sky;
 uniform vec4 angles;
-uniform vec3 sun;
+uniform vec3 sun,systemSky;
 uniform float wind;
 uniform float submerged;
 uniform highp sampler2D ridges;
@@ -43,14 +43,14 @@ vec3 satellite(vec3 background,vec3 ray,vec3 axis,float radius,float phase,
 vec3 heavens(vec3 air,vec3 ray,float day,float h,float t){
  float seed=worldInfo.z;
  float night=(1.-day)*smoothstep(.0,.12,h);
- float a=.58*sin(seed*1.81);
+ float a=systemSky.x>=0.?(systemSky.y>.5?-.85:.85):.58*sin(seed*1.81);
  vec3 axis=normalize(vec3(a,.32+.08*cos(seed),1.));
  bool giant=mod(seed,4.)<2.;
  float phase=seed*.37+eventInfo.z*1.8+t*.0174533;
  vec3 stone=mix(vec3(.94,.65,.45),vec3(.48,.73,.98),.5+.5*sin(seed));
  air=satellite(air,ray,axis,giant?.131:.057,phase,stone,giant,night*.94);
  if(mod(seed,3.)>0.){
-    vec3 small=normalize(vec3(-.74+.23*cos(seed),.48,1.));
+    vec3 small=normalize(vec3(a>0.?-1.12:1.12,.23,1.));
     air=satellite(air,ray,small,.037,phase+1.3,vec3(.88,.87,1.),false,night);
  }
  if(worldInfo.w>1. && night>0.){
@@ -116,6 +116,25 @@ void main(){
  float lunarPhase=worldInfo.z*.71+front.z*.0174533;
  float shadow=1.-smoothstep(.001,.009,abs(fract(lunarPhase/6.2831853)-.75));
  air=satellite(air,ray,-sun,.044,lunarPhase, mix(vec3(.83,.93,1.),vec3(.82,.25,.09),shadow),false,1.-day);
+ if(systemSky.x>=0.){
+    vec3 accent=systemSky.x<.5?vec3(.51,1.,.92):systemSky.x<1.5?vec3(1.,.68,.39):systemSky.x<2.5?vec3(.72,.53,1.):vec3(.54,.79,1.);
+    air+=accent*pow(dotSun,16.)*.105;
+    // Keep the ring in sky coordinates as the player turns and pitches.
+    vec3 axis=normalize(vec3(systemSky.y-.5,.38+.06*systemSky.z,1.));
+    if(dot(ray,axis)>.92){
+       vec3 right=normalize(cross(vec3(0.,1.,0.),axis));
+       vec2 m=vec2(dot(ray,right),dot(ray,cross(axis,right)))/(.069+.013*systemSky.z);
+       float d=dot(m,m);
+       float ring=length(vec2(m.x,3.*m.y+.92*m.x));
+       float bands=smoothstep(1.38,1.46,ring)*(1.-smoothstep(1.89,2.,ring));
+       if(d<1.){
+          vec3 n=vec3(m,sqrt(1.-d));
+          vec3 lit=accent*clamp(dot(n,normalize(vec3(sun.x,.46,.35)))+.17,.09,1.);
+          air=mix(air,lit,(1.-smoothstep(.93,1.,d))*(.93-.41*day));
+       }
+       if(d>1.||m.y<-.306*m.x)air=mix(air,accent,(.52+.13*cos(ring*42.))*bands);
+    }
+ }
  air=mix(air,vec3(1.,.998,.9),1.-disc);
  // A rare transit, phase locked to this planet's sky.
  float transit=fract(front.z/360.+worldInfo.z*.073);

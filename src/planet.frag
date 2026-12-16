@@ -4,6 +4,7 @@ uniform highp sampler2D cloudsTex;
 uniform vec3 screen;
 uniform vec3 sun;
 uniform vec4 pose;
+uniform vec3 settlement,systemSky;
 uniform highp sampler2D globe;
 uniform highp sampler2D terrain;
 uniform highp sampler2D ridges;
@@ -41,6 +42,20 @@ void main(){
    float dust=textureLod(ridges,q*.1,1.).r;
    vec3 sky=vec3(.016,.04,.103)+vec3(.043,.125,.236)*band*dust;
    // A small amber satellite sits clear of the limb in landscape.
+   vec3 ice=systemSky.x<.5?vec3(.51,1.,.92):systemSky.x<1.5?vec3(1.,.68,.39):systemSky.x<2.5?vec3(.72,.53,1.):vec3(.54,.79,1.);
+   if(systemSky.x>=0.){
+      sky+=ice*.18*dust*exp(-abs(q.y+q.x*(systemSky.y-.5)-.68)*4.);
+      float orbit=1.04+systemSky.z*.7+systemSky.y*.23;
+      vec2 satellite=vec2(cos(orbit),sin(orbit))*(1.18+.22*systemSky.y);
+      vec2 off=(p-satellite)/(.077+.015*systemSky.z);
+      float ring=length(vec2(off.x,off.y*3.+off.x*.92));
+      if(ring>1.45&&ring<1.95)sky=mix(sky,ice,.53);
+      if(dot(off,off)<1.){
+         vec3 nm=vec3(off,sqrt(max(0.,1.-dot(off,off))));
+         sky=ice*clamp(.5+.6*dot(facets(nm,6.),orbitSun),.18,1.);
+         star=0.;
+      }
+   }
    vec2 disk=(p-vec2(1.54,.64))/.149;
    if(dot(disk,disk)<1.){
       vec3 mn=vec3(disk,sqrt(max(0.,1.-dot(disk,disk))));
@@ -207,4 +222,11 @@ void main(){
  lit=mix(lit,moon,region*(1.-smoothstep(-.19,.20,sun.y)));
  lit=mix(lit,aerial(lit,vec3(0.,-1.,0.),18344.,18344.,0.,sun),region);
  color=vec4(spectrum(lit),1.);
+ if(settlement.z>0.){
+   vec2 v=abs(m-settlement.xy)*(.413*min(screen.x,screen.y)*screen.z/100000.);
+   float k=v.x+v.y;
+   vec3 flag=settlement.z<1.5?vec3(.26,1.,.83):(settlement.z<2.5?vec3(1.,.65,.17):vec3(.91,.58,1.));
+   color.rgb=mix(color.rgb,vec3(.04,.09,.18),1.-smoothstep(9.,10.,k));
+   color.rgb=mix(color.rgb,flag,(1.-smoothstep(7.,8.,k))*max(smoothstep(4.,5.,k),1.-smoothstep(1.,3.,k)));
+ }
 }

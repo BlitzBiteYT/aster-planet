@@ -520,6 +520,14 @@ impl Stream {
                     {
                         continue;
                     }
+                    if crate::render::foundations::obscures(p[0], p[1], layer) {
+                        continue;
+                    }
+                    // Compress only the rendered canopy directly in front of
+                    // the lens. Leave the canonical root and regrowth untouched.
+                    if p[5] == 12. && d2 < 25. && crate::render::foundations::enabled() {
+                        p[7] *= 0.31 + 0.69 * ((d2.sqrt() - 1.5) / 3.5).clamp(0., 1.);
+                    }
                     p[0] = dx;
                     p[1] = dz;
                     let batch = match layer {
@@ -770,3 +778,20 @@ mod tests {
 #[path = "walk.rs"]
 mod walk;
 pub(in crate::render) use walk::Walk;
+
+// Use the exact root generator even when a graphics tier hides distant plants.
+pub(in crate::render) fn resources([x, z]: [f32; 2], r: f32, mut f: impl FnMut([f32; 2], i32)) {
+    for layer in 0..2 {
+        for (key, _) in nearby(layer, x, z, r, false) {
+            for p in generate(key) {
+                if (p[0] - x).hypot(p[1] - z) > r
+                    || p[4] > 1120.
+                    || layer == 0 && (p[4] < 0.16 || p[4] > 875. || p[6] > 0.65)
+                {
+                    continue;
+                }
+                f([p[0], p[1]], if p[5] == 12. { 2 } else { layer as i32 });
+            }
+        }
+    }
+}

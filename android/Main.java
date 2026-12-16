@@ -33,6 +33,7 @@ public final class Main extends Activity implements GLSurfaceView.Renderer {
     private static native long currentBody();
     static native int seed(int x,int y,int slot,int version,int stream);
     private static native long chart(int index);
+    static native int play(int command,int a,int b);
     private static native int mode(int command);
     private static native float pose(int field);
     private static native int restore(float x,float y,float angle,float zoom,float phase,
@@ -40,6 +41,9 @@ public final class Main extends Activity implements GLSurfaceView.Renderer {
 
     private Options options;
     private Atlas atlas;
+    private Expedition expedition;
+    private long lastGame;
+    private volatile boolean placing;
     private GLSurfaceView view;
     private Soundscape audio;
     private volatile int[] settings;
@@ -104,6 +108,7 @@ public final class Main extends Activity implements GLSurfaceView.Renderer {
                 heat=policy.update(now,thermal,power.isPowerSaveMode() || settings[7]==3);
                 nextPoll=now+2000000000L;
             }
+            if(expedition.moving())lastInteraction=now;
             boolean limit=hidden || Pacing.slow(settings[7],options.visible() || atlas.visible(),now-lastInteraction,heat);
             if(limit!=capped){nextFrame=0;capped=limit;}
             long period=limit?33333333L:16666667L;
@@ -124,7 +129,7 @@ public final class Main extends Activity implements GLSurfaceView.Renderer {
     };
     void applySettings(int[] snapshot){settings=snapshot;nextFrame=nextPoll=0;}
     int dp(int n){return Math.round(getResources().getDisplayMetrics().density*n);}
-    private void notice(String text){
+    void notice(String text){
         runOnUiThread(()->{if(!paused && !isDestroyed())Toast.makeText(this,text,Toast.LENGTH_SHORT).show();});
     }
     private TextView chip(String title,int anchor,int margin){
@@ -153,6 +158,7 @@ public final class Main extends Activity implements GLSurfaceView.Renderer {
         view.setEGLContextClientVersion(3);
         view.setEGLConfigChooser(8,8,8,0,16,0);
         view.setPreserveEGLContextOnPause(true);
+        expedition=new Expedition(this);
         view.setRenderer(this);
         view.setRenderMode(GLSurfaceView.RENDERMODE_WHEN_DIRTY);
         setContentView(view);
@@ -175,10 +181,11 @@ public final class Main extends Activity implements GLSurfaceView.Renderer {
             if(journal.current!=currentBody()){
                 Journal.Visit previous=journal.visits.get(currentBody());
                 journal.current=previous.recipe.id();
-                applyPose(previous.camera);
+                loadGame(previous);applyPose(previous.camera);
             }
             request(journal.here().recipe);
         }));
+        expedition.install(hud);
         if(launch!=null){
             arrival=new TextView(this);
             arrival.setGravity(Gravity.CENTER);
@@ -215,6 +222,14 @@ public final class Main extends Activity implements GLSurfaceView.Renderer {
         view.setOnTouchListener((v,e)->{
             lastInteraction=System.nanoTime();
             int event=e.getActionMasked();
+            if(placing && !hidden){
+                if(event==MotionEvent.ACTION_DOWN || event==MotionEvent.ACTION_MOVE){
+                    float unit=Math.max(1,Math.min(v.getWidth(),v.getHeight()));
+                    expedition.aim(Math.round((e.getX()-v.getWidth()*.5f)*10520/unit),
+                                   Math.round((v.getHeight()*.5f-e.getY())*10520/unit));
+                }
+                return true;
+            }
             if(event==MotionEvent.ACTION_CANCEL){cancelGestures();return true;}
             if(event==MotionEvent.ACTION_DOWN){cruise=false;acceptTouch=true;twoDown=0;}
             if(!acceptTouch)return true;
@@ -237,6 +252,7 @@ public final class Main extends Activity implements GLSurfaceView.Renderer {
         });
     }
     private void cancelGestures(){
+        expedition.stop();
         atlasSerial.incrementAndGet();acceptTouch=false;twoDown=0;
         synchronized(input){dx=dy=0;scale=1;cancel=true;}
         long now=android.os.SystemClock.uptimeMillis();
@@ -244,7 +260,7 @@ public final class Main extends Activity implements GLSurfaceView.Renderer {
         pinch.onTouchEvent(end);taps.onTouchEvent(end);end.recycle();
     }
     void photo(boolean on){
-        hidden=on;hud.setVisibility(on?View.GONE:View.VISIBLE);
+        expedition.stop();hidden=on;hud.setVisibility(on?View.GONE:View.VISIBLE);
         cruise=false;
         if(on){photoSky=settings[9];studio.reset(Studio.FOV[settings[13]]);}
         else options.restoreSky();
@@ -307,6 +323,54 @@ public final class Main extends Activity implements GLSurfaceView.Renderer {
     private void setMode(int command){
         if(mode(command)<0){notice("Find open, dry ground or use Return to ground");return;}
         zoom.sync(pose(3));lastLabel=0;
+    }
+    private void checkpoint(){
+        if(launch!=null || currentBody()!=journal.current || journal.readOnly)return;
+        Journal.Visit v=journal.here();
+        int count=play(30,0,0);
+        if(count==0)return;
+        int[] words=new int[count];
+        for(int i=0;i<count;i++)words[i]=play(31,i,0);
+        v.game=words;v.founded=play(0,12,0)>0;
+        v.hallX=play(0,44,0)/1e7f;v.hallZ=play(0,45,0)/1e7f;
+    }
+    private void loadGame(Journal.Visit v){
+        play(32,0,0);
+        for(int word:v.game)play(33,word,0);
+        if(play(34,0,0)<0){
+            journal.readOnly=true;
+            notice("Unable to restore expedition. Saving disabled to protect this atlas.");
+        }
+        expedition.resetWorld();lastLabel=lastGame=0;
+    }
+    void stickActivity(){lastInteraction=System.nanoTime();}
+    void playCommand(int op,int a,int b,String name){
+        lastInteraction=System.nanoTime();
+        tasks.add(()->{
+            if(destination!=null || launch!=null || currentBody()!=journal.current){notice("Wait for landing");return;}
+            if(journal.readOnly && op==1){notice("This atlas is read-only");return;}
+            int result=play(op,a,b);
+            if(op==1 && name!=null && play(0,0,0)==1)journal.here().camp=name;
+            if(op==1 || op==21 || op==24)zoom.sync(pose(3));
+            if(op==10 || op==15 || op==16)zoom.cancel();
+            lastLabel=0;
+            if((result==0 || result>=40) && (op==1 || op==5 || op>=7 && op<=9 ||
+                    op==15 || op>=17 && op<=22 || op==24)){
+                remember();checkpoint();save();
+            }
+            String note=Expedition.feedback(op,result,a);
+            if(note!=null)notice(note);
+        });
+    }
+    void buildHud(boolean on){
+        placing=on;
+        for(int i=0;i<hud.getChildCount()-1;i++){
+            View v=hud.getChildAt(i);
+            if(v==loading)continue;
+            if(v==stats){v.setVisibility(!on && showStats?View.VISIBLE:View.GONE);continue;}
+            v.setVisibility(on?View.GONE:View.VISIBLE);
+        }
+        cancelGestures();
     }
     private void save(){save(null);}
     private void save(String confirmation){
@@ -381,6 +445,7 @@ public final class Main extends Activity implements GLSurfaceView.Renderer {
     private void request(Journal.Recipe r){
         Journal.Visit known=journal.visits.get(r.id());
         if(known!=null)r=known.recipe;
+        checkpoint();
         int result=travel(r.x,r.y,r.slot,r.version);
         if(result<0){
             if(journal.current!=currentBody())journal.current=currentBody();
@@ -418,7 +483,7 @@ public final class Main extends Activity implements GLSurfaceView.Renderer {
         finishLaunch();
         if(status==100){
             Journal.Visit v=journal.visit(destination);
-            applyPose(v.camera);save();
+            loadGame(v);applyPose(v.camera);save();
             notice(Atlas.name(destination));
         }else{
             if(journal.current!=currentBody())journal.current=currentBody();
@@ -432,7 +497,7 @@ public final class Main extends Activity implements GLSurfaceView.Renderer {
         if(init()!=1)throw new IllegalStateException("Aster needs OpenGL ES 3.0");
         last=start=lastLabel=0;applied=null;
         if(launch!=null)request(launch);
-        else if(currentBody()==journal.current)applyPose(journal.here().camera);
+        else if(currentBody()==journal.current){loadGame(journal.here());applyPose(journal.here().camera);}
         else request(journal.here().recipe);
     }
     public void onSurfaceChanged(GL10 gl,int w,int h){width=w;height=h;}
@@ -464,6 +529,9 @@ public final class Main extends Activity implements GLSurfaceView.Renderer {
         if(scene!=0 && p!=null){
             lens(p[0],p[1],p[2],p[3],p[4],p[5],p[6],p[7],p[8],cruise?4:p[9]*8);
         }else lens(Studio.FOV[values[13]],0,0,0,0,100,0,0,0,values[15]+(values[14]==0?2:0));
+        if(play(0,0,0)!=0){
+            expedition.controls(scene==0 && destination==null);
+        }
         int quality=frame(width,height,x,y,zoom.step(s,ms,r),ms,r);
         minute=Math.round((pose(4)+.5f)*1440)%1440;
         if(shot!=0){
@@ -474,6 +542,7 @@ public final class Main extends Activity implements GLSurfaceView.Renderer {
             last=start=0;
         }
         remember();
+        if(now-lastGame>1000000000L){checkpoint();lastGame=now;}
         boolean roll=thunder()!=0;
         if(roll || now-soundTick>=95000000L){
             audio.update(now,soundscape(),roll,values);soundTick=now;
@@ -483,6 +552,7 @@ public final class Main extends Activity implements GLSurfaceView.Renderer {
             String[] points={"N","NE","E","SE","S","SW","W","NW"};
             String heading=points[((bearing+22)/45)%8]+"  ·  "+bearing+"°";
             boolean walk=mode(3)==1;
+            expedition.poll(walk,journal.here().camp,destination!=null);
             modeButton.post(()->{
                 modeButton.setText(walk?"Walk  ›  Fly":"Fly  ›  Walk");
                 compass.setText(heading);
@@ -505,7 +575,13 @@ public final class Main extends Activity implements GLSurfaceView.Renderer {
     }
     @Override public void onConfigurationChanged(android.content.res.Configuration cfg){
         super.onConfigurationChanged(cfg);
-        cancelGestures();options.dismiss();atlas.dismiss();
+        cancelGestures();options.dismiss();atlas.dismiss();expedition.dismiss();
+    }
+    @SuppressWarnings("deprecation")
+    @Override public void onBackPressed(){
+        if(placing){playCommand(16,0,0,null);return;}
+        if(hidden){photo(false);return;}
+        super.onBackPressed();
     }
     protected void onPause(){
         paused=true;cancelGestures();
@@ -514,7 +590,7 @@ public final class Main extends Activity implements GLSurfaceView.Renderer {
         last=start=0;
         save();audio.pause();super.onPause();
     }
-    protected void onDestroy(){studio.dismiss();if(photoDialog!=null)photoDialog.dismiss();if(pendingPhoto!=null)pendingPhoto.recycle();atlas.dismiss();options.dismiss();audio.release();super.onDestroy();}
+    protected void onDestroy(){studio.dismiss();if(photoDialog!=null)photoDialog.dismiss();if(pendingPhoto!=null)pendingPhoto.recycle();expedition.dismiss();atlas.dismiss();options.dismiss();audio.release();super.onDestroy();}
     protected void onResume(){
         super.onResume();paused=false;nextFrame=nextPoll=0;lastInteraction=System.nanoTime();audio.resume();
         view.onResume();

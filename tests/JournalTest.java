@@ -62,8 +62,26 @@ public final class JournalTest {
             assert Journal.decode(reopened.encode()).here().recipe.version==custom.version;
         }
         assert !Journal.supported(3) && !Journal.supported(Journal.CUSTOM|7);
+        // One-visit legacy journal, without the format 2 extension.
+        byte[] sample=new Journal().encode();
+        byte[] legacy=java.util.Arrays.copyOf(sample,sample.length-15);
+        legacy[7]=1;
+        java.util.zip.CRC32 oldCrc=new java.util.zip.CRC32();
+        oldCrc.update(legacy,0,legacy.length-4);
+        java.nio.ByteBuffer.wrap(legacy).putInt(legacy.length-4,(int)oldCrc.getValue());
+        Journal migrated=Journal.decode(legacy);
+        assert migrated.here().game.length==0 && migrated.here().recipe.version==1;
+        migrated.visit(away).camp="Lumen Ridge";
+        migrated.here().game=new int[]{1,2,3,4};
+        migrated.here().founded=true;
+        migrated.here().hallX=-.003f;
+        Journal expedition=Journal.decode(migrated.encode());
+        assert expedition.here().camp.equals("Lumen Ridge") && expedition.here().founded;
+        assert expedition.here().hallX==-.003f && expedition.here().game[3]==4;
+        assert expedition.launch(false,random)==null;
+        assert expedition.visit(Journal.HOME).game.length==0;
         byte[] newer=backup.encode();
-        newer[7]=2;
+        newer[7]=3;
         java.util.zip.CRC32 crc=new java.util.zip.CRC32();
         crc.update(newer,0,newer.length-4);
         java.nio.ByteBuffer.wrap(newer).putInt(newer.length-4,(int)crc.getValue());

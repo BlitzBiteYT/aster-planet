@@ -72,7 +72,7 @@ impl Weather {
             let v=p.version;
             let temp=if p.body==planet::HOME {0} else if v>=planet::CUSTOM {planet::temperature(v)}
                 else {[4,2,4,5,1,6,3,3][p.biome() as usize]};
-            (temp,[1.,0.59,1.,1.54][planet::option(v,9)],(p.body.seed(v,6)%997) as f32,planet::option(v,13))
+            (temp,[1.,0.59,1.,1.54][planet::option(v,9)],(p.body.seed(v,7)%997) as f32,planet::option(v,13))
         });
         let mode=if self.mode==0 {[0,1,2,4][preference]}else{self.mode};
         let (cover, rain, fog, charge) = match mode {

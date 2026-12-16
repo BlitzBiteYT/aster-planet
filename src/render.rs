@@ -1,3 +1,5 @@
+#[path = "foundations.rs"]
+pub(crate) mod foundations;
 #[path = "sound.rs"]
 mod sound;
 #[path = "travel.rs"]
@@ -79,10 +81,21 @@ struct Engine {
     rain: f32,
     screen: i32,
     pose: i32,
+    marker: i32,
+    system: i32,
     light: i32,
 }
 thread_local! {static STATE:RefCell<Engine>=RefCell::default();}
 type Ptr = *mut c_void;
+fn system_sky() -> [f32; 3] {
+    planet::read(|p| {
+        if p.version == 1 {
+            [-1., 0., 0.]
+        } else {
+            p.body.system()
+        }
+    })
+}
 const VERT: &str = "#version 300 es
 void main(){
  vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);
@@ -141,6 +154,8 @@ unsafe extern "system" fn Java_space_aster_Main_init(_: Ptr, _: Ptr) -> i32 {
         e.air = Air::slots(program);
         e.screen = glGetUniformLocation(program, c"screen".as_ptr().cast());
         e.light = glGetUniformLocation(program, c"sun".as_ptr().cast());
+        e.system = glGetUniformLocation(program, c"systemSky".as_ptr().cast());
+        e.marker = glGetUniformLocation(program, c"settlement".as_ptr().cast());
         e.pose = glGetUniformLocation(program, c"pose".as_ptr().cast());
     });
     STATE.with_borrow_mut(|e| e.travel.init(program) as i32)
@@ -220,7 +235,14 @@ unsafe extern "system" fn Java_space_aster_Main_frame(
             }
             e.time = 0.;
         } else {
-            e.rig.input(&mut e.cam,&mut e.walk,x,y,zoom,ms,e.time);
+            if !foundations::building() {
+                let (x, y) = if e.walk.active && foundations::enabled() {
+                    (foundations::look(x, y), 0.)
+                } else {
+                    (x, y)
+                };
+                e.rig.input(&mut e.cam,&mut e.walk,x,y,zoom,ms,e.time);
+            }
             if (2..=5).contains(&reset) {
                 e.solar.select((reset - 2) as usize);
             } else if reset == 16 {
@@ -231,6 +253,9 @@ unsafe extern "system" fn Java_space_aster_Main_frame(
             }
             e.time = (e.time + ms.min(50.) * 0.000002) % 1.;
         }
+        let before=e.cam;
+        let camera = foundations::step(e, ms);
+        if e.walk.active && foundations::enabled(){e.rig.record(before,e.cam);}
         // A temporary quality snapshot leaves the gameplay preset and
         // controller intact. Explicit switches still win in the preview.
         let mut quality = e.motion.quality(e.settings, e.budget.percent, w, h, e.heat);
@@ -248,7 +273,7 @@ unsafe extern "system" fn Java_space_aster_Main_frame(
         }
         let mut air = e
             .weather
-            .tick(&e.cam, ms, reset, if quality.clouds { 100 } else { 55 });
+            .tick(&camera, ms, reset, if quality.clouds { 100 } else { 55 });
         air.event[2]=e.solar.phase;
         air.world[3]=if e.photo!=0 && e.heat==0 {4.}else if e.settings.preset!=0 {e.settings.preset as f32}
           else if !quality.clouds {1.}else if quality.reflections<3 || quality.detail.foliage<3 {2.}else{3.};
@@ -267,19 +292,23 @@ unsafe extern "system" fn Java_space_aster_Main_frame(
         let mut sun = e.solar.sun();
         let (s,c)=e.rig.lens.azimuth.sin_cos();
         (sun[0],sun[2])=(sun[0]*c+sun[2]*s,sun[2]*c-sun[0]*s);
-        let view=cinema::View::new(&e.cam,&e.rig,e.walk.active,w,h,sun);
+        let view=cinema::View::new(&camera,&e.rig,e.walk.active,w,h,sun);
         if e.cam.zoom < 8. {
             glUseProgram(e.orbit);
             air.bind(e.air);
             glUniform3f(e.light, sun[0], sun[1], sun[2]);
             glUniform3f(e.screen, w as f32, h as f32, e.cam.zoom);
             let (s, c) = e.cam.pitch.sin_cos();
+            let [a, b, camp] = foundations::marker();
+            glUniform3f(e.marker, a, b, camp);
+            let [hue, plane, slot] = system_sky();
+            glUniform3f(e.system, hue, plane, slot);
             glUniform4f(e.pose, e.cam.yaw, e.time, c, s);
             glDrawArrays(4, 0, 3);
         }
         if e.cam.zoom > 6. {
             e.surface
-                .draw(&e.cam, &target, quality, e.time, sun, air, e.dive,view);
+                .draw(&camera, &target, quality, e.time, sun, air, e.dive,view);
         }
         let result = display.present(&target,view,air,e.rig.lens,sun[1],post);
         if capture {

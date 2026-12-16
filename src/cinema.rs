@@ -38,12 +38,13 @@ impl Rig {
         if self.lens.slow{delta[0]*=0.23;delta[1]*=0.23;}
         let previous=*cam;
         walk.input(cam,delta[0],delta[1],zoom);
-        if walk.active{
+        if walk.active{self.record(previous,*cam);}
+    }
+    pub fn record(&mut self,previous:Camera,cam:Camera){
             let dx=(cam.yaw-previous.yaw)*cam.pitch.cos();
             let meters=(dx.hypot(cam.pitch-previous.pitch)*100000.).min(6.);
             self.stride+=meters;
             if self.stride>=0.82{self.stride%=0.82;self.steps=self.steps.wrapping_add(1);}
-        }
     }
     pub fn clear(&mut self){self.pending=[0.;2];self.stride=0.;}
 }
@@ -55,10 +56,10 @@ pub(super) struct View {
 impl View {
  pub fn new(cam:&Camera,rig:&Rig,walking:bool,w:i32,h:i32,sun:[f32;3])->Self{
     let lens=rig.lens;
-    let (eye,tilt)=cam.descent();
+    let (eye,tilt)=foundations::view(cam.descent());
     let approach=((cam.zoom-12.)/24.).clamp(0.,1.);
     let tilt=tilt-lens.elevation*approach;
-    let f=if lens.fov==0. {0.526}else{(lens.fov*PI/360.).tan()};
+    let f=if foundations::building() || lens.fov==0. {0.526}else{(lens.fov*PI/360.).tan()};
     let nadir=100000./(2.*0.413*12.*18344.);
     let scale=nadir+(f-nadir)*approach;
     let bob=if walking && lens.bob {0.045*(TAU*rig.stride/0.82).sin()}else{0.};

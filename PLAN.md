@@ -94,3 +94,17 @@ The playtest shows a doubled coastline during the first pinch sequence, shape ch
 1. Preserve generator 1 for saved visits and Aster. Draw unused addresses for new journeys and commit only completed discoveries.
 2. Shape generator 2 landings with independent fields for coast, relief and climate. Use a spherical forest field to distribute stands, open patches and passable shrubs. Add three tree forms and two mesh tiers for each new model.
 3. Follow the [Wildlands plan, captures and acceptance checks](docs/rework/wildlands.md) before changing the next terrain recipe.
+
+## Foundations · Gameplay stages 6 and 7
+
+1. [Plan, controls and scope](docs/rework/foundations.md). Keep expeditions optional and persist them separately for each visit.
+2. Share resource roots, cleared lots and height tests between simulation, walking and rendering. Keep the real camera pose independent from the chase and placement views.
+3. Build a free hall, connect workplaces to it and assign residents. Draw the crest in orbit, restore the game before the walking pose and preserve the previous format reader.
+4. Verify 100 system signatures, growth, rejected plots, production, save recovery and planet round trips. Follow the Android field checklist before promoting the prerelease.
+
+## Founder & Crew
+
+1. Follow the [approved character direction and capture guide](docs/rework/crew.md). Share articulated limbs and helmet geometry across the founder, builders, growers and haulers.
+2. Blend the founder’s steps using distance traveled. Keep work cycles on the expedition clock and resolve each camera subject from the same pose as the renderer.
+3. Restore the selected perspective from the existing journal. Keep orbit angles, watch targets and pose blends transient.
+4. Verify camera exit, frozen frames, geometry budgets, jobs, swimming and both signed APKs. Check sustained performance on hardware before promoting the prerelease.

@@ -37,7 +37,7 @@ final class Journal {
     // Keep the complete signed address space. Never replace a known recipe
     // just because a future generator can also build its address.
     Recipe launch(boolean restoring,Random random){
-        return restoring || readOnly ? null : fresh(random);
+        return restoring || readOnly || here().game.length!=0 ? null : fresh(random);
     }
     Recipe fresh(Random random){
         Recipe r;
@@ -75,6 +75,10 @@ final class Journal {
     }
     static final class Visit {
         final Recipe recipe;
+        String camp="";
+        int[] game=new int[0];
+        float hallX,hallZ;
+        boolean founded;
         float[] camera={0,0,0,512,0,0,0,0,0};
         final LinkedHashMap<String,float[]> pins=new LinkedHashMap<>();
         final LinkedHashMap<Long,Edit> edits=new LinkedHashMap<>();
@@ -108,7 +112,7 @@ final class Journal {
     byte[] encode()throws IOException{
         ByteArrayOutputStream data=new ByteArrayOutputStream();
         DataOutputStream out=new DataOutputStream(data);
-        out.writeInt(MAGIC);out.writeInt(1);out.writeLong(734);
+        out.writeInt(MAGIC);out.writeInt(2);out.writeLong(734);
         out.writeLong(current);out.writeInt(visits.size());
         for(Visit v:visits.values()){
             Recipe r=v.recipe;
@@ -120,6 +124,9 @@ final class Journal {
             }
             out.writeInt(v.edits.size());
             for(Edit e:v.edits.values())e.write(out);
+            out.writeUTF(v.camp);out.writeInt(v.game.length);
+            for(int word:v.game)out.writeInt(word);
+            out.writeBoolean(v.founded);out.writeFloat(v.hallX);out.writeFloat(v.hallZ);
         }
         CRC32 crc=new CRC32();crc.update(data.toByteArray());out.writeInt((int)crc.getValue());
         check(data.size()<=LIMIT);
@@ -135,7 +142,8 @@ final class Journal {
         check((int)crc.getValue()==new DataInputStream(new ByteArrayInputStream(data,data.length-4,4)).readInt());
         DataInputStream in=new DataInputStream(new ByteArrayInputStream(data));
         check(in.readInt()==MAGIC);
-        if(in.readInt()!=1 || in.readLong()!=734)throw new Unsupported();
+        int format=in.readInt();
+        if((format!=1 && format!=2) || in.readLong()!=734)throw new Unsupported();
         Journal j=new Journal();
         j.visits.clear();j.current=in.readLong();
         for(int i=count(in,65536);i>0;i--){
@@ -151,6 +159,14 @@ final class Journal {
             }
             for(int k=count(in,100000);k>0;k--){
                 Edit e=Edit.read(in);check(v.edits.put(e.id,e)==null);
+            }
+            if(format>=2){
+                v.camp=in.readUTF();check(v.camp.length()<=28);
+                v.game=new int[count(in,4096)];
+                for(int k=0;k<v.game.length;k++)v.game[k]=in.readInt();
+                if(v.game.length>0 && v.game[0]!=1)throw new Unsupported();
+                v.founded=in.readBoolean();v.hallX=in.readFloat();v.hallZ=in.readFloat();
+                check(Math.abs(v.hallX)<0.07 && Math.abs(v.hallZ)<0.07);
             }
         }
         check(j.visits.containsKey(0L) && j.here()!=null);

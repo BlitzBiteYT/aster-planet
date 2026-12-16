@@ -55,7 +55,7 @@ void main(){
     vec2 o=vec2(2.35,0.);
     vec4 dz=z-vec4(depth(p-o),depth(p+o),depth(p-o.yx),depth(p+o.yx));
     vec4 occ=smoothstep(vec4(.002),vec4(.024),dz)*(1.-smoothstep(vec4(.04),vec4(.13),dz));
-    mid*=1.-.07*dot(occ,vec4(1.));
+    mid*=1.-.044*dot(occ,vec4(1.));
  }
  vec4 light=textureLod(lightMap,uv,0.);
  float day=smoothstep(-.12,.34,solar.z);
