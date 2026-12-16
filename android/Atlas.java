@@ -174,6 +174,9 @@ final class Atlas {
         LinearLayout camera=row(body);
         shortcut(camera,"Orbit",1);shortcut(camera,"Landing",6);
         add(camera,button("Photo",()->{dismiss();host.photo(true);}),1);
+        LinearLayout film=row(body);
+        add(film,button("Find a vista",()->{dismiss();host.findVista();}),1);
+        add(film,button("Cinematic flight",()->{dismiss();host.glide();}),1);
         hint("Drag sideways to turn and vertically to travel. Pinch out of walking to fly. In Photo mode tap once to restore controls.");
         section("LIGHT AND WEATHER");
         LinearLayout sun=row(body);

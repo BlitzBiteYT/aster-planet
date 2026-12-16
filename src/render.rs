@@ -11,6 +11,8 @@ macro_rules! grounded {
                 $(include_str!($source)),+)
     };
 }
+#[path = "cinema.rs"]
+mod cinema;
 #[path = "display.rs"]
 mod display;
 #[path = "surface.rs"]
@@ -59,6 +61,7 @@ struct Engine {
     travel: travel::Travel,
     walk: surface::Walk,
     display: display::Display,
+    rig:cinema::Rig,
     orbit: u32,
     solar: Solar,
     surface: surface::Surface,
@@ -161,7 +164,7 @@ unsafe extern "system" fn Java_space_aster_Main_frame(
             reset
         };
         let slow = e.settings.slow || e.paced;
-        let capture = e.photo & 12 != 0;
+        let capture = e.photo & 28 != 0;
         if e.photo == 0 {
             e.budget.tick_target(ms, slow);
             e.motion.tick(ms, [x, y, zoom], slow, e.budget.percent);
@@ -171,6 +174,7 @@ unsafe extern "system" fn Java_space_aster_Main_frame(
             e.walk.active = false;
             e.dive = 0.;
             e.cam = Camera::default();
+            e.rig.clear();
             e.solar = Solar::default();
             if reset == 6 {
                 e.cam.zoom = 512.;
@@ -216,7 +220,7 @@ unsafe extern "system" fn Java_space_aster_Main_frame(
             }
             e.time = 0.;
         } else {
-            e.walk.input(&mut e.cam, x, y, zoom);
+            e.rig.input(&mut e.cam,&mut e.walk,x,y,zoom,ms,e.time);
             if (2..=5).contains(&reset) {
                 e.solar.select((reset - 2) as usize);
             } else if reset == 16 {
@@ -235,7 +239,7 @@ unsafe extern "system" fn Java_space_aster_Main_frame(
             settings.preset = 4;
             quality = settings.resolve(100, w, h);
             if capture {
-                quality.resolution = if e.photo & 8 != 0 && e.heat == 0 {
+                quality.resolution = if e.photo & 16 != 0 && e.heat==0 {300} else if e.photo & 8 != 0 && e.heat == 0 {
                     200
                 } else {
                     100
@@ -252,14 +256,18 @@ unsafe extern "system" fn Java_space_aster_Main_frame(
             air.values[3] = 0.;
             e.weather.thunder = false;
         }
+        e.rig.kind=air.event[0] as i32;
         e.rain = air.values[1];
-        let mut still = display::Display::default();
-        let display = if capture { &mut still } else { &mut e.display };
-        let target = display.begin(w, h, quality.resolution);
+        let post=(air.world[3]>1. && e.cam.zoom>6. && w.min(h)>16) || e.photo!=0;
+        let display = &mut e.display;
+        let target = display.begin(w, h, quality.resolution,post);
         let (w, h) = (target.w, target.h);
         glViewport(0, 0, w, h);
         surface::background();
-        let sun = e.solar.sun();
+        let mut sun = e.solar.sun();
+        let (s,c)=e.rig.lens.azimuth.sin_cos();
+        (sun[0],sun[2])=(sun[0]*c+sun[2]*s,sun[2]*c-sun[0]*s);
+        let view=cinema::View::new(&e.cam,&e.rig,e.walk.active,w,h,sun);
         if e.cam.zoom < 8. {
             glUseProgram(e.orbit);
             air.bind(e.air);
@@ -271,11 +279,11 @@ unsafe extern "system" fn Java_space_aster_Main_frame(
         }
         if e.cam.zoom > 6. {
             e.surface
-                .draw(&e.cam, &target, quality, e.time, sun, air, e.dive);
+                .draw(&e.cam, &target, quality, e.time, sun, air, e.dive,view);
         }
-        let result = display.present(&target);
+        let result = display.present(&target,view,air,e.rig.lens,sun[1],post);
         if capture {
-            still.free_targets();
+            if result>100 {display.free_targets();}
         }
         result
     })
@@ -346,7 +354,7 @@ unsafe extern "system" fn Java_space_aster_Main_upscale(_: Ptr, _: Ptr, enabled:
 // or supersampled exposure. Android supplies the state each draw.
 #[no_mangle]
 extern "system" fn Java_space_aster_Main_photoMode(_: Ptr, _: Ptr, flags: i32) {
-    STATE.with_borrow_mut(|e| e.photo = flags & 15);
+    STATE.with_borrow_mut(|e| e.photo = flags & 31);
 }
 
 #[no_mangle]

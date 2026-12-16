@@ -134,20 +134,18 @@ impl Surface {
         time: f32,
         sun: [f32; 3],
         air: Air,
-        dive: f32,
+        dive: f32,framing:cinema::View,
     ) {
         let (w, h) = (target.w as f32, target.h as f32);
         let light = |loc| glUniform3f(loc, sun[0], sun[1], sun[2]);
-        let (eye, tilt) = cam.descent();
-        let eye = if dive > 0. { -dive } else { eye };
+        let (eye, _) = cam.descent();
+        let tilt=framing.tilt;
+        let eye = if dive > 0. { -dive } else { eye+framing.bob };
         let (s, c) = tilt.sin_cos();
         let turn = ((cam.zoom - 17.) / 23.).clamp(0., 1.);
         let heading = (cam.heading + PI).rem_euclid(TAU) - PI;
         let (sn, cs) = (heading * turn).sin_cos();
-        let approach = ((cam.zoom - 12.) / 24.).clamp(0., 1.);
-        // Match the orbital screen radius at 12x exactly.
-        let nadir = 100000. / (2. * 0.413 * 12. * 18344.);
-        let k = (nadir + (0.526 - nadir) * approach) / w.min(h);
+        let k=framing.scale/w.min(h);
         let (x, y) = (w * k, h * k);
         let a = ((cam.zoom - 6.) / 2.).clamp(0., 1.);
         glEnable(DEPTH);
@@ -213,7 +211,7 @@ impl Surface {
         let divisor = if high { 1 } else { 2 };
         if reflect
             && self.mirror.refresh(mirror::Sample {
-                camera: *cam,
+                camera: *cam,framing:[framing.scale,tilt,eye],
                 size: [target.w, target.h],
                 shadows: quality.shadows,
                 divisor,

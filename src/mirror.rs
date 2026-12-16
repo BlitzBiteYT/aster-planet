@@ -67,7 +67,7 @@ impl Mirror {
 // highlights, foam and sky reflections are evaluated in the main pass.
 #[derive(Clone, Copy)]
 pub(super) struct Sample {
-    pub camera: Camera,
+    pub camera: Camera, pub framing:[f32;3],
     pub size: [i32; 2],
     pub shadows: i32,
     pub divisor: i32,
@@ -80,7 +80,7 @@ impl Sample {
         let age = (next.time - self.time) * 500.;
         let weather_age = next.air.field[2] - self.air.field[2];
         let limit = if self.divisor == 1 { 0.066 } else { 0.125 };
-        self.camera == next.camera && self.air.event[0]==next.air.event[0] && self.air.world==next.air.world
+        self.camera == next.camera && self.framing==next.framing && self.air.event[0]==next.air.event[0] && self.air.world==next.air.world
             && self.size == next.size
             && self.shadows == next.shadows
             && self.divisor == next.divisor
@@ -166,7 +166,7 @@ mod tests {
         let mut mirror = Mirror::default();
         let cam = Camera::default();
         let mut sample = Sample {
-            camera: cam,
+            camera: cam,framing:[0.;3],
             size: [1088, 500],
             shadows: 2,
             divisor: 1,

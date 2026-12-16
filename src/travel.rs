@@ -268,6 +268,7 @@ unsafe extern "system" fn Java_space_aster_Main_advance(_: Ptr, _: Ptr) -> i32 {
         let status = e.travel.advance();
         if status == 100 {
             e.surface.clear_world();
+            e.rig.clear();
             e.cam = Camera {
                 zoom: 512.,
                 ..Camera::default()
