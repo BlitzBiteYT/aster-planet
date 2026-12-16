@@ -20,6 +20,9 @@ impl Walk {
     // the blocking surface normal so a glancing step can slide along it.
     pub fn support(&mut self, cam: Camera) -> Result<f32, [f32; 2]> {
         let [x, z] = position(cam);
+        if let Some(s) = crate::render::foundations::surface_at([x, z]) {
+            return s;
+        }
         let h = height_at(x, z);
         let at = |dx, dz| {
             let [a, b] = position(moved(cam, dx, dz));
@@ -51,7 +54,8 @@ impl Walk {
                     .or_insert_with(|| generate(key))
                     .iter()
                 {
-                    if p[5] == 12.
+                    if crate::render::foundations::removed(p[0], p[1])
+                        || p[5] == 12.
                         || p[4] > 1120.
                         || (layer == 0 && (p[4] < 0.16 || p[4] > 875. || p[6] > 0.65))
                     {
@@ -64,6 +68,9 @@ impl Walk {
                         1.06 * (0.22 + 1.25 * p[3] * p[3])
                     };
                     if a * a + b * b < (0.32 + r).powi(2) {
+                        if layer == 1 && crate::render::foundations::read(|g| g.jump > r * 1.15) {
+                            continue;
+                        }
                         return Err([a, b]);
                     }
                 }
@@ -104,7 +111,9 @@ impl Walk {
         let dist = 18. * y.clamp(-1., 1.);
         let steps = (dist.abs() / 0.18).ceil() as usize;
         if steps > 0 {
-            let mut h = height_at(cam.yaw * 100000., cam.pitch * 100000.);
+            let mut h = self
+                .support(*cam)
+                .unwrap_or_else(|_| height_at(cam.yaw * 1e5, cam.pitch * 1e5));
             for _ in 0..steps {
                 let (s, c) = cam.heading.sin_cos();
                 let d = dist / steps as f32;
@@ -123,7 +132,13 @@ impl Walk {
                         (slide, g)
                     }
                 };
-                if (ground - h).abs() > 0.16 {
+                if (ground - h).abs()
+                    > if crate::render::foundations::enabled() {
+                        0.52
+                    } else {
+                        0.16
+                    }
+                {
                     break;
                 }
                 *cam = target;

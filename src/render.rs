@@ -1,3 +1,5 @@
+#[path = "foundations.rs"]
+pub(crate) mod foundations;
 #[path = "sound.rs"]
 mod sound;
 #[path = "travel.rs"]
@@ -76,10 +78,21 @@ struct Engine {
     rain: f32,
     screen: i32,
     pose: i32,
+    marker: i32,
+    system: i32,
     light: i32,
 }
 thread_local! {static STATE:RefCell<Engine>=RefCell::default();}
 type Ptr = *mut c_void;
+fn system_sky() -> [f32; 3] {
+    planet::read(|p| {
+        if p.version == 1 {
+            [-1., 0., 0.]
+        } else {
+            p.body.system()
+        }
+    })
+}
 const VERT: &str = "#version 300 es
 void main(){
  vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);
@@ -138,6 +151,8 @@ unsafe extern "system" fn Java_space_aster_Main_init(_: Ptr, _: Ptr) -> i32 {
         e.air = Air::slots(program);
         e.screen = glGetUniformLocation(program, c"screen".as_ptr().cast());
         e.light = glGetUniformLocation(program, c"sun".as_ptr().cast());
+        e.system = glGetUniformLocation(program, c"systemSky".as_ptr().cast());
+        e.marker = glGetUniformLocation(program, c"settlement".as_ptr().cast());
         e.pose = glGetUniformLocation(program, c"pose".as_ptr().cast());
     });
     STATE.with_borrow_mut(|e| e.travel.init(program) as i32)
@@ -216,7 +231,15 @@ unsafe extern "system" fn Java_space_aster_Main_frame(
             }
             e.time = 0.;
         } else {
-            e.walk.input(&mut e.cam, x, y, zoom);
+            if !foundations::building() {
+                let y = if e.walk.active && foundations::enabled() {
+                    foundations::look(y);
+                    0.
+                } else {
+                    y
+                };
+                e.walk.input(&mut e.cam, x, y, zoom);
+            }
             if (2..=5).contains(&reset) {
                 e.solar.select((reset - 2) as usize);
             } else if reset == 16 {
@@ -226,6 +249,7 @@ unsafe extern "system" fn Java_space_aster_Main_frame(
             }
             e.time = (e.time + ms.min(50.) * 0.000002) % 1.;
         }
+        let camera = foundations::step(e, ms);
         // A temporary quality snapshot leaves the gameplay preset and
         // controller intact. Explicit switches still win in the preview.
         let mut quality = e.motion.quality(e.settings, e.budget.percent, w, h, e.heat);
@@ -243,7 +267,7 @@ unsafe extern "system" fn Java_space_aster_Main_frame(
         }
         let mut air = e
             .weather
-            .tick(&e.cam, ms, reset, if quality.clouds { 100 } else { 55 });
+            .tick(&camera, ms, reset, if quality.clouds { 100 } else { 55 });
         if e.settings.no_flash {
             air.values[3] = 0.;
             e.weather.thunder = false;
@@ -262,12 +286,16 @@ unsafe extern "system" fn Java_space_aster_Main_frame(
             glUniform3f(e.light, sun[0], sun[1], sun[2]);
             glUniform3f(e.screen, w as f32, h as f32, e.cam.zoom);
             let (s, c) = e.cam.pitch.sin_cos();
+            let [a, b, camp] = foundations::marker();
+            glUniform3f(e.marker, a, b, camp);
+            let [hue, plane, slot] = system_sky();
+            glUniform3f(e.system, hue, plane, slot);
             glUniform4f(e.pose, e.cam.yaw, e.time, c, s);
             glDrawArrays(4, 0, 3);
         }
         if e.cam.zoom > 6. {
             e.surface
-                .draw(&e.cam, &target, quality, e.time, sun, air, e.dive);
+                .draw(&camera, &target, quality, e.time, sun, air, e.dive);
         }
         let result = display.present(&target);
         if capture {

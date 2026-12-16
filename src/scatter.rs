@@ -299,6 +299,7 @@ pub(super) struct Scatter {
     air: [i32; 3],
     shader: u32,
     buffers: [u32; BATCHES + 1],
+    revision: u32,
     uploaded: Option<(View, f32, Detail)>,
     offsets: [i32; BATCHES + 1],
     stream: stream::Stream,
@@ -380,7 +381,9 @@ impl Scatter {
         };
         // Motion changes visibility. Lighting and wind only need new uniforms.
         let key = (scene, eye, detail);
-        let changed = self.uploaded != Some(key);
+        let revision = foundations::revision();
+        let changed = self.uploaded != Some(key) || self.revision != revision;
+        self.revision = revision;
         let compare = self
             .uploaded
             .is_some_and(|(v, _, _)| v.position == scene.position);

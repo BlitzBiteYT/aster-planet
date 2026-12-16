@@ -200,8 +200,16 @@ final class Atlas {
         LinearLayout routes=row(body);
         add(routes,button("New planet",()->visit(book.fresh(new java.util.Random()))),1);
         if(book.current!=0)add(routes,button("Visit Aster",()->visit(Journal.HOME)),1);
-        hint("A fresh launch discovers another planet. Your earlier worlds are listed below.");
-        section("SYSTEM    "+x+"  /  "+y);
+        hint("An expedition resumes on launch. Choose New planet to explore another world.");
+        for(Journal.Visit v:book.visits.values()){
+            if(v.game.length==0)continue;
+            add(row(body),button("◆  "+v.camp+"   /   "+name(v.recipe),()->{
+                dismiss();if(book.current==v.recipe.id())host.playCommand(21,0,0,null);else host.visit(v.recipe);
+            }),1);
+        }
+        int signature=Main.seed(x,y,0,2,6);
+        String light=new String[]{"Jade","Amber","Violet","Ice"}[signature&3];
+        section("SYSTEM    "+x+"  /  "+y+"    ·    "+light+" star");
         LinearLayout directions=row(body);
         add(directions,button("← X",()->shift(-1,0)),1);
         add(directions,button("X →",()->shift(1,0)),1);
@@ -245,6 +253,11 @@ final class Atlas {
             for(int i=1;i<4;i++)c.drawLine(0,i*getHeight()/4f,getWidth(),i*getHeight()/4f,p);
             p.setColor(GOLD);
             for(float[] mark:book.here().pins.values())c.drawCircle(sx(mark),sy(mark),dp(4),p);
+            if(book.here().founded){
+                float[] hall={book.here().hallX,book.here().hallZ};
+                p.setColor(TEAL);c.drawCircle(sx(hall),sy(hall),dp(7),p);
+                p.setTextSize(dp(13));c.drawText(book.here().camp,sx(hall)+dp(9),sy(hall)-dp(7),p);
+            }
             float[] a=book.here().camera;
             c.save();c.translate(sx(a),sy(a));c.rotate((float)Math.toDegrees(a[2]));
             p.setColor(0xcc0b2332);c.drawCircle(0,0,dp(11),p);

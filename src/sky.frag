@@ -2,7 +2,7 @@ uniform vec4 storm,front;
 uniform highp sampler2D cloudsTex;
 uniform vec4 sky;
 uniform vec4 angles;
-uniform vec3 sun;
+uniform vec3 sun,systemSky;
 uniform float wind;
 uniform float submerged;
 uniform highp sampler2D ridges;
@@ -54,6 +54,25 @@ void main(){
  float luna=max(0.,dot(ray,-sun));
  air+=vec3(.35,.65,1.)*(.29*pow(luna,90.)+.50*pow(luna,510.))*(1.-day);
  air=mix(air,vec3(.81,.93,1.),smoothstep(.9992,.99938,luna)*(1.-day));
+ if(systemSky.x>=0.){
+    vec3 accent=systemSky.x<.5?vec3(.51,1.,.92):systemSky.x<1.5?vec3(1.,.68,.39):systemSky.x<2.5?vec3(.72,.53,1.):vec3(.54,.79,1.);
+    air+=accent*pow(dotSun,16.)*.105;
+    // Keep the ring in sky coordinates as the player turns and pitches.
+    vec3 axis=normalize(vec3(systemSky.y-.5,.38+.06*systemSky.z,1.));
+    if(dot(ray,axis)>.92){
+       vec3 right=normalize(cross(vec3(0.,1.,0.),axis));
+       vec2 m=vec2(dot(ray,right),dot(ray,cross(axis,right)))/(.069+.013*systemSky.z);
+       float d=dot(m,m);
+       float ring=length(vec2(m.x,3.*m.y+.92*m.x));
+       float bands=smoothstep(1.38,1.46,ring)*(1.-smoothstep(1.89,2.,ring));
+       if(d<1.){
+          vec3 n=vec3(m,sqrt(1.-d));
+          vec3 lit=accent*clamp(dot(n,normalize(vec3(sun.x,.46,.35)))+.17,.09,1.);
+          air=mix(air,lit,(1.-smoothstep(.93,1.,d))*(.93-.41*day));
+       }
+       if(d>1.||m.y<-.306*m.x)air=mix(air,accent,(.52+.13*cos(ring*42.))*bands);
+    }
+ }
  air=mix(air,vec3(1.,.998,.9),1.-disc);
  if(storm.x>0.){
     // Perspective projection onto a moving cloud deck with a softer upper layer.

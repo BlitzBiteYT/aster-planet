@@ -1,8 +1,12 @@
-# Aster · Performance
+# Aster · Foundations
 
-**[Download the Performance prerelease](https://github.com/BlitzBiteYT/aster-planet/releases/tag/v0.9.0-performance)** · Aster Performance installs alongside Aster and Aster Preview with separate saves. Keep your existing app to retain its discoveries.
+**[Get the Stage 6–7 APKs and gameplay preview](https://github.com/BlitzBiteYT/aster-planet/releases/tag/v0.9.0-foundations)** · [Gameplay plan and field guide](docs/rework/foundations.md)
 
-Start a fresh journey on an unexplored planet every time you launch Aster. Walk through a forest, find an open plain, then fly over the mountains to see how the landscape fits together. The game runs offline on Android 6+ (ARMv7 or ARM64) with Rust and OpenGL ES 3.0.
+Start an **Expedition** to name your settlement, explore, gather, craft and build. Tap **Build** for the free hall. Add a house, farm and lumber mill, then open **Camp → Crew** to recruit your first five residents. Return to orbit to see the settlement marker.
+
+<img src="docs/rework/foundations/02-village.png" width="64%" alt="A new village with a hall, farm, lumber mill and workers">
+
+Aster runs offline on Android 6+ with ARMv7 or ARM64 and OpenGL ES 3.0. The regular and Preview builds update the corresponding Wildlands apps. Aster Performance remains a separate install with its own saves.
 
 Choose **Atlas → Explore → Sunrise** for first light. Wind now moves through grass and tree crowns, the shoreline darkens with each wave, and Wildlands planets have more color variations.
 
@@ -12,7 +16,7 @@ Choose **Atlas → Explore → Sunrise** for first light. Wind now moves through
 
 ## First trip
 
-1. Each fresh launch picks an unvisited address. Rotating your phone or resuming the app keeps you on the current world. For another roll, choose **Atlas → Worlds → New planet**.
+1. A launch resumes your active expedition. Without one, a fresh launch picks an unvisited address. Rotating your phone or resuming the app keeps you on the current world. For another roll, choose **Atlas → Worlds → New planet**.
 2. Tap **Fly › Walk** to land. Walk through the low berry bushes and steer around trunks and stones. Pinch to climb into flight. Choose **Atlas → Map → Return to ground** to recover your last safe spot.
 3. Tap **Save view** on the Map tab and name the spot. Find past worlds under **Atlas → Worlds → Discoveries**, newest discoveries first. Each keeps its own views, camera and last safe landing. The regular and Preview apps have separate saves.
 4. Choose **Atlas → Worlds → Visit Aster** for the original islands. **Atlas → Explore** has the tour, river stops, photo mode, clock and sky controls. Stage 5 planets you already visited retain their old terrain, vegetation and names.
@@ -150,6 +154,7 @@ cargo build --release --locked
 (cd target && python3 ../tests/wildlands.py release/libaster.so)
 (cd target && python3 ../tests/atmosphere.py release/libaster.so)
 (cd target && python3 ../tests/performance.py release/libaster.so)
+(cd target && python3 ../tests/foundations.py release/libaster.so)
 ./build-apk.sh
 adb install -r target/apk/Aster.apk
 ```
