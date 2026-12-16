@@ -431,7 +431,13 @@ impl Life {
             return;
         }
         self.geometry([air.field[0], air.field[1]], view[2], time * 500., detail);
-        village::draw(&mut self.data, [air.field[0], air.field[1]], view[2]);
+        village::draw(
+            &mut self.data,
+            [air.field[0], air.field[1]],
+            view[2],
+            detail.foliage,
+            air.values[0] + air.values[1],
+        );
         if self.data.is_empty() {
             return;
         }
@@ -452,7 +458,15 @@ impl Life {
         glVertexAttribPointer(1, 4, 0x1406, 0, 28, 12 as Ptr);
         glEnableVertexAttribArray(0);
         glEnableVertexAttribArray(1);
+        let shadows = crate::render::foundations::enabled();
+        if shadows {
+            glEnable(BLEND);
+            glBlendFunc(0x302, 0x303);
+        }
         glDrawArrays(4, 0, self.data.len() as i32);
+        if shadows {
+            glDisable(BLEND);
+        }
         glDisableVertexAttribArray(0);
         glDisableVertexAttribArray(1);
         glBindBuffer(ARRAY, 0);

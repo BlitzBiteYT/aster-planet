@@ -38,7 +38,7 @@ final class Expedition {
         "Leave room for a doorway","Nothing to undo","Build more housing first","Unavailable","Local limit reached",
         "Land before jumping","Rest to recover stamina","No match nearby","Already full","No idle workers",
         "All three jobs are filled","No more upgrades","No clear landing found","Switch to Walk first",
-        "Anchor a bridge on land","Unavailable","Herd already surveyed","Select a valid action"};
+        "Anchor a bridge on land","Assign a worker to this site first","Herd already surveyed","Select a valid action"};
     static String feedback(int op,int result,int arg){
         if(result>=40){
             int k=result-40;
@@ -76,7 +76,7 @@ final class Expedition {
     private static final String[] PAGES={"Camp","Build","Supplies","Crew","Survey"};
     private static final class Snapshot {
         String name;
-        boolean walk,travel;
+        boolean walk,travel,inspect;
         final int[] f=new int[30],stock=new int[7],locks=new int[20];
         int[][] jobs;
         boolean active(){return f[0]!=0;}
@@ -87,6 +87,7 @@ final class Expedition {
     void poll(boolean walk,String name,boolean travel){
         Snapshot s=new Snapshot();s.walk=walk;s.name=name;s.travel=travel;
         if(q(0,0)==1){
+            s.inspect=q(50,0)==1;
             for(int i=0;i<30;i++)s.f[i]=q(i,0);
             for(int i=0;i<7;i++)s.stock[i]=q(22,i);
             for(int i=0;i<LOT.length;i++){
@@ -280,12 +281,13 @@ final class Expedition {
         if(n==0){
             hint(GOAL[f[11]]);
             option("Return to "+(f[12]==0?"landing":state.name),()->leave(21,0));
+            if(state.walk)option(state.inspect?"Exit close-up":"Inspect founder   ·   drag to orbit",()->leave(29,0));
             option(f[2]==0?"Use third person":"Use first person",()->leave(2,0));
             option("Look straight ahead",()->leave(28,0));
             option("Name and banner",()->{dismiss();name();});
             option("Orbit   ·   view your settlement",()->leave(24,0));
             option("Atlas   ·   travel or start a new planet",()->{dismiss();host.openAtlas();});
-            hint("Walk with the stick and drag to look. Tap a scan result to face it. Use Gather within 4 m. Pinch out to fly and use Return to come home.");
+            hint("Walk with the stick and drag to look. Moving exits the close-up. Tap a scan result to face it. Use Gather within 4 m. Pinch out to fly and use Return to come home.");
         }else if(n==1){
             if(!state.walk)option("Return to ground to build",()->leave(21,0));
             hint(GOAL[f[11]]);
@@ -316,6 +318,7 @@ final class Expedition {
             hint("Shrubs grow back in 75 seconds, trees in 210 and rocks in 420. Discoveries and caches yield supplies once.");
         }else if(n==3){
             option("Recruit   ·   2 food    /    "+f[8]+" of "+f[10]+" beds",()->action(18));
+            if(state.inspect)option("Exit close-up",()->leave(29,0));
             hint("Idle workers speed construction. Assign up to three people per site. Production runs every 12 seconds while here.");
             for(int i=0;i<state.jobs.length;i++){
                 int k=i;int[] j=state.jobs[i];
@@ -323,6 +326,7 @@ final class Expedition {
                     (j[4]<100?"Building "+j[4]+"%":OUTPUT[j[0]]+(j[3]==1?" ×2":"")));
                 LinearLayout r=row(body);add(r,button("− Job",()->act(19,k,-1)),1);
                 add(r,button("+ Job",()->act(19,k,1)),1);
+                if(state.walk && j[2]>0)add(r,button("View",()->leave(36,k)),1);
                 add(r,button("Colour",()->act(22,k,0)),1);
                 if(j[1]<3 && !(j[0]>=4&&j[0]<=6||j[0]==10||j[0]==11)){
                     int l=j[1];option("Upgrade   ·   "+(4*l)+" wood, "+(3*l)+" stone, "+l+" iron",()->act(20,k,0));}

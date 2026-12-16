@@ -4,7 +4,14 @@ Aster is an offline planet explorer for Android. The goal is to pick a place fro
 
 [Stage 1 APKs and install notes](https://github.com/BlitzBiteYT/aster-planet/releases/tag/v0.9.0-rework.1) · [0.9 Weather and Sky](https://github.com/BlitzBiteYT/aster-planet/releases/tag/v0.9.0) · [Engine history](PLAN.md) · [Contributor handoff](AGENTS.md)
 
-## Current source · Foundations
+## Current source · Founder & Crew
+
+[Character models, actions and close-ups](docs/rework/crew.md)
+
+- Check orbit framing on narrow screens, busy worksites and slopes. Measure frame times at the 20-resident limit on both Android architectures.
+- Use the existing lift, carry and set-down poses for future deliveries between buildings. The current cycles stay near the assigned site.
+
+## Foundations
 
 [Expedition and construction guide](docs/rework/foundations.md)
 

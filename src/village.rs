@@ -1,6 +1,8 @@
 // Local metre-space kits, transformed into the existing wildlife batch. Leave
 // the original environment and its vertex palette untouched outside play.
 use super::*;
+#[path = "crew.rs"]
+mod crew;
 use crate::render::foundations::{self as game, *};
 const BEAM: f32 = 12.;
 const BRASS: f32 = 3.;
@@ -269,9 +271,10 @@ fn special(v: &mut Mesh, l: Lot, t: f32, near: bool) {
             block(v, [0., 0., 0.], [w * 2., 0.16, d * 2.], BEAM);
             for i in -3..=3 {
                 let x = i as f32;
-                block(v, [x, 0.15, 0.], [0.68, 0.24, d * 1.78], 2.);
+                // A clear apron keeps boots and basket out of mature crop meshes.
+                block(v, [x, 0.15, 0.69], [0.68, 0.24, d * 1.435], 2.);
                 if near {
-                    for j in -4..=4 {
+                    for j in -2..=4 {
                         let z = j as f32 * 0.74;
                         let h = 0.68 + 0.18 * (x + z).cos() + 0.1 * l.level as f32;
                         solid(
@@ -457,66 +460,6 @@ fn structure(v: &mut Mesh, l: Lot, t: f32, near: bool, ghost: Option<bool>) {
     }
     transform(&mut v[start..], l);
 }
-fn person(v: &mut Mesh, p: Pos, y: f32, angle: f32, walk: f32, coat: f32) {
-    let first = v.len();
-    // A small contact patch under the boots at ground level.
-    if (floor(p) - y).abs() < 0.12 {
-        solid(v, 10, SHADOW, &[[0., 0.035, 0., 0.42], [0., 0.049, 0., 0.]]);
-    }
-    for s in [-1., 1.] {
-        block(
-            v,
-            [s * 0.14, 0.37, s * walk * 0.18],
-            [0.21, 0.71, 0.24],
-            SHADOW,
-        );
-        block(
-            v,
-            [s * 0.14, 0.11, s * walk * 0.24 + 0.04],
-            [0.23, 0.22, 0.37],
-            BEAM,
-        );
-        block(
-            v,
-            [s * 0.34, 1.04, -s * walk * 0.17],
-            [0.17, 0.52, 0.21],
-            coat,
-        );
-        block(
-            v,
-            [s * 0.34, 0.79, -s * walk * 0.18],
-            [0.18, 0.22, 0.2],
-            BRASS,
-        );
-    }
-    block(v, [0., 1., 0.], [0.54, 0.72, 0.39], coat);
-    block(v, [0., 1.03, -0.24], [0.47, 0.51, 0.23], BEAM);
-    block(v, [0., 1.17, -0.36], [0.47, 0.08, 0.035], BRASS);
-    block(v, [0., 1.35, 0.], [0.59, 0.13, 0.44], BRASS);
-    solid(
-        v,
-        9,
-        CHALK,
-        &[
-            [0., 1.35, 0., 0.24],
-            [0., 1.64, 0., 0.34],
-            [0., 1.82, 0., 0.22],
-            [0., 1.89, 0., 0.],
-        ],
-    );
-    block(v, [0., 1.58, 0.22], [0.48, 0.24, 0.19], GLASS);
-    block(v, [0., 1.63, 0.319], [0.32, 0.04, 0.016], 5.);
-    let (s, c) = angle.sin_cos();
-    for a in &mut v[first..] {
-        let [x, h, z, u, n, w, _] = *a;
-        a[0] = p[0] + x * c + z * s;
-        a[1] = y + h;
-        a[2] = p[1] + z * c - x * s;
-        a[3] = u * c + w * s;
-        a[4] = n;
-        a[5] = w * c - u * s;
-    }
-}
 fn landmark(v: &mut Mesh, t: Target, time: f32, claimed: bool) {
     let [x, z] = t.at;
     let h = floor(t.at);
@@ -595,7 +538,7 @@ fn landmark(v: &mut Mesh, t: Target, time: f32, claimed: bool) {
         }
     }
 }
-pub(super) fn draw(v: &mut Mesh, eye: Pos, alt: f32) {
+pub(super) fn draw(v: &mut Mesh, eye: Pos, alt: f32, tier: i32, wind: f32) {
     game::read(|g| {
         if !g.active {
             return;
@@ -606,7 +549,7 @@ pub(super) fn draw(v: &mut Mesh, eye: Pos, alt: f32) {
                 landmark(v, t, time, g.known & (1 << t.kind) != 0);
             }
         }
-        let mut id = 0;
+
         for &l in &g.lots {
             let distance = dist(l.at, eye).hypot(alt);
             if distance > 740. {
@@ -626,32 +569,18 @@ pub(super) fn draw(v: &mut Mesh, eye: Pos, alt: f32) {
                 continue;
             }
             structure(v, l, time, distance < 95., None);
-            let n = l.workers + if l.kind == HALL { g.free() } else { 0 };
-            for i in 0..n {
-                let a = TAU * i as f32 / n as f32 + time * 0.51;
-                let r = l.size()[0].max(l.size()[1]) + 1.12;
-                let p = shifted(l.at, a, 0., r);
-                if !water(p) {
-                    person(
-                        v,
-                        p,
-                        g.deck(p).unwrap_or_else(|| floor(p)),
-                        a + TAU * 0.25,
-                        (time * 8. + a).sin(),
-                        CLOTH[id % 3],
-                    );
-                }
-                id += 1;
-            }
         }
         if let Some(l) = g.preview {
             structure(v, l, time, true, Some(g.reason == 0));
         }
-        if g.walking && (g.chase > 1.6 || g.preview.is_some()) {
-            let p = g.feet;
-            let y = g.deck(p).unwrap_or_else(|| floor(p)) + g.jump - if g.wet { 1.06 } else { 0. };
-            person(v, p, y, g.heading, g.stride.sin(), CLOTH[g.crest]);
+        crew::Scene {
+            g,
+            eye,
+            alt,
+            tier,
+            wind,
         }
+        .draw(v);
         if let Some(t) = g.scan {
             let [x, z] = t.at;
             let y = floor(t.at);

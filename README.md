@@ -1,4 +1,12 @@
-# Aster · Foundations
+# Aster · Founder & Crew
+
+**[Download the APKs and watch the gameplay clip](https://github.com/BlitzBiteYT/aster-planet/releases/tag/v0.9.0-crew)** · [Character plan and screenshots](docs/rework/crew.md)
+
+Start an expedition to see the new founder in third person. While on foot, choose **Camp → Inspect founder** and drag to turn the camera. To watch a resident, open **Camp → Crew** and tap **View** next to a staffed building. Move the stick to return. Saved expeditions keep their camera choice.
+
+<img src="docs/rework/crew/founder.png" width="49%" alt="Founder with an ivory helmet, blue visor and windblown jade scarf"> <img src="docs/rework/crew/basket.png" width="49%" alt="A grower carrying a basket in the farm plot">
+
+## Foundations
 
 **[Get the Stage 6–7 APKs and gameplay preview](https://github.com/BlitzBiteYT/aster-planet/releases/tag/v0.9.0-foundations)** · [Gameplay plan and field guide](docs/rework/foundations.md)
 
@@ -6,7 +14,7 @@ Start an **Expedition** to name your settlement, explore, gather, craft and buil
 
 <img src="docs/rework/foundations/02-village.png" width="64%" alt="A new village with a hall, farm, lumber mill and workers">
 
-Aster runs offline on Android 6+ with ARMv7 or ARM64 and OpenGL ES 3.0. The regular and Preview builds update the corresponding Wildlands apps. Aster Performance remains a separate install with its own saves.
+Aster runs offline on Android 6+ with ARMv7 or ARM64 and OpenGL ES 3.0. The regular and Preview builds update the corresponding Foundations apps. Aster Performance remains a separate install with its own saves.
 
 Choose **Atlas → Explore → Sunrise** for first light. Wind now moves through grass and tree crowns, the shoreline darkens with each wave, and Wildlands planets have more color variations.
 
@@ -155,6 +163,7 @@ cargo build --release --locked
 (cd target && python3 ../tests/atmosphere.py release/libaster.so)
 (cd target && python3 ../tests/performance.py release/libaster.so)
 (cd target && python3 ../tests/foundations.py release/libaster.so)
+(cd target && python3 ../tests/crew.py release/libaster.so)
 ./build-apk.sh
 adb install -r target/apk/Aster.apk
 ```
