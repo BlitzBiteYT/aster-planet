@@ -183,10 +183,7 @@ impl Travel {
         glGetError() == 0
     }
     unsafe fn request(&mut self, body: Body, version: i32) -> i32 {
-        if !body.valid()
-            || !planet::supported(version)
-            || (body == planet::HOME && version != 1)
-        {
+        if !body.valid() || !planet::supported(version) || (body == planet::HOME && version != 1) {
             return -1;
         }
         let serial = self.ticket.fetch_add(1, Ordering::AcqRel) + 1;

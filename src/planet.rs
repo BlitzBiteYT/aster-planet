@@ -1,7 +1,7 @@
 // Universe 734. A permanent address excludes generator version and stream.
 use crate::world;
 use std::{borrow::Cow, cell::RefCell, sync::Arc};
-pub use world::{CUSTOM,option,cover,temperature,supported};
+pub use world::{cover, option, supported, temperature, CUSTOM};
 #[derive(Default, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Body {
     pub x: i32,
@@ -45,7 +45,7 @@ impl Body {
             return 734;
         }
         // A change in day length or weather must not shuffle the landscape.
-        let version=if version>=CUSTOM {CUSTOM} else {version};
+        let version = if version >= CUSTOM { CUSTOM } else { version };
         mix(mix(734 ^ self.id()) ^ ((version as u64) << 32) ^ stream as u64) as u32
     }
 }
@@ -78,7 +78,9 @@ impl Planet {
         }
     }
     pub fn biome(&self) -> u32 {
-        if self.version>=CUSTOM {return [0,4,1,6,0,3,5][temperature(self.version) as usize];}
+        if self.version >= CUSTOM {
+            return [0, 4, 1, 6, 0, 3, 5][temperature(self.version) as usize];
+        }
         self.body.seed(self.version, 1) % if self.version == 1 { 6 } else { 8 }
     }
     pub fn starter() -> Self {
@@ -107,13 +109,13 @@ impl Planet {
         // inner 20 km, with the same blend as the baked starter.
         let seed = body.seed(version, 0);
         let weather = body.seed(version, 1);
-        let sea=[0.,0.14,0.,-0.14][option(version,7)];
-        let terrain=[1.,0.56,1.,1.45][option(version,3)];
-        let map = world::world_map(512, 256, seed,sea,terrain).into();
+        let sea = [0., 0.14, 0., -0.14][option(version, 7)];
+        let terrain = [1., 0.56, 1., 1.45][option(version, 3)];
+        let map = world::world_map(512, 256, seed, sea, terrain).into();
         if cancel() {
             return None;
         }
-        let relief = world::world_relief(512, 256, seed,sea,terrain).into();
+        let relief = world::world_relief(512, 256, seed, sea, terrain).into();
         if cancel() {
             return None;
         }
@@ -126,7 +128,7 @@ impl Planet {
         let isles = if version == 1 {
             world::landing(seed, &cancel)
         } else {
-            world::wildlands(seed, &cancel,sea,terrain)
+            world::wildlands(seed, &cancel, sea, terrain)
         }?
         .into();
         Some(Self {
@@ -228,15 +230,15 @@ mod tests {
 
 #[cfg(test)]
 #[test]
-fn custom_recipes(){
- for t in 1..=6{
-    let v=CUSTOM|t|0x7ff8;
-    assert!(supported(v));
-    assert_eq!(temperature(v),t);
-    assert_eq!(option(v,11),3);
-    assert_eq!(HOME.seed(v,0),HOME.seed(CUSTOM|t,0));
- }
- assert!(!supported(CUSTOM|7));
- assert!(!supported(3));
- assert!(cover(CUSTOM|3|96,0.3)>cover(CUSTOM|3|32,0.3));
+fn custom_recipes() {
+    for t in 1..=6 {
+        let v = CUSTOM | t | 0x7ff8;
+        assert!(supported(v));
+        assert_eq!(temperature(v), t);
+        assert_eq!(option(v, 11), 3);
+        assert_eq!(HOME.seed(v, 0), HOME.seed(CUSTOM | t, 0));
+    }
+    assert!(!supported(CUSTOM | 7));
+    assert!(!supported(3));
+    assert!(cover(CUSTOM | 3 | 96, 0.3) > cover(CUSTOM | 3 | 32, 0.3));
 }

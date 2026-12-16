@@ -64,7 +64,16 @@ vec3 heavens(vec3 air,vec3 ray,float day,float h,float t){
        vec2 head=vec2(sin(floor(clock)*43.)*.87+.56-8.*k,.52-2.3*k);
        vec2 delta=p-head;
        float trail=length(vec2(delta.x-clamp(delta.x,0.,.27),delta.y-.2875*delta.x));
-       air+=vec3(.65,.89,1.)*night*exp(-trail*460.-max(0.,delta.x)*11.)*sin(k*29.91);
+       float energy=night*sin(k*29.91);
+       air+=vec3(.65,.89,1.)*energy*exp(-trail*460.-max(0.,delta.x)*11.);
+       if(mod(floor(clock),5.)==1. && worldInfo.w>2.){
+          for(int j=1;j<=5;j++){
+             vec2 offset=vec2(sin(float(j)*3.7)*.38,cos(float(j)*2.1)*.18);
+             vec2 r=delta+offset;
+             float tail=length(vec2(r.x-clamp(r.x,0.,.14),r.y-.31*r.x));
+             air+=vec3(.94,.79,.67)*energy*exp(-tail*390.-max(0.,r.x)*14.);
+          }
+       }
     }
  }
  return air;

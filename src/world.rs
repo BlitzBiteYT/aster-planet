@@ -40,8 +40,10 @@ fn height(p: [f32; 3], s: u32) -> f32 {
     let q = p.map(|x| x + warp);
     fbm(q, 2.8, s, 9) + 0.29 * (0.5 - fbm(q, 14., s ^ 123, 6).abs()) - 0.18
 }
-pub fn bake(w:usize,h:usize,seed:u32)->Vec<u8>{world_map(w,h,seed,0.,1.)}
-pub fn world_map(w:usize,h:usize,seed:u32,sea:f32,terrain:f32)->Vec<u8>{
+pub fn bake(w: usize, h: usize, seed: u32) -> Vec<u8> {
+    world_map(w, h, seed, 0., 1.)
+}
+pub fn world_map(w: usize, h: usize, seed: u32, sea: f32, terrain: f32) -> Vec<u8> {
     let mut out = Vec::with_capacity(w * h * 4);
     for j in 0..h {
         let (y, r) = (((j as f32 + 0.5) / h as f32 - 0.5) * std::f32::consts::PI).sin_cos();
@@ -49,7 +51,7 @@ pub fn world_map(w:usize,h:usize,seed:u32,sea:f32,terrain:f32)->Vec<u8>{
         for i in 0..=w {
             let (x, z) = (((i as f32 - 0.5) / w as f32 - 0.5) * std::f32::consts::TAU).sin_cos();
             let p = [r * x, y, r * z];
-            let e = height(p, seed)*terrain+sea;
+            let e = height(p, seed) * terrain + sea;
             let slope = (last - e) * 5.;
             last = e;
             if i == 0 {
@@ -89,15 +91,17 @@ pub fn world_map(w:usize,h:usize,seed:u32,sea:f32,terrain:f32)->Vec<u8>{
 }
 
 /// RG8. Sea level at 128, moisture in green.
-pub fn relief(w:usize,h:usize,seed:u32)->Vec<u8>{world_relief(w,h,seed,0.,1.)}
-pub fn world_relief(w:usize,h:usize,seed:u32,sea:f32,terrain:f32)->Vec<u8>{
+pub fn relief(w: usize, h: usize, seed: u32) -> Vec<u8> {
+    world_relief(w, h, seed, 0., 1.)
+}
+pub fn world_relief(w: usize, h: usize, seed: u32, sea: f32, terrain: f32) -> Vec<u8> {
     let mut data = Vec::with_capacity(w * h * 2);
     for j in 0..h {
         let (y, r) = (((j as f32 + 0.5) / h as f32 - 0.5) * std::f32::consts::PI).sin_cos();
         for i in 0..w {
             let (x, z) = (((i as f32 + 0.5) / w as f32 - 0.5) * std::f32::consts::TAU).sin_cos();
             let p = [x * r, y, z * r];
-            data.push((128. + (height(p, seed)*terrain+sea) * 110.).round() as u8);
+            data.push((128. + (height(p, seed) * terrain + sea) * 110.).round() as u8);
             data.push((128. + fbm(p, 6., seed ^ 57, 5) * 80.).round() as u8);
         }
     }
@@ -470,13 +474,21 @@ pub(crate) fn foreign_climate(seed: u32, version: i32, plants: u32) -> Vec<u8> {
             let transmittance = if version == 1 {
                 255
             } else {
-                let cover = cover(version,woodland(x * 78.125, z * 78.125, plants));
+                let cover = cover(version, woodland(x * 78.125, z * 78.125, plants));
                 (255. * (1. - (cover * 1.65).clamp(0., 1.))) as u8
             };
             let v = fbm(p, 1., seed, 4);
             let t = (p[0].hypot(p[1]) * 0.55).min(1.);
-            let (heat, dry, fire) = if version>=CUSTOM {
-                [(0.,0.,0.),(0.04,0.18,0.),(0.30,0.19,0.),(0.64,0.31,0.),(0.94,0.17,0.),(0.96,0.96,0.),(0.97,0.64,0.94)][(version&7) as usize]
+            let (heat, dry, fire) = if version >= CUSTOM {
+                [
+                    (0., 0., 0.),
+                    (0.04, 0.18, 0.),
+                    (0.30, 0.19, 0.),
+                    (0.64, 0.31, 0.),
+                    (0.94, 0.17, 0.),
+                    (0.96, 0.96, 0.),
+                    (0.97, 0.64, 0.94),
+                ][(version & 7) as usize]
             } else if version == 1 {
                 (heat, dry, fire)
             } else {
@@ -501,7 +513,12 @@ pub(crate) fn foreign_climate(seed: u32, version: i32, plants: u32) -> Vec<u8> {
 
 // Generator 2. A fault field bends across the whole landing region. The
 // separate low-frequency shelf determines which parts break the waterline.
-pub(crate) fn wildlands(seed: u32, cancel: &impl Fn() -> bool, ocean:f32, terrain:f32) -> Option<Vec<u8>> {
+pub(crate) fn wildlands(
+    seed: u32,
+    cancel: &impl Fn() -> bool,
+    ocean: f32,
+    terrain: f32,
+) -> Option<Vec<u8>> {
     let step = 20000. / 512.;
     let mut heights = Vec::with_capacity(512 * 512);
     let rand = |tag| hash(seed ^ tag);
@@ -543,13 +560,14 @@ pub(crate) fn wildlands(seed: u32, cancel: &impl Fn() -> bool, ocean:f32, terrai
             let field = fbm(p, 0.74, seed ^ 218, 3);
             let range = gentle((field + 0.22) * 1.55) * gentle((d - 430.) / 1250.);
             let upland = relief * range * spine.powf(1.35 + 0.45 * rand(207));
-            let plain = sea + ocean*950. + (shelf * 196. + bend * 43.)*terrain;
+            let plain = sea + ocean * 950. + (shelf * 196. + bend * 43.) * terrain;
             // A small navigable apron blends into rolling terrain and then
             // the unmodified hinterland. No fixed beach or placed summits.
             let roll = fbm(p, 5., seed ^ 223, 3) * (19. + 9. * rand(224));
             let meadow =
                 start + slope * z + 0.084 * rand(209) * x + roll * gentle((d - 35.) / 205.);
-            let h = mix(meadow, plain, gentle((d - 94.) / (740. + 280. * rand(210)))) + upland*terrain;
+            let h = mix(meadow, plain, gentle((d - 94.) / (740. + 280. * rand(210))))
+                + upland * terrain;
             heights.push(h.clamp(-242., 2160.));
         }
     }
@@ -583,15 +601,24 @@ pub const VERSION: i32 = 2;
 // The high bits identify a designed world. The remaining bits travel in the
 // existing recipe field. Older clients reject unknown recipes as read-only.
 pub const CUSTOM: i32 = 0x30000;
-pub fn supported(v:i32)->bool {
-    (1..=VERSION).contains(&v) || ((v & !0x7fff)==CUSTOM && (1..=6).contains(&(v&7)))
+pub fn supported(v: i32) -> bool {
+    (1..=VERSION).contains(&v) || ((v & !0x7fff) == CUSTOM && (1..=6).contains(&(v & 7)))
 }
-pub fn option(v:i32,shift:u32)->usize {
-    if v>=CUSTOM { ((v>>shift)&3) as usize } else {0}
+pub fn option(v: i32, shift: u32) -> usize {
+    if v >= CUSTOM {
+        ((v >> shift) & 3) as usize
+    } else {
+        0
+    }
 }
-pub fn temperature(v:i32)->i32 { if v>=CUSTOM {v&7} else {0} }
-pub fn cover(v:i32,raw:f32)->f32 {
-    let climate=[1.,0.07,0.82,1.,1.15,0.33,0.18][temperature(v) as usize];
-    raw*climate*[1.,0.32,1.,1.65][option(v,5)]
+pub fn temperature(v: i32) -> i32 {
+    if v >= CUSTOM {
+        v & 7
+    } else {
+        0
+    }
 }
-
+pub fn cover(v: i32, raw: f32) -> f32 {
+    let climate = [1., 0.07, 0.82, 1., 1.15, 0.33, 0.18][temperature(v) as usize];
+    raw * climate * [1., 0.32, 1., 1.65][option(v, 5)]
+}

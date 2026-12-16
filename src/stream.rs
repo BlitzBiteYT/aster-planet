@@ -248,7 +248,7 @@ fn generate(Key(layer, cx, cz): Key) -> Chunk {
     let columns = bands(layer, cz) * SIDE;
     let starter = planet::home();
     let (version, plants) = planet::read(|p| (p.version, p.plants));
-    let wild=version>=2;
+    let wild = version >= 2;
     let density = if wild {
         [0.88, 0.32, 0.86, 0.72]
     } else {
@@ -340,16 +340,20 @@ fn generate(Key(layer, cx, cz): Key) -> Chunk {
                 continue;
             }
             let mut kind = climate(x, z, height);
-            if version>=planet::CUSTOM {
-                if x.hypot(z)>6900. {kind=[0,4,4,0,3,6,8][(version&7) as usize];}
-                if (bush || layer>=2) && byte(0)>planet::cover(version,1.) {continue}
+            if version >= planet::CUSTOM {
+                if x.hypot(z) > 6900. {
+                    kind = [0, 4, 4, 0, 3, 6, 8][(version & 7) as usize];
+                }
+                if (bush || layer >= 2) && byte(0) > planet::cover(version, 1.) {
+                    continue;
+                }
             }
             let mut stature = 0.;
             if wild && (layer == 0 || bush) {
                 if height < 0.3 || height > 860. || grade > 0.58 {
                     continue;
                 }
-                let cover = planet::cover(version,crate::world::woodland(x, z, plants));
+                let cover = planet::cover(version, crate::world::woodland(x, z, plants));
                 let pick = hash(wrapped, j, plants ^ 0x9816);
                 let unit = |shift: u32| ((pick >> shift) & 255) as f32 / 256.;
                 if bush {

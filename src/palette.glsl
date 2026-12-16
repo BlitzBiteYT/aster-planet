@@ -80,7 +80,7 @@ vec3 submergedLight(vec3 ray,float depth,float clock,float day){
 // other bodies. Use the same transform from the globe down to individual leaves.
 // x = family, yzw = foliage, air/water and mineral variation.
 uniform highp vec4 prism;
-vec3 spectrum(vec3 c){
+vec3 pigment(vec3 c){
  int family=int(prism.x);
  if(family==0)return c;
  float leaf=max(0.,c.g-max(c.r,c.b));
@@ -96,6 +96,15 @@ vec3 spectrum(vec3 c){
  if(family==3)return c+leaf*vec3(1.22,-.29,-.11)+sky*vec3(.73,-.08,-.27);
  if(family==4)return c+leaf*vec3(.68,-.42,1.12)+sky*vec3(.11,.07,-.13)+warm*vec3(-.32,-.14,.65);
  return c+leaf*vec3(.79,-.11,.34)+sky*vec3(.30,-.31,0.)+warm*vec3(.03,-.28,.08);
+}
+
+// Keep the stellar tint on designed worlds while preserving material cues.
+vec3 spectrum(vec3 c){
+ vec3 tinted=pigment(c);
+ if(eventInfo.w>=0.)return tinted;
+ float temp=worldInfo.x;
+ vec3 balance=temp<3.?vec3(.894,.986,1.055):temp>4.?vec3(1.06,.961,.861):vec3(1.);
+ return mix(c,tinted,.32)*balance;
 }
 
 // The sun travels through positive X at sunset and negative X at dawn.
@@ -138,21 +147,22 @@ vec3 discharge(vec3 ray,float seconds,float width){
  float h=bridge?dx+.24:ray.y;
  float u=bridge?ray.y-.31:dx;
  float seed=cycle*7.63;
- float bend=.039*sin(h*36.+seed)+.013*sin(h*117.-seed)+.006*sin(h*271.+seed);
+ float bend=.033*sin(h*18.+seed)+.014*sin(h*71.-seed)+.007*sin(h*176.+seed);
+ bend+=.006*sin(379.*h-2.*seed)+.003*sin(h*813.);
  float dist=abs(u-bend);
  float branch=0.;
  if(worldInfo.w>1.){
    for(int i=0;i<4;i++){
      float root=.16+float(i)*.082;
      float k=root-h;
-     float split=(mod(float(i),2.)*2.-1.)*k*(.34+float(i)*.127);
-     float f=abs(u-bend-split+.013*sin(k*86.)*smoothstep(0.,.1,k));
-     branch+=step(0.,k)*(1.-smoothstep(.02,.145,k))*(1.-smoothstep(0.,width,f));
+     float split=(mod(float(i),2.)*2.-1.)*k*(.87+float(i)*.127);
+     float f=abs(u-bend-split+(.016*sin(k*86.)+.006*sin(k*270.))*smoothstep(0.,.04,k));
+     branch+=step(0.,k)*(1.-smoothstep(.055,.183,k))*(1.-smoothstep(0.,width*1.26,f)+.28*exp(-f*110.));
    }
  }
  float core=1.-smoothstep(width*.26,width,dist);
  float envelope=(1.-smoothstep(.43,.59,h))*smoothstep(-.04,.01,h);
- float glow=exp(-dist*48.);
+ float glow=exp(-dist*80.);
  return vec3(.63,.77,1.)*(.112+.37*exp(-abs(dx)*4.)+envelope*(2.*core+glow+.95*branch));
 }
 vec3 weatherColor(vec3 haze,float kind){
