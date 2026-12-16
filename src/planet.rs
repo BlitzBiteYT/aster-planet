@@ -22,6 +22,16 @@ fn mix(mut n: u64) -> u64 {
 }
 impl Body {
     // Two signed 24-bit coordinates and an 8-bit body slot.
+    // Siblings share a sun and dust plane. Moon spacing and size follow the
+    // slot so the four destinations have distinct silhouettes at a glance.
+    pub fn system(self) -> [f32; 3] {
+        let seed = Body { slot: 0, ..self }.seed(2, 6);
+        [
+            (seed % 4) as f32,
+            ((seed >> 8) & 255) as f32 / 255.,
+            self.slot as f32,
+        ]
+    }
     pub fn id(self) -> u64 {
         ((self.x as u64 & 0xffffff) << 32) | ((self.y as u64 & 0xffffff) << 8) | self.slot as u64
     }
@@ -162,6 +172,31 @@ pub fn home() -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn system_replay_in_reverse_order() {
+        let table: Vec<_> = (0..100)
+            .flat_map(|x| {
+                (0..4).map(move |slot| Body {
+                    x: x - 50,
+                    y: 2 * x - 19,
+                    slot,
+                })
+            })
+            .map(|b| (b, b.id(), b.seed(2, 0), b.system()))
+            .collect();
+        let mut ids = std::collections::HashSet::new();
+        for &(b, id, terrain, system) in table.iter().rev() {
+            assert!(ids.insert(b.id()));
+            assert_eq!((b.id(), b.seed(2, 0), b.system()), (id, terrain, system));
+            let sibling = Body {
+                slot: (b.slot + 1) % 4,
+                ..b
+            }
+            .system();
+            assert_eq!(&system[..2], &sibling[..2]);
+            assert_ne!(system[2], sibling[2]);
+        }
+    }
     #[test]
     fn permanent_addresses_and_separate_streams() {
         let b = Body {

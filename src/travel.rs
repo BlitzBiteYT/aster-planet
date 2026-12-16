@@ -267,6 +267,7 @@ unsafe extern "system" fn Java_space_aster_Main_advance(_: Ptr, _: Ptr) -> i32 {
     STATE.with_borrow_mut(|e| {
         let status = e.travel.advance();
         if status == 100 {
+            foundations::reset();
             e.surface.clear_world();
             e.cam = Camera {
                 zoom: 512.,

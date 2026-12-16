@@ -32,6 +32,7 @@ pub(super) struct Surface {
     first_cell: i32,
     land_sun: i32,
     sky_sun: i32,
+    system: i32,
     scatter: scatter::Scatter,
     sky: u32,
     buffers: [u32; 2],
@@ -46,7 +47,7 @@ pub(super) struct Surface {
     land_time: i32,
     shadows: i32,
 }
-pub(super) use scatter::stream::Walk;
+pub(super) use scatter::stream::{resources, Walk};
 impl Surface {
     pub(super) fn clear_world(&mut self) {
         self.mirror.reset();
@@ -86,6 +87,7 @@ impl Surface {
         self.pass = loc(self.land, c"passInfo");
         self.first_cell = loc(self.land, c"firstCell");
         self.land_sun = loc(self.land, c"sun");
+        self.system = loc(self.sky, c"systemSky");
         self.sky_sun = loc(self.sky, c"sun");
         self.view = loc(self.land, c"view");
         self.origin = [loc(self.land, c"origin"), loc(self.land, c"eyeGround")];
@@ -131,7 +133,7 @@ impl Surface {
     ) {
         let (w, h) = (target.w as f32, target.h as f32);
         let light = |loc| glUniform3f(loc, sun[0], sun[1], sun[2]);
-        let (eye, tilt) = cam.descent();
+        let (eye, tilt) = foundations::view(cam.descent());
         let eye = if dive > 0. { -dive } else { eye };
         let (s, c) = tilt.sin_cos();
         let turn = ((cam.zoom - 17.) / 23.).clamp(0., 1.);
@@ -266,6 +268,8 @@ impl Surface {
             glUseProgram(self.sky);
             air.bind(self.sky_air);
             light(self.sky_sun);
+            let [hue, plane, slot] = system_sky();
+            glUniform3f(self.system, hue, plane, slot);
             glUniform1f(self.sky_time, time);
             glUniform1f(self.sky_depth, dive);
             glUniform4f(self.sky_view, w, h, x, y);

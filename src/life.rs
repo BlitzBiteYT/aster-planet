@@ -3,6 +3,8 @@
 use super::*;
 #[path = "landmarks.rs"]
 mod landmarks;
+#[path = "village.rs"]
+mod village;
 type Pos = [f32; 2];
 pub(super) fn ground([x, z]: Pos) -> f32 {
     stream::terrain(x, z).0.max(0.)
@@ -429,6 +431,7 @@ impl Life {
             return;
         }
         self.geometry([air.field[0], air.field[1]], view[2], time * 500., detail);
+        village::draw(&mut self.data, [air.field[0], air.field[1]], view[2]);
         if self.data.is_empty() {
             return;
         }
