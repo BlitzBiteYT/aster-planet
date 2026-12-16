@@ -133,3 +133,60 @@ mod tests {
         assert!(mix(&cam, 0.)[..6].iter().all(|v| *v < 0.001));
     }
 }
+
+// Keep the original eight mixer channels stable for existing clients.
+// Extra audio cues are polled with the mix at 10 Hz, never per vertex.
+#[no_mangle]
+extern "system" fn Java_space_aster_Main_acoustics(_: Ptr, _: Ptr) -> i64 {
+    STATE.with_borrow(|e| {
+        let (x, z) = (e.cam.yaw * 100000., e.cam.pitch * 100000.);
+        let h = surface::audio_height(x, z);
+        let eye = e.cam.descent().0;
+        let (temp, cover) = planet::read(|p| {
+            let temp = if p.version >= planet::CUSTOM {
+                planet::temperature(p.version)
+            } else if p.body == planet::HOME {
+                if (x - 5655.).hypot(z - 3230.) < 510. {
+                    1
+                } else {
+                    3
+                }
+            } else {
+                [4, 2, 4, 5, 1, 6, 3, 3][p.biome() as usize]
+            };
+            let cover = if p.version >= 2 {
+                planet::cover(p.version, world::woodland(x, z, p.plants))
+            } else {
+                falloff((x + 5400.).hypot(z - 2880.), 340.).max(falloff(x.hypot(z + 104.), 64.))
+            };
+            (temp, cover * falloff(eye, 24.))
+        });
+        let slope = (surface::audio_height(x + 2., z) - h).abs();
+        let material = if temp < 3 || h > 760. {
+            1
+        } else if temp == 6 || slope > 0.55 {
+            3
+        } else if h < 6. || temp == 5 {
+            2
+        } else {
+            0
+        };
+        let sun = e.solar.sun()[1];
+        let score = if e.cam.zoom < 6. {
+            0.44
+        } else {
+            0.51 * falloff(sun, 0.17)
+        };
+        let byte = |x: f32| (x.clamp(0., 1.) * 255.) as u8;
+        i64::from_le_bytes([
+            e.rig.steps as u8,
+            material,
+            byte(score),
+            byte(cover * 1.8),
+            e.rig.kind as u8,
+            byte(0.5 - sun * 2.),
+            temp as u8,
+            byte((eye / 1900.).min(1.) * falloff(eye, 4800.)),
+        ])
+    })
+}

@@ -1,6 +1,16 @@
-# Aster · Founder & Crew
+# Aster · Cinematic Worlds
 
-**[Download the APKs and watch the gameplay clip](https://github.com/BlitzBiteYT/aster-planet/releases/tag/v0.9.0-crew)** · [Character plan and screenshots](docs/rework/crew.md)
+[See all six climates, camera controls and frame times](docs/rework/cinematic-worlds.md) · [Build this branch](#test-and-build-on-linux-x86-64)
+
+Open **Atlas → Worlds → Design a planet** to choose a temperature, terrain, vegetation, ocean level, atmosphere, day length and weather. Try a cold mountain world at night or a hot desert under a sandstorm. Leave the seed blank for a new address.
+
+<img src="docs/rework/cinematic/golden.png" width="49%" alt="Copper sunset between the hanging springs at the bay"> <img src="docs/rework/cinematic/strike.png" width="49%" alt="Lightning reflected across the same bay during a night storm">
+
+Try **Atlas → Explore → Find a vista** for a nearby overlook. **Cinematic flight** hides the controls and glides forward until you touch the screen. Use **Photo** to frame and save a shot.
+
+## Founder & Crew
+
+**[Previous Founder & Crew APKs and gameplay clip](https://github.com/BlitzBiteYT/aster-planet/releases/tag/v0.9.0-crew)** · [Character plan and screenshots](docs/rework/crew.md)
 
 Start an expedition to see the new founder in third person. While on foot, choose **Camp → Inspect founder** and drag to turn the camera. To watch a resident, open **Camp → Crew** and tap **View** next to a staffed building. Move the stick to return. Saved expeditions keep their camera choice.
 
@@ -50,9 +60,9 @@ Distances are outer limits. Trees simplify with distance and ground cover fades 
 
 ## Weather and sound
 
-Open **Atlas → Explore** and tap **Sky** to cycle through Auto, Clear, Clouds, Rain, Storm, Fog and Calm. Auto moves a front through the bay every 90 seconds. Calm follows the same front without lightning or thunder. To keep the storm and remove flashes and thunder, turn **Lightning & thunder** off. Switching tour stops resets the clock and preserves the weather mode.
+Open **Atlas → Explore** and tap **Sky** to cycle through Auto, Clear, Clouds, Rain, Storm, Fog, Calm, Snow, Blizzard, Sandstorm, Volcanic ash, After rain and Light rain. Auto moves a front through the bay every 90 seconds. On designed planets, Auto follows the chosen weather and temperature. Calm follows the same front without lightning or thunder. To keep the storm and remove flashes and thunder, turn **Lightning & thunder** off. Switching tour stops resets the clock and preserves the weather mode.
 
-Listen for surf at the strand, rushing water near the channel, birds in the trees and chimes near lodges and ice. Turn to hear water move across the stereo field. **Ambience** controls the landscape. **Weather** controls rain and thunder. Both follow the Android media volume.
+Listen for surf at the strand, rushing water near the channel, birds in the trees and chimes near lodges and ice. Turn to hear water move across the stereo field. **Ambience** controls the landscape. **Weather volume** controls rain and thunder. **Music** toggles the score at dawn, dusk and in orbit. Footsteps change between grass, rock, snow and sand. All follow Android media volume.
 
 <img src="docs/cloudy.png" width="49%" alt="Moving clouds over Palm Strand"> <img src="docs/rain.png" width="49%" alt="Rain crossing the bay">
 
@@ -75,7 +85,9 @@ The sky, cloud shadows and overhead map sample a moving seeded cloud texture. Th
 
 Choose **Atlas → Explore → Photo**, then press and hold anywhere in the scene. Freeze time to pause weather and wind while you frame a shot. Hold again to pick a time of day, cycle the sky or save a PNG through the Android file picker. Leaving Photo restores the previous sky and graphics settings. The chosen time of day stays in the world.
 
-**Save native PNG** captures at window resolution. **Save 2× antialiased PNG** renders at twice the width and height when supported, then downsamples to the same PNG dimensions. Aster falls back to native capture when the window is too large, the device is hot or power saving is active.
+Hold and choose **Lens, time & framing** for a live preview. Adjust time, sun direction, tilt, field of view, focus, exposure, warmth and bloom. Tap **Grade** to cycle looks or **Frame** to choose Native, 16:9, 21:9 or Square. **Done** closes the panel. Hold again to save.
+
+**Save native PNG** uses the window resolution. **2×** and experimental **3×** render at two or three times the width and height, then downsample. The PNG contains the selected crop. Aster falls back to native rendering above 10.4 million internal pixels, beyond the device texture limit, on allocation failure, under thermal pressure or during power saving.
 
 ### Wild Worlds tour
 
@@ -164,6 +176,7 @@ cargo build --release --locked
 (cd target && python3 ../tests/performance.py release/libaster.so)
 (cd target && python3 ../tests/foundations.py release/libaster.so)
 (cd target && python3 ../tests/crew.py release/libaster.so)
+(cd target && python3 ../tests/cinematic.py release/libaster.so)
 ./build-apk.sh
 adb install -r target/apk/Aster.apk
 ```

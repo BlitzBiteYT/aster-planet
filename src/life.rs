@@ -319,7 +319,12 @@ fn populate(v: &mut Vec<Vertex>, group: Group, t: f32, far: bool) {
         wing(
             v,
             [x, h.max(ground([x, z])) + r * (2.55 + 0.52 * u.cos()), z],
-            r * visitor,
+            r * visitor
+                * if planet::read(|p| p.version >= planet::CUSTOM) {
+                    0.29
+                } else {
+                    1.
+                },
             -u,
             0.49 * (u * 3.).cos(),
             material,
@@ -333,7 +338,7 @@ pub(super) struct Life {
     data: Vec<Vertex>,
     shader: u32,
     buffer: u32,
-    air: [i32; 3],
+    air: [i32; 5],
     view: i32,
     angles: i32,
     sun: i32,
@@ -365,6 +370,95 @@ impl Life {
     fn geometry(&mut self, pos: Pos, eye: f32, t: f32, detail: Detail) {
         self.data.clear();
         let distance = |[x, z]: Pos| (x - pos[0]).hypot(z - pos[1]).hypot(eye);
+        // Small luminous caps anchor the understorey at night. Cells are
+        // independent of view heading and shrink before leaving the near set.
+        if eye < 12.
+            && detail.foliage > 1
+            && planet::read(|p| p.version >= 2 && matches!(p.biome(), 0 | 1 | 6 | 7))
+        {
+            let seed = planet::read(|p| p.plants);
+            for ix in -2..=2 {
+                for iz in -2..=2 {
+                    let x = (pos[0] / 7.).round() as i32 + ix;
+                    let z = (pos[1] / 7.).round() as i32 + iz;
+                    let h = super::hash(x, z, seed ^ 999);
+                    if h % 3 != 0 {
+                        continue;
+                    }
+                    let center = [
+                        x as f32 * 7. + (h % 61) as f32 * 0.08,
+                        z as f32 * 7. + ((h >> 8) % 61) as f32 * 0.08,
+                    ];
+                    let size = ((14. - distance(center)) / 5.).clamp(0., 1.);
+                    if size <= 0. {
+                        continue;
+                    }
+                    for i in 0..3 {
+                        let [a, b] =
+                            offset(center, i as f32 * 0.19, if i == 1 { 0.28 } else { 0. });
+                        let (y, slope) = stream::terrain(a, b);
+                        if y < 4. || slope > 0.25 {
+                            continue;
+                        }
+                        let r = size * (0.155 - i as f32 * 0.027);
+                        solid(
+                            &mut self.data,
+                            4,
+                            11.,
+                            &[[a, y - r, b, r * 0.24], [a, y + 1.62 * r, b, r * 0.19]],
+                        );
+                        solid(
+                            &mut self.data,
+                            6,
+                            5.,
+                            &[
+                                [a, y + 1.32 * r, b, 0.],
+                                [a, y + 1.54 * r, b, r],
+                                [a, y + 2.1 * r, b, r * 0.42],
+                                [a, y + 2.2 * r, b, 0.],
+                            ],
+                        );
+                    }
+                }
+            }
+        }
+        // Flocks orbit deterministic home cells. Keep positions in world
+        // space and clear the terrain under each bird, even over ridges.
+        if eye < 250. && detail.foliage > 1 {
+            let seed = planet::read(|p| p.plants);
+            for ix in -1..=1 {
+                for iz in -1..=1 {
+                    let x = (pos[0] / 150.).round() as i32 + ix;
+                    let z = (pos[1] / 150.).round() as i32 + iz;
+                    let h = super::hash(x, z, seed);
+                    if h % 3 != 0 {
+                        continue;
+                    }
+                    let center = [x as f32 * 150., z as f32 * 150.];
+                    let d = distance(center);
+                    if d > 216. {
+                        continue;
+                    }
+                    for k in 0..4 {
+                        let a =
+                            t * std::f32::consts::TAU * 0.026 + (h % 200) as f32 + k as f32 * 0.084;
+                        let (s, c) = a.sin_cos();
+                        let r = 42. + k as f32 * 2.;
+                        let at = offset(center, s * r, c * r);
+                        let y = ground(at) + 23. + 3. * (a * 2.).sin() + k as f32;
+                        wing(
+                            &mut self.data,
+                            [at[0], y, at[1]],
+                            0.82 * ((216. - d) / 42.).min(1.),
+                            a + 1.5708,
+                            0.33 * (t * 8.79646 + a).sin(),
+                            0.,
+                            false,
+                        );
+                    }
+                }
+            }
+        }
         if !planet::home() {
             // Native fauna follow the local climate instead of the starter tour.
             let region = match planet::read(|p| p.biome()) {

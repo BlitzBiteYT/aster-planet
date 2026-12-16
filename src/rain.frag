@@ -1,5 +1,5 @@
 #version 300 es
-precision mediump float;
-in highp float opacity;
+precision highp float;
+in vec4 tint;
 out vec4 color;
-void main(){color=vec4(.72,.86,1.,opacity);}
+void main(){color=tint;}

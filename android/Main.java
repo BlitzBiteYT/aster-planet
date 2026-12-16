@@ -20,11 +20,15 @@ public final class Main extends Activity implements GLSurfaceView.Renderer {
     private static native int thunder();
     private static native void configure(int preset,int distance,int resolution,int foliage,
         int reflections,int shadows,int clouds,int slow,int noFlash,int weather);
+    private static native void lens(int fov,int azimuth,int tilt,int exposure,int warmth,int bloom,int focus,int grade,int ratio,int flags);
+    private static native void clock(int minute);
+    private static native void vista();
     private static native void photoMode(int flags);
     private static native void upscale(int enabled);
     private static native void pacing(int heat,int slow);
     private static native int frame(int w,int h,float dx,float dy,float scale,float ms,int reset);
     private static native long soundscape();
+    private static native long acoustics();
     private static native int travel(int x,int y,int slot,int version);
     private static native int advance();
     private static native long currentBody();
@@ -47,6 +51,26 @@ public final class Main extends Activity implements GLSurfaceView.Renderer {
     private int[] applied;
     private volatile boolean paused;
     private boolean hidden,acceptTouch;
+    private Studio studio;
+    private volatile int[] optics;
+    private volatile int minute=720;
+    private volatile boolean cruise;
+    void applyLens(int[] snapshot){optics=snapshot;lastInteraction=System.nanoTime();}
+    void setMinute(int value){
+        preview=2;lastInteraction=System.nanoTime();
+        tasks.add(()->clock(value));
+    }
+    int currentMinute(){return minute;}
+    void glide(){
+        photo(true);
+        tasks.add(()->{mode(0);if(pose(3)<110){vista();zoom.sync(pose(3));}});
+        cruise=true;
+        notice("Cinematic flight · Touch to take control");
+    }
+    void findVista(){
+        lastInteraction=System.nanoTime();
+        tasks.add(()->{vista();zoom.sync(pose(3));lastLabel=0;});
+    }
     private volatile boolean showStats;
     private volatile int preview;
     private int shutter,photoSky;
@@ -130,6 +154,7 @@ public final class Main extends Activity implements GLSurfaceView.Renderer {
         power=(android.os.PowerManager)getSystemService(POWER_SERVICE);
         options=new Options(this);
         atlas=new Atlas(this);
+        studio=new Studio(this);
         view=new GLSurfaceView(this);
         view.setEGLContextClientVersion(3);
         view.setEGLConfigChooser(8,8,8,0,16,0);
@@ -207,7 +232,7 @@ public final class Main extends Activity implements GLSurfaceView.Renderer {
                 return true;
             }
             if(event==MotionEvent.ACTION_CANCEL){cancelGestures();return true;}
-            if(event==MotionEvent.ACTION_DOWN){acceptTouch=true;twoDown=0;}
+            if(event==MotionEvent.ACTION_DOWN){cruise=false;acceptTouch=true;twoDown=0;}
             if(!acceptTouch)return true;
             if(event==MotionEvent.ACTION_POINTER_DOWN)
                 twoDown=e.getPointerCount()==2?e.getEventTime():0;
@@ -237,7 +262,8 @@ public final class Main extends Activity implements GLSurfaceView.Renderer {
     }
     void photo(boolean on){
         expedition.stop();hidden=on;hud.setVisibility(on?View.GONE:View.VISIBLE);
-        if(on)photoSky=settings[9];
+        cruise=false;
+        if(on){photoSky=settings[9];studio.reset(Studio.FOV[settings[13]]);}
         else options.restoreSky();
         preview=on?1:0;
         lastInteraction=System.nanoTime();
@@ -246,7 +272,7 @@ public final class Main extends Activity implements GLSurfaceView.Renderer {
     private void photoTools(){
         if(photoDialog!=null && photoDialog.isShowing())return;
         String[] items={preview==2?"Resume time":"Freeze time","Sunrise","Day","Sunset",
-            "Twilight","Night","Cycle sky · "+Options.SKY[photoSky],"Save native PNG","Save 2× antialiased PNG","Exit Photo"};
+            "Twilight","Night","Cycle sky · "+Options.SKY[photoSky],"Save native PNG","Save 2× antialiased PNG","Save 3× PNG · experimental","Lens, time & framing","Find a vista","Exit Photo"};
         photoDialog=new android.app.AlertDialog.Builder(this).setTitle("Photo")
             .setItems(items,(d,i)->{
                 lastInteraction=System.nanoTime();
@@ -256,10 +282,12 @@ public final class Main extends Activity implements GLSurfaceView.Renderer {
                     photoSky=(photoSky+1)%Options.SKY.length;
                     options.previewSky(photoSky);
                 }
-                else if(i<=8){
+                else if(i<=9){
                     if(pendingPhoto!=null)return;
-                    tasks.add(()->shutter=i==8?8:4);
-                }else photo(false);
+                    tasks.add(()->shutter=i==9?16:i==8?8:4);
+                }else if(i==10)studio.show(minute);
+                else if(i==11)findVista();
+                else photo(false);
             }).show();
     }
     // The system picker grants write access to just the chosen destination.
@@ -498,14 +526,19 @@ public final class Main extends Activity implements GLSurfaceView.Renderer {
         int scene=preview;
         int shot=scene!=0?shutter:0;shutter=0;
         photoMode(scene|shot);
+        int[] p=optics;
+        if(scene!=0 && p!=null){
+            lens(p[0],p[1],p[2],p[3],p[4],p[5],p[6],p[7],p[8],cruise?4:p[9]*8);
+        }else lens(Studio.FOV[values[13]],0,0,0,0,100,0,0,0,values[15]+(values[14]==0?2:0));
         if(play(0,0,0)!=0){
             expedition.controls(scene==0 && destination==null);
         }
         int quality=frame(width,height,x,y,zoom.step(s,ms,r),ms,r);
+        minute=Math.round((pose(4)+.5f)*1440)%1440;
         if(shot!=0){
             try{
-                Bitmap image=Photo.read(width,height);
-                runOnUiThread(()->choosePhoto(image,shot==8 && quality!=200));
+                Bitmap image=Photo.read(width,height,p==null?0:p[8]);
+                runOnUiThread(()->choosePhoto(image,shot>4 && quality==100));
             }catch(RuntimeException | OutOfMemoryError failed){notice("Photo unavailable at this size");}
             last=start=0;
         }
@@ -513,7 +546,7 @@ public final class Main extends Activity implements GLSurfaceView.Renderer {
         if(now-lastGame>1000000000L){checkpoint();lastGame=now;}
         boolean roll=thunder()!=0;
         if(roll || now-soundTick>=95000000L){
-            audio.update(now,soundscape(),roll,values);soundTick=now;
+            audio.update(now,soundscape(),acoustics(),roll,values);soundTick=now;
         }
         if(scene==0 && now-lastLabel>160000000L){
             int bearing=((int)Math.round(Math.toDegrees(pose(2)))%360+360)%360;
@@ -558,7 +591,7 @@ public final class Main extends Activity implements GLSurfaceView.Renderer {
         last=start=0;
         save();audio.pause();super.onPause();
     }
-    protected void onDestroy(){if(photoDialog!=null)photoDialog.dismiss();if(pendingPhoto!=null)pendingPhoto.recycle();expedition.dismiss();atlas.dismiss();options.dismiss();audio.release();super.onDestroy();}
+    protected void onDestroy(){studio.dismiss();if(photoDialog!=null)photoDialog.dismiss();if(pendingPhoto!=null)pendingPhoto.recycle();expedition.dismiss();atlas.dismiss();options.dismiss();audio.release();super.onDestroy();}
     protected void onResume(){
         super.onResume();paused=false;nextFrame=nextPoll=0;lastInteraction=System.nanoTime();audio.resume();
         view.onResume();

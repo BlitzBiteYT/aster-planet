@@ -64,7 +64,13 @@ void main(){
       star=0.;
    }
    sky+=star*mix(vec3(.58,.75,1.),vec3(1.,.86,.68),hash(floor(cell)+17.));
-   float shell=.81*exp((1.-r)*63.)+.21*exp((1.-r)*11.);
+   float shell=.81*exp((1.-r)*63./worldInfo.y)+.21*exp((1.-r)*11./worldInfo.y);
+   if(worldInfo.x>0. && mod(worldInfo.z,4.)<2.){
+     vec2 ring=mat2(.94,-.342,.342,.94)*p;
+     float radius=length(ring*vec2(1.,3.9));
+     float opacity=smoothstep(1.27,1.39,radius)*(1.-smoothstep(1.92,2.21,radius));
+     sky=mix(sky,vec3(.64,.55,.46)*(.68+.27*limb),opacity*(.59+.23*sin(radius*78.)));
+   }
    color=vec4(sky+spectrum(scatter)*(.07+.93*limb)*shell,1.);
    return;
  }
@@ -109,6 +115,12 @@ void main(){
  // Remap the baked ocean without tinting the snow caps.
  ground.rgb=mix(ground.rgb,mix(deepSea,lagoon,smoothstep(.135,.67,ground.g)),
                 ocean*(1.-smoothstep(.41,.69,ground.r)));
+ if(eventInfo.w<0.){
+   vec3 zone=climateAt(uv,0.,0.);
+   vec3 continents=terrainColor(46.,.02,zone)*(.63+ground.g*.81);
+   vec3 oceanTone=waterBiome(ground.rgb,vec2(0.),zone,1.,ground.g);
+   ground.rgb=mix(continents,oceanTone,ocean);
+ }
  ground.rgb+=distant*vec3(.025,.117,.057)*(1.-ocean);
  vec2 wind=vec2(pose.y,0.);
  float clouds=0.;
@@ -133,6 +145,7 @@ void main(){
    terrainHeight=height*detail;
    float land=smoothstep(-1.,1.,height);
    vec3 sea=coast(height);
+   if(eventInfo.w<0.)sea=waterBiome(sea,vec2(0.),climateAt(uv,wet,0.),1.,ridge+.45);
    sea+=.24*exp(-abs(height)*.4);
    // Shading follows the same relief scales used on the ground.
    vec2 slope=(hills.ba-.502)+.52*(stone.ba-.502);

@@ -9,9 +9,9 @@ import android.widget.*;
 
 /** UI-thread preferences. Publish an immutable snapshot to the GL thread. */
 final class Options {
-    static final String[] SKY={"Auto","Clear","Clouds","Rain","Storm","Fog","Calm"};
-    private static final String[] KEYS={"preset","distance","resolution","models","reflection","shadow","cloud","fps","flash","weather","ambience","weatherVolume","upscale"};
-    private static final String[] LABELS={"Quality","Loading distance","Resolution","Plants & rocks","Reflections","Shadows","Weather detail","Frame limit","Lightning & thunder","Sky","Ambience","Weather volume","Upscaling"};
+    static final String[] SKY={"Auto","Clear","Clouds","Rain","Storm","Fog","Calm","Snow","Blizzard","Sandstorm","Volcanic ash","After rain","Light rain"};
+    private static final String[] KEYS={"preset","distance","resolution","models","reflection","shadow","cloud","fps","flash","weather","ambience","weatherVolume","upscale","fov","motion","bob","score"};
+    private static final String[] LABELS={"Quality","Loading distance","Resolution","Plants & rocks","Reflections","Shadows","Weather detail","Frame limit","Lightning & thunder","Sky","Ambience","Weather volume","Upscaling","Field of view","Flight response","Walk sway","Music"};
     private static final String[][] CHOICES={
         {"Auto","Light","Balanced","High","Ultra"},
         {"Preset","Near · 160 m","Medium · 255 m","Far · 360 m","Wide · 640 m"},
@@ -20,7 +20,8 @@ final class Options {
         {"Preset","Off","Terrain","Terrain & falls"},
         {"Preset","Contact","Full"},
         {"Preset","Light","Full"},
-        {"60 fps","30 fps","30 when idle","Battery saver"},{"On","Off"},SKY,null,null,{"Linear","Sharp + smooth"}
+        {"60 fps","30 fps","30 when idle","Battery saver"},{"On","Off"},SKY,null,null,{"Linear","Sharp + smooth"},
+        {"Default","40°","65°","80°","100°"},{"Smooth","Direct"},{"Off","On"},{"On","Off"}
     };
     private final Main host;
     private final SharedPreferences store;
@@ -152,10 +153,13 @@ final class Options {
         body.addView(hint);
         for(int i=2;i<=7;i++) addChoice(body,i);
         addChoice(body,12);
+        section(body,"CAMERA");
+        for(int i=13;i<=15;i++)addChoice(body,i);
         section(body,"WEATHER & SOUND");
         addChoice(body,9);
         addChoice(body,8);
         body.addView(text("Calm keeps moving rain without lightning or thunder.",13,0xffb0cbd6));
+        addChoice(body,16);
         volume(body,10,"Ambience");
         volume(body,11,"Weather");
         TextView restore=button("Restore defaults");
