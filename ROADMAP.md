@@ -4,7 +4,14 @@ Aster is an offline planet explorer for Android. The goal is to pick a place fro
 
 [Stage 1 APKs and install notes](https://github.com/BlitzBiteYT/aster-planet/releases/tag/v0.9.0-rework.1) · [0.9 Weather and Sky](https://github.com/BlitzBiteYT/aster-planet/releases/tag/v0.9.0) · [Engine history](PLAN.md) · [Contributor handoff](AGENTS.md)
 
-## Current source · Cinematic Worlds
+## Current source · Atlas Tablet
+
+[Eight stages, controls, screenshots and field checks](docs/rework/atlas-tablet.md)
+
+- Verify the pull-out, flip, stow, sound and live wallpaper on Android hardware. Check battery saver and Auto recovery during a ten-minute expedition.
+- Open saves from Cinematic Worlds. Mark a location, record a discovery, take a photo and return after a planet swap. Check persistence after a restart and gallery behavior when Android clears the cache.
+
+## Cinematic Worlds
 
 [Nine stages, gallery, measurements and device checks](docs/rework/cinematic-worlds.md)
 

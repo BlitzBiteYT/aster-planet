@@ -1,4 +1,22 @@
-# Aster · Cinematic Worlds
+# Aster · Atlas Tablet
+
+**Branch source · 0.9-atlas · build 17** · [Eight stages, gallery and device checks](docs/rework/atlas-tablet.md) · [Build locally](#test-and-build-on-linux-x86-64)
+
+Tap **Atlas** to raise the tablet. Open **Golden Hour Finder** on the surface and choose **Track ridge** to walk there or **Fly at** to set the camera and clock for the shot. Tap **Stow** to put the tablet away.
+
+<img src="docs/rework/tablet/ridge.png" width="63%" alt="Android tablet layout with a sunset route"> <img src="docs/rework/tablet/tablet-reading.png" width="35%" alt="Founder holding the tablet on the beach">
+
+| App | What to try |
+| --- | --- |
+| Home | Check the sky and light, bookmark the scene, use Photo or design a new world under Worlds. |
+| Map | Rotate the globe, zoom into the landing region or mark a destination and follow its bearing. |
+| Scan | Find resources, wildlife, salvage or a dry building site. |
+| Camp | Check production, build, craft supplies and assign residents. |
+| Log | Add a note, review discoveries or browse recent photos for this planet. |
+
+## Previous download · Cinematic Worlds
+
+The APK and checksum carried over from main are for build 16. To try the tablet, build this branch using the instructions below.
 
 **[Download Aster.apk from main](https://github.com/BlitzBiteYT/aster-planet/raw/refs/heads/main/Aster.apk)** · [SHA-256](SHA256SUMS.txt) · [Cinematic Worlds prerelease](https://github.com/BlitzBiteYT/aster-planet/releases/tag/v0.9.0-cinematic)
 
@@ -53,6 +71,8 @@ Choose **Atlas → Explore → Sunrise** for first light. Wind now moves through
 
 ## Graphics settings
 
+Tap the **ATLAS** wordmark on the tablet, then **Graphics, controls & sound**. The same screen offers tablet finishes, wallpaper and reduced motion.
+
 Choose **Auto**, **Light**, **Balanced**, **High** or **Ultra**. Auto starts at High and adjusts to frame times. Ultra starts at native resolution with the widest range. To see the new geometry up close on a slower device, keep **Plants & rocks** on **Detailed** and try a shorter **Loading distance** or a lower **Resolution**.
 
 | Loading distance | Trees and wildlife groups | Stones | Close grass | Tall tufts |
@@ -85,7 +105,8 @@ The sky, cloud shadows and overhead map sample a moving seeded cloud texture. Th
 | Bottom left | Switch between walking and flying. Walk needs dry ground and a gentle slope. |
 | Drag | Rotate the planet in orbit. Near the ground, drag horizontally to turn and vertically to move. |
 | Pinch or spread | Ascend or descend between orbit and 2 m above the surface. Ascending leaves Walk. |
-| Compass or Atlas | Open the map, named views and world browser. |
+| Compass | Open Map and the list of saved views. |
+| Atlas | Open the tablet. Tap the two arrows to flip it or Stow to put it away. |
 | Atlas → Explore → Photo | Hide the controls. Hold the scene to open photo tools. Tap once to return. |
 | Tap with two fingers | Show or hide altitude, FPS, internal resolution and p95/p99 frame times. |
 
@@ -185,6 +206,7 @@ cargo build --release --locked
 (cd target && python3 ../tests/foundations.py release/libaster.so)
 (cd target && python3 ../tests/crew.py release/libaster.so)
 (cd target && python3 ../tests/cinematic.py release/libaster.so)
+(cd target && python3 ../tests/tablet.py release/libaster.so)
 ./build-apk.sh
 adb install -r target/apk/Aster.apk
 ```
@@ -192,6 +214,8 @@ adb install -r target/apk/Aster.apk
 Run `PERFORMANCE_PREVIEW=1 ./build-apk.sh` for the separate `space.aster.performance` package. The build signs with a local test key and runs tests/apk.sh. Keep target/apk/debug.p12 to install updates over a previous local build. If the previous key is unavailable, run `SIDE_BY_SIDE=1 ./build-apk.sh` to install `target/apk/Aster-preview.apk` as a separate app named Aster Preview. An update requires a matching package and certificate. For an x86_64 emulator, add the Rust target x86_64-linux-android and use `EMULATOR=1 ./build-apk.sh` to produce Aster-emulator.apk. Do not distribute the key or use it for store releases.
 
 ## Validation
+
+The [tablet checks](docs/rework/atlas-tablet.md#reproducing-the-checks) include native pose and survey tests, a Java test for bearings, globe taps and sunlight times, and an optional Robolectric layout test. Run `tests/tablet-ui/run.sh` with Maven 3.9 after the host release build for layout captures and navigation checks.
 
 The Rust tests cover deterministic seeds, landmarks, lighting phases, mesh bounds, navigation and resolution recovery. The Java tests exercise pinch convergence and cancellation at simulated 30, 60 and 90 Hz, journal recovery, named views, generator version guards, frame timing and thermal recovery. The portrait and wide EGL tests call the native entry points, check GL errors and compare rendered pixels for orbital reset, descent, framing, light levels and reflections at both quality settings. The APK checks cover signing, alignment, the launcher and both native libraries.
 

@@ -108,3 +108,10 @@ The playtest shows a doubled coastline during the first pinch sequence, shape ch
 2. Blend the founder’s steps using distance traveled. Keep work cycles on the expedition clock and resolve each camera subject from the same pose as the renderer.
 3. Restore the selected perspective from the existing journal. Keep orbit angles, watch targets and pose blends transient.
 4. Verify camera exit, frozen frames, geometry budgets, jobs, swimming and both signed APKs. Check sustained performance on hardware before promoting the prerelease.
+
+## Atlas Tablet
+
+1. Share the founder's articulated grip with the physical prop. Keep the interactive close-up at window resolution.
+2. Group navigation, surveying, settlement management and the journal under a five-app dock. Preserve the planet designer, camera and photo tools.
+3. Reuse native terrain, solar, weather, harvest and worker calculations. Keep discovery previews independent of camera movement and resource collection.
+4. Follow the [eight-stage implementation and verification guide](docs/rework/atlas-tablet.md). Keep the old journal readable and check UI transitions on hardware before release.
