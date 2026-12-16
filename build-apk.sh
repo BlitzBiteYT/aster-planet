@@ -25,12 +25,13 @@ compiler=(javac)
 if [[ -n "${ECJ:-}" ]]; then compiler=(java -jar "$ECJ"); fi
 mkdir "$tmp/classes" "$tmp/tests"
 "${compiler[@]}" -source 8 -target 8 -proc:none -bootclasspath "$ANDROID_JAR:$BT/core-lambda-stubs.jar" -d "$tmp/classes" android/*.java
-"${compiler[@]}" -source 8 -target 8 -proc:none -bootclasspath "$ANDROID_JAR" -classpath "$tmp/classes" -d "$tmp/tests" tests/PacingTest.java tests/ZoomTest.java tests/JournalTest.java tests/ExpeditionTest.java
+"${compiler[@]}" -source 8 -target 8 -proc:none -bootclasspath "$ANDROID_JAR" -classpath "$tmp/classes" -d "$tmp/tests" tests/PacingTest.java tests/ZoomTest.java tests/JournalTest.java tests/ExpeditionTest.java tests/FieldTest.java
 test_cp="$tmp/tests:$tmp/classes:$ANDROID_JAR"
 java -ea -cp "$test_cp" space.aster.PacingTest
 java -ea -cp "$test_cp" space.aster.ZoomTest
 java -ea -cp "$test_cp" space.aster.JournalTest "$tmp/saves"
 java -ea -cp "$test_cp" space.aster.ExpeditionTest
+java -ea -cp "$test_cp" space.aster.FieldTest
 "$BT/d8" --min-api 23 --lib "$ANDROID_JAR" --output "$tmp" "$tmp"/classes/space/aster/*.class
 mkdir -p "$tmp/assets"
 python3 tools/thunder.py "$tmp/assets/thunder.wav"

@@ -1,7 +1,6 @@
 package space.aster;
 
 import android.app.AlertDialog;
-import android.app.Dialog;
 import android.graphics.*;
 import android.graphics.drawable.GradientDrawable;
 import android.text.InputFilter;
@@ -11,8 +10,8 @@ import java.util.Locale;
 
 /** UI owns gestures and presentation. Only poll and controls run on the GL thread. */
 final class Expedition {
-    private static final int INK=0xff102838,SEA=0xe6224658,MINT=0xff8cf2d3,
-        GOLD=0xffffd788,WHITE=0xffeefaff,SOFT=0xffb6d5e5,RED=0xffff9287;
+    private static final int SEA=0xe6224658,MINT=0xff8cf2d3,
+        GOLD=0xffffd788,SOFT=0xffb6d5e5,RED=0xffff9287;
     private static final String[] LOT={"Founding hall","House","Farm","Lumber mill","Road","Bridge","Dock",
         "Tent","Storehouse","Campfire","Stairs","Tunnel","Market","Workshop","Factory",
         "University","Hospital","Government hall","Monument","Spaceport"};
@@ -22,8 +21,8 @@ final class Expedition {
     private static final String[] TARGET={"Tree","Rock","Bush","Iron","Crystal","Herb","Rare ore",
         "Crystal cave","Ruins","Lost village","Grazers","Dry plot","Supply cache"};
     private static final String[] ITEM={"wood","stone","food","iron","crystals","herbs","rare ore"};
-    private static final String[] TIER={"Expedition","Camp","Village","Town","City","Capital","Planetary"};
-    private static final String[] GOAL={
+    static final String[] TIER={"Expedition","Camp","Village","Town","City","Capital","Planetary"};
+    static final String[] GOAL={
         "Place your free hall on dry ground. Tap the landscape to move it.",
         "Build a house, farm and windmill. Recruit five people and assign their jobs.",
         "Build a market and workshop. Connect them to the hall with roads for double output.",
@@ -39,6 +38,7 @@ final class Expedition {
         "Land before jumping","Rest to recover stamina","No match nearby","Already full","No idle workers",
         "All three jobs are filled","No more upgrades","No clear landing found","Switch to Walk first",
         "Anchor a bridge on land","Assign a worker to this site first","Herd already surveyed","Select a valid action"};
+    static String finished(int lot){return LOT[lot]+" complete";}
     static String feedback(int op,int result,int arg){
         if(result>=40){
             int k=result-40;
@@ -66,19 +66,15 @@ final class Expedition {
     boolean moving(){return axis!=0;}
 
     private boolean placing;
-    private Dialog sheet;
     private AlertDialog prompt;
     private LinearLayout body;
-    private ScrollView scroll;
-    private TextView title,summary;
     private Snapshot state;
-    private int page;
-    private static final String[] PAGES={"Camp","Build","Supplies","Crew","Survey"};
+    private static final String[] PAGES={"Camp","Build","Supplies","Crew"};
     static final class Snapshot {
         String name;
         boolean walk,travel,inspect;
         int quarterTurns;
-        final int[] f=new int[30],stock=new int[7],locks=new int[20];
+        final int[] f=new int[30],stock=new int[7],income=new int[7],locks=new int[20];
         int[][] jobs;
         boolean active(){return f[0]!=0;}
         String buildStatus(){
@@ -95,7 +91,10 @@ final class Expedition {
             s.inspect=q(50,0)==1;
             for(int i=0;i<s.f.length;i++)s.f[i]=q(i,0);
             if(s.f[13]>=0)s.quarterTurns=q(47,0);
-            for(int i=0;i<7;i++)s.stock[i]=q(22,i);
+            for(int i=0;i<7;i++){
+                s.stock[i]=q(22,i);
+                if(host.readingTablet())s.income[i]=q(52,i);
+            }
             for(int i=0;i<LOT.length;i++){
                 s.locks[i]=q(37,i);
                 if(costs[i]==null){
@@ -162,14 +161,14 @@ final class Expedition {
         overlay=new FrameLayout(host);hud.addView(overlay,-1,-1);
         foot=new FrameLayout(host);overlay.addView(foot,-1,-1);foot.setVisibility(View.GONE);
         build=new FrameLayout(host);overlay.addView(build,-1,-1);build.setVisibility(View.GONE);
-        menu=button("Expedition",()->{if(state==null)return;if(state.active())open(0);else name();});
+        menu=button("Expedition",()->{if(state==null)return;if(state.active())host.openTablet(Atlas.CAMP);else name();});
         attach(overlay,menu,Gravity.TOP|Gravity.CENTER_HORIZONTAL,0,12,106,48);
         stick=new Stick();attach(foot,stick,Gravity.START|Gravity.BOTTOM,9,71,110,110);
         run=pad(foot,"Sprint",Gravity.END,84,71,66,()->action(25));
         pad(foot,"Jump",Gravity.END,10,71,68,()->action(4));
         pad(foot,"Gather",Gravity.END,10,125,68,()->action(5));
-        pad(foot,"Scan",Gravity.END,84,125,66,()->open(4));
-        pad(foot,"Build",Gravity.CENTER_HORIZONTAL,0,14,86,()->open(1));
+        pad(foot,"Scan",Gravity.END,84,125,66,()->host.openTablet(Atlas.SCAN));
+        pad(foot,"Build",Gravity.CENTER_HORIZONTAL,0,14,86,()->host.openTablet(Atlas.BUILD));
         aim=button("",()->action(26));aim.setTextSize(12);
         attach(foot,aim,Gravity.TOP|Gravity.CENTER_HORIZONTAL,0,64,-2,43);
         aim.setVisibility(View.GONE);
@@ -187,7 +186,7 @@ final class Expedition {
     }
     private void update(Snapshot s){
         if(host.isDestroyed())return;
-        Snapshot old=state;state=s;
+        state=s;
         boolean now=s.active() && s.f[13]>=0 && !s.travel;
         if(now!=placing){placing=now;host.buildHud(now);}
         menu.setText(s.active()?"Camp":"Expedition");
@@ -209,14 +208,19 @@ final class Expedition {
             aim.setVisibility(target.isEmpty() && vitals.isEmpty()?View.GONE:View.VISIBLE);
             aim.setEnabled(f[19]>=0);
         }
-        if(sheet!=null && sheet.isShowing()){
-            if(!s.active()||s.travel||now){dismiss();return;}
-            if(old==null || !java.util.Arrays.deepEquals(old.jobs,s.jobs) && (page==3 || old.f[12]!=f[12])
-                    || old.f[2]!=f[2] || old.f[3]!=f[3] || old.f[7]!=f[7] || old.f[8]!=f[8]){
-                int y=scroll.getScrollY();page(page);scroll.post(()->scroll.scrollTo(0,y));
-            }
-            describe();
-        }
+    }
+    Snapshot current(){return state;}
+    void start(){if(state!=null)name();}
+    private Runnable tabletExit;
+    void embed(int n,LinearLayout target,Runnable close){
+        tabletExit=close;
+        body=target;
+        append(n);
+    }
+    void detach(){if(tabletExit!=null){tabletExit=null;body=null;}}
+    private void closePage(){
+        if(tabletExit!=null)tabletExit.run();
+        else dismiss();
     }
     private void name(){
         stop();
@@ -246,52 +250,31 @@ final class Expedition {
         });
     }
     void dismiss(){
-
-        if(sheet!=null)sheet.dismiss();
-        if(prompt!=null)prompt.dismiss();
-    }
-    private void open(int which){
-        if(state==null||!state.active())return;
-        stop();dismiss();
-        sheet=new Dialog(host);sheet.requestWindowFeature(Window.FEATURE_NO_TITLE);
-
-        LinearLayout panel=new LinearLayout(host);panel.setOrientation(LinearLayout.VERTICAL);
-        panel.setBackground(bg(INK,21));panel.setPadding(dp(10),dp(6),dp(10),dp(8));
-        LinearLayout head=row(panel);title=text("",17,WHITE);add(head,title,1);
-        head.addView(button("Done",this::dismiss),dp(66),-2);
-        LinearLayout nav=row(panel);
-        for(int i=0;i<PAGES.length;i++){int n=i;TextView tab=button(PAGES[i],()->page(n));
-            tab.setTextSize(12);tab.setPadding(0,0,0,0);add(nav,tab,n==2?1.22f:1);}
-        scroll=new ScrollView(host);body=new LinearLayout(host);body.setOrientation(LinearLayout.VERTICAL);
-        scroll.addView(body,-1,-2);
-        panel.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
-        summary=text("",12,GOLD);panel.addView(summary,-1,-2);
-        sheet.setContentView(panel);sheet.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
-        sheet.show();View screen=host.getWindow().getDecorView();
-        sheet.getWindow().setLayout(Math.min(dp(494),screen.getWidth()-dp(12)),Math.min(dp(730),screen.getHeight()-dp(12)));
-        page(which);
-    }
-    private void describe(){
-        title.setText(state.name+"   /   "+TIER[state.f[11]]);
-        int[] n=state.stock;
-        summary.setText(n[0]+" wood    "+n[1]+" stone    "+n[2]+" food    "+n[3]+" iron\n"+
-            n[4]+" crystals    "+n[5]+" herbs    "+n[6]+" rare ore");
+        if(prompt!=null){prompt.dismiss();prompt=null;}
     }
     private void hint(String text){body.addView(text(text,13,SOFT),-1,-2);}
     private void option(String label,Runnable click){add(row(body),button(label,click),1);}
-    private void leave(int op,int arg){dismiss();act(op,arg,0);}
-    private void page(int n){
-        page=n;body.removeAllViews();int[] f=state.f;describe();
+    private void leave(int op,int arg){closePage();act(op,arg,0);}
+    private void append(int n){
+        int[] f=state.f;
         body.addView(text(PAGES[n].toUpperCase(Locale.US)+"    /    "+f[8]+" residents    ·    "+f[9]+" idle",12,MINT));
         if(n==0){
+            StringBuilder output=new StringBuilder();
+            for(int i=0;i<state.income.length;i++){
+                if(state.income[i]>0){
+                    if(output.length()>0)output.append("  ·  ");
+                    output.append("+").append(state.income[i]).append(" ").append(ITEM[i]);
+                }
+            }
+            if(output.length()>0)hint("Production every 12 s    /    "+output);
             hint(GOAL[f[11]]);
             option("Return to "+(f[12]==0?"landing":state.name),()->leave(21,0));
             if(state.walk)option(state.inspect?"Exit close-up":"Inspect founder   ·   drag to orbit",()->leave(29,0));
             option(f[2]==0?"Use third person":"Use first person",()->leave(2,0));
             option("Look straight ahead",()->leave(28,0));
-            option("Name and banner",()->{dismiss();name();});
+            option("Name and banner",()->{closePage();name();});
             option("Orbit   ·   view your settlement",()->leave(24,0));
-            option("Atlas   ·   travel or start a new planet",()->{dismiss();host.openAtlas();});
+            option("Atlas   ·   travel or start a new planet",()->{closePage();host.openAtlas();});
             hint("Walk with the stick and drag to look. Moving exits the close-up. Tap a scan result to face it. Use Gather within 4 m. Pinch out to fly and use Return to come home.");
         }else if(n==1){
             if(!state.walk)option("Return to ground to build",()->leave(21,0));
@@ -336,14 +319,7 @@ final class Expedition {
                 if(j[1]<3 && !(j[0]>=4&&j[0]<=6||j[0]==10||j[0]==11)){
                     int l=j[1];option("Upgrade   ·   "+(4*l)+" wood, "+(3*l)+" stone, "+l+" iron",()->act(20,k,0));}
             }
-        }else{
-            hint("Choose a signal. Tap the bearing to face it and follow the light. Gather at a site to record it.");
-            String[] labels={"Wood   /   trees","Stone and iron   /   rocks","Food and herbs   /   bushes",
-                "Unclaimed salvage   /   ruins, caves, lost villages","Observe grazers","Dry ground for a building","Landing supplies"};
-            for(int i:new int[]{7,6,1,2,3,4,5})option(labels[i-1],()->{dismiss();act(6,i,0);action(26);});
-            option("Clear signal",()->leave(27,0));
         }
-        scroll.post(()->scroll.scrollTo(0,0));
     }
     private final class Stick extends View{
         final Paint ink=new Paint(Paint.ANTI_ALIAS_FLAG);

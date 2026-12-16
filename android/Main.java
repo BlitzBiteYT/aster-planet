@@ -23,6 +23,58 @@ public final class Main extends Activity implements GLSurfaceView.Renderer {
     private static native void lens(int fov,int azimuth,int tilt,int exposure,int warmth,int bloom,int focus,int grade,int ratio,int flags);
     private static native void clock(int minute);
     private static native void vista();
+    private static native long survey(int filter);
+    private static native long conditions(int seconds);
+    private volatile boolean reading;
+    private FieldLog log;
+    private volatile Field.Pin route;
+    private long photoBody;
+    private long cachedBody=-1;
+    private Bitmap cachedWorld,cachedRegion;
+    @android.annotation.TargetApi(24)
+    void snapshot(FieldLog.Ready ready){
+        int w=view.getWidth(),h=view.getHeight();
+        if(w==0 || h==0 || !view.getHolder().getSurface().isValid())return;
+        float scale=Math.min(1f,720f/Math.max(w,h));
+        try{
+            Bitmap image=Bitmap.createBitmap(Math.max(1,Math.round(w*scale)),Math.max(1,Math.round(h*scale)),Bitmap.Config.ARGB_8888);
+            PixelCopy.request(view,image,status->{
+                if(status==PixelCopy.SUCCESS && !isDestroyed())ready.show(image);
+            },new android.os.Handler(getMainLooper()));
+        }catch(IllegalArgumentException | IllegalStateException | OutOfMemoryError unavailable){
+            // The surface may resize or disappear while bringing up the tablet.
+        }
+    }
+    boolean readingTablet(){return reading;}
+    boolean lowPower(){return heat>0 || settings[0]==1 || settings[7]==3;}
+    void tablet(boolean open){
+        reading=open;
+        hud.setVisibility(open||hidden?View.GONE:View.VISIBLE);
+        audio.tablet(open,settings[10]);
+        nextFrame=0;lastInteraction=System.nanoTime();
+        tasks.add(()->play(37,open?1:0,0));
+    }
+    void track(long id,Field.Pin pin){
+        log.pin(id,pin);route=pin;lastInteraction=System.nanoTime();
+    }
+    void localChart(long id,FieldLog.Ready ready){
+        tasks.add(()->{
+            if(!reading || destination!=null || currentBody()!=id)return;
+            Bitmap tile=makeChart(16384);
+            runOnUiThread(()->{if(!isDestroyed())ready.show(tile);});
+        });
+    }
+    void search(long id,int filter,int serial){
+        tasks.add(()->{
+            if(!reading || destination!=null || currentBody()!=id)return;
+            long data=survey(filter);
+            runOnUiThread(()->atlas.result(id,filter,serial,data));
+        });
+    }
+    void campPanel(int page,LinearLayout body){expedition.embed(page,body,atlas::dismiss);}
+    void detachCamp(){expedition.detach();}
+    void startCamp(){expedition.start();}
+    void settingsPanel(){options.show();}
     private static native void photoMode(int flags);
     private static native void upscale(int enabled);
     private static native void pacing(int heat,int slow);
@@ -83,6 +135,7 @@ public final class Main extends Activity implements GLSurfaceView.Renderer {
     private volatile boolean capped;
     private android.os.PowerManager power;
     private float lastX,lastY;
+    private TextView tracker,tabletButton;
     private TextView stats,modeButton,compass,loading;
     private FrameLayout hud;
     private ScaleGestureDetector pinch;
@@ -153,7 +206,8 @@ public final class Main extends Activity implements GLSurfaceView.Renderer {
         audio=new Soundscape(this);
         power=(android.os.PowerManager)getSystemService(POWER_SERVICE);
         options=new Options(this);
-        atlas=new Atlas(this);
+        log=new FieldLog(this,disk);
+        atlas=new Atlas(this,log);
         studio=new Studio(this);
         view=new GLSurfaceView(this);
         view.setEGLContextClientVersion(3);
@@ -165,12 +219,16 @@ public final class Main extends Activity implements GLSurfaceView.Renderer {
         setContentView(view);
         hud=new FrameLayout(this);
         addContentView(hud,new FrameLayout.LayoutParams(-1,-1));
-        chip("Settings",Gravity.TOP|Gravity.START,12).setOnClickListener(v->options.show());
-        chip("Atlas",Gravity.TOP|Gravity.END,12).setOnClickListener(v->openAtlas());
+        tabletButton=chip("Atlas",Gravity.TOP|Gravity.START,12);
+        tabletButton.setOnClickListener(v->openAtlas());
+        tracker=chip("",Gravity.TOP|Gravity.END,12);
+        tracker.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        tracker.setTextSize(12);tracker.setMaxLines(2);tracker.setVisibility(View.GONE);
+        tracker.setOnClickListener(v->{Field.Pin pin=route;if(pin!=null)track(pin.body,null);});
         modeButton=chip("Fly  ›  Walk",Gravity.BOTTOM|Gravity.START,14);
         modeButton.setOnClickListener(v->toggleWalk());
         compass=chip("N  ·  000°",Gravity.BOTTOM|Gravity.END,14);
-        compass.setOnClickListener(v->openAtlas());
+        compass.setOnClickListener(v->openTablet(Atlas.MAP));
         compass.setContentDescription("Heading and map");
         stats=chip("Atlas  ·  map, views and planets",Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL,72);
         stats.setTextSize(12);
@@ -291,9 +349,9 @@ public final class Main extends Activity implements GLSurfaceView.Renderer {
             }).show();
     }
     // The system picker grants write access to just the chosen destination.
-    private void choosePhoto(Bitmap image,boolean fallback){
+    private void choosePhoto(Bitmap image,boolean fallback,long body){
         if(paused || isDestroyed() || pendingPhoto!=null){image.recycle();return;}
-        pendingPhoto=image;
+        pendingPhoto=image;photoBody=body;
         if(fallback)notice("Using native resolution to limit memory or heat");
         android.content.Intent save=new android.content.Intent(android.content.Intent.ACTION_CREATE_DOCUMENT)
             .addCategory(android.content.Intent.CATEGORY_OPENABLE).setType("image/png")
@@ -308,9 +366,13 @@ public final class Main extends Activity implements GLSurfaceView.Renderer {
         if(request!=SAVE_PHOTO || pendingPhoto==null)return;
         Bitmap image=pendingPhoto;pendingPhoto=null;
         if(result!=RESULT_OK || data==null || data.getData()==null){image.recycle();return;}
+        long body=photoBody;
         disk.execute(()->{
-            try(OutputStream out=getContentResolver().openOutputStream(data.getData(),"wt")){
-                if(out==null || !image.compress(Bitmap.CompressFormat.PNG,100,out))throw new IOException();
+            try{
+                try(OutputStream out=getContentResolver().openOutputStream(data.getData(),"wt")){
+                    if(out==null || !image.compress(Bitmap.CompressFormat.PNG,100,out))throw new IOException();
+                }
+                log.photo(body,image);
             }catch(IOException | RuntimeException error){notice("Could not save photo");return;}
             finally{image.recycle();}
             notice("Photo saved");
@@ -342,6 +404,7 @@ public final class Main extends Activity implements GLSurfaceView.Renderer {
             journal.readOnly=true;
             notice("Unable to restore expedition. Saving disabled to protect this atlas.");
         }
+        log.visit(v.recipe.id());route=log.pin(v.recipe.id());
         expedition.resetWorld();lastLabel=lastGame=0;
     }
     void stickActivity(){lastInteraction=System.nanoTime();}
@@ -359,6 +422,8 @@ public final class Main extends Activity implements GLSurfaceView.Renderer {
                     op==15 || op>=17 && op<=22 || op==24)){
                 remember();checkpoint();save();
             }
+            if(result>=40 && result<53)log.record(journal.current,result-40);
+            if(op==6 && result==0)log.record(journal.current,play(0,19,0));
             String note=Expedition.feedback(op,result,a);
             if(note!=null)notice(note);
         });
@@ -367,7 +432,7 @@ public final class Main extends Activity implements GLSurfaceView.Renderer {
         placing=on;
         for(int i=0;i<hud.getChildCount()-1;i++){
             View v=hud.getChildAt(i);
-            if(v==loading)continue;
+            if(v==loading||v==tracker){if(on)v.setVisibility(View.GONE);continue;}
             if(v==stats){v.setVisibility(!on && showStats?View.VISIBLE:View.GONE);continue;}
             v.setVisibility(on?View.GONE:View.VISIBLE);
         }
@@ -430,15 +495,24 @@ public final class Main extends Activity implements GLSurfaceView.Renderer {
         return Bitmap.createBitmap(pixels,256,128,Bitmap.Config.ARGB_8888);
     }
     private final java.util.concurrent.atomic.AtomicLong atlasSerial=new java.util.concurrent.atomic.AtomicLong();
-    void openAtlas(){
+    void openAtlas(){openTablet(Atlas.HOME);}
+    void openTablet(int page){
+        if(reading||hidden||placing||paused)return;
         cancelGestures();
         long serial=atlasSerial.incrementAndGet();
         tasks.add(()->{
-            if(currentBody()!=journal.current){notice("Restoring your last planet");return;}
+            if(launch!=null||destination!=null||currentBody()!=journal.current){notice("Wait for landing");return;}
             try{
-                Journal snapshot=Journal.decode(journal.encode());
-                Bitmap global=makeChart(0),local=makeChart(8192);
-                runOnUiThread(()->{if(!paused && !isDestroyed() && serial==atlasSerial.get())atlas.show(snapshot,global,local,options);});
+                checkpoint();remember();
+                Journal snapshot=Journal.decode(journal.encode());snapshot.readOnly=journal.readOnly;
+                if(cachedBody!=journal.current){
+                    cachedWorld=makeChart(0);cachedRegion=makeChart(8192);cachedBody=journal.current;
+                }
+                Bitmap global=cachedWorld,local=cachedRegion;
+                long sky=conditions(0),forecast=conditions(30);
+                expedition.poll(mode(3)==1,journal.here().camp,false);
+                runOnUiThread(()->{if(!paused && !hidden && !placing && !isDestroyed() && serial==atlasSerial.get())
+                    atlas.show(snapshot,global,local,options,page,sky,forecast,expedition.current());});
             }catch(IOException bad){notice("Unable to open atlas");}
         });
     }
@@ -531,14 +605,15 @@ public final class Main extends Activity implements GLSurfaceView.Renderer {
             lens(p[0],p[1],p[2],p[3],p[4],p[5],p[6],p[7],p[8],cruise?4:p[9]*8);
         }else lens(Studio.FOV[values[13]],0,0,0,0,100,0,0,0,values[15]+(values[14]==0?2:0));
         if(play(0,0,0)!=0){
-            expedition.controls(scene==0 && destination==null);
+            expedition.controls(!reading && scene==0 && destination==null);
         }
         int quality=frame(width,height,x,y,zoom.step(s,ms,r),ms,r);
         minute=Math.round((pose(4)+.5f)*1440)%1440;
         if(shot!=0){
             try{
                 Bitmap image=Photo.read(width,height,p==null?0:p[8]);
-                runOnUiThread(()->choosePhoto(image,shot>4 && quality==100));
+                long body=journal.current;
+                runOnUiThread(()->choosePhoto(image,shot>4 && quality==100,body));
             }catch(RuntimeException | OutOfMemoryError failed){notice("Photo unavailable at this size");}
             last=start=0;
         }
@@ -554,7 +629,21 @@ public final class Main extends Activity implements GLSurfaceView.Renderer {
             String heading=points[((bearing+22)/45)%8]+"  ·  "+bearing+"°";
             boolean walk=mode(3)==1;
             expedition.poll(walk,journal.here().camp,destination!=null);
+            Field.Pin pin=route;
+            String guide=pin!=null && pin.body==journal.current && destination==null?
+                    pin.guide(pose(0),pose(1),pose(2)):null;
+            boolean tabletOpen=reading;
+            long sky=tabletOpen?conditions(0):0,forecast=tabletOpen?conditions(30):0;
             modeButton.post(()->{
+                if(tabletOpen && reading)atlas.tick(sky,forecast,expedition.current());
+                if(guide!=null && !placing){
+                    tracker.setText(guide);tracker.setVisibility(View.VISIBLE);
+                    tracker.setMaxWidth(Math.max(dp(95),hud.getWidth()/2-dp(70)));
+                }else tracker.setVisibility(View.GONE);
+                Expedition.Snapshot state=expedition.current();
+                boolean alert=state!=null && state.active() && (state.stock[2]<3 || state.f[9]>0);
+                String label=alert?"Atlas  •":"Atlas";
+                if(!label.contentEquals(tabletButton.getText()))tabletButton.setText(label);
                 modeButton.setText(walk?"Walk  ›  Fly":"Fly  ›  Walk");
                 compass.setText(heading);
             });
@@ -585,7 +674,7 @@ public final class Main extends Activity implements GLSurfaceView.Renderer {
         super.onBackPressed();
     }
     protected void onPause(){
-        paused=true;cancelGestures();
+        paused=true;cancelGestures();atlas.dismiss();
         Choreographer.getInstance().removeFrameCallback(scheduler);
         view.onPause();
         last=start=0;

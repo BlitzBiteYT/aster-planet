@@ -39,6 +39,9 @@ ctx.frame(21)
 assert play(1)==0
 wait(1)
 before=capture()
+tile=[call('chart',16384+i) for i in range(0,8192,61)]
+assert len(set(tile))>3 and tile!=[call('chart',8192+i) for i in range(0,8192,61)]
+assert call('chart',24576)==0 and capture()==before
 for mode in [8,9]:
     v=call('survey',mode)
     assert v!=none and 0<=v>>56<=120

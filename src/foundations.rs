@@ -662,6 +662,7 @@ impl Game {
             48 => self.tick as i32,
             50 => self.gait.orbit.is_some() as i32,
             51 => self.watching.map_or(-1, |i| i as i32),
+            52 => self.output().get(i as usize).copied().unwrap_or(0),
             49 => self.sites.get(i as usize).map_or(-1, |t| t.kind as i32),
             _ => -1,
         }
@@ -871,6 +872,7 @@ extern "system" fn Java_space_aster_Main_play(_: Ptr, _: Ptr, op: i32, a: i32, b
             return 0;
         }
         if op == 37 {
+            e.reading = a != 0;
             GAME.with_borrow_mut(|g| g.gait.reading = a != 0);
             if a != 0 {
                 e.rig.clear();
@@ -941,11 +943,13 @@ mod tests {
         g.network();
         assert!(g.lots[2].connected && !g.lots[1].connected && !g.lots[3].connected);
         let timber = g.stock[WOOD];
+        assert_eq!(g.query(52, WOOD as i32, Camera::default()), 3);
         g.work(12.);
         assert_eq!(g.stock[WOOD], timber + 3);
         g.lots.push(lot(ROAD, 0., -49.));
         g.network();
         assert!(g.lots.iter().all(|l| l.connected));
+        assert_eq!(g.query(52, WOOD as i32, Camera::default()), 6);
         g.work(12.);
         assert_eq!(g.stock[WOOD], timber + 9);
         let mut restored = Game::decode(&g.encode()).unwrap();

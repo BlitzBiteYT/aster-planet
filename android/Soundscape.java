@@ -10,7 +10,7 @@ import java.io.IOException;
 
 /** One pooled voice for each ambience bed. Thunder takes the priority slot. */
 final class Soundscape implements AudioManager.OnAudioFocusChangeListener {
-    private static final String[] NAMES={"surf","falls","grove","bells","rain","wind","score","thunder","grass","snow","sand","rock"};
+    private static final String[] NAMES={"surf","falls","grove","bells","rain","wind","score","thunder","grass","snow","sand","rock","tablet"};
     private static final int SCORE=6,THUNDER=7,STEP=8;
     private int lastStep;
     private final SoundPool pool;
@@ -62,6 +62,12 @@ final class Soundscape implements AudioManager.OnAudioFocusChangeListener {
     }
     synchronized void release(){closed=true;pool.release();}
 
+    synchronized void tablet(boolean open,int volume){
+        int i=NAMES.length-1;
+        if(!resumed || !focused || closed || !loaded[i] || volume==0)return;
+        float gain=volume*.005f*focusGain;
+        pool.play(ids[i],gain,gain,1,0,open?1f:.68f);
+    }
     private static float channel(long mix,int i){return ((mix>>>(8*i))&255)/255f;}
     synchronized void update(long now,long mix,long cues,boolean thunder,int[] settings){
         if(!resumed || !focused || closed)return;

@@ -74,3 +74,9 @@ def step(roughness,pitch):
 
 for name,amount,pitch in [('grass',.17,91),('snow',.72,119),('sand',.39,68),('rock',.08,171)]:
     write_clip(name,step(amount,pitch))
+
+# A short two-note latch for the field tablet. The close cue plays at a lower rate.
+def latch(t):
+    return sum(.32*min(1,260*u)*exp(-24*u)*sin(2*pi*f*u)
+               for start,f in ((0,659.25),(.052,987.77)) for u in [max(0,t-start)])
+write_clip('tablet',(latch(i/RATE) for i in range(RATE//3)))

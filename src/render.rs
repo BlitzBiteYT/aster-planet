@@ -74,6 +74,7 @@ struct Engine {
     motion: quality::Motion,
     heat: i32,
     paced: bool,
+    reading: bool,
     photo: i32,
     settings: quality::Settings,
     weather: weather::Weather,
@@ -182,7 +183,7 @@ unsafe extern "system" fn Java_space_aster_Main_frame(
         };
         let slow = e.settings.slow || e.paced;
         let capture = e.photo & 28 != 0;
-        if e.photo == 0 {
+        if e.photo == 0 && !e.reading {
             e.budget.tick_target(ms, slow);
             e.motion.tick(ms, [x, y, zoom], slow, e.budget.percent);
         }
@@ -263,6 +264,11 @@ unsafe extern "system" fn Java_space_aster_Main_frame(
         // A temporary quality snapshot leaves the gameplay preset and
         // controller intact. Explicit switches still win in the preview.
         let mut quality = e.motion.quality(e.settings, e.budget.percent, w, h, e.heat);
+        // While the tablet covers the view, use the low Auto budget without
+        // feeding the intentionally slower refresh rate into the controller.
+        if e.reading && e.photo == 0 && e.settings.preset == 0 {
+            quality = e.settings.resolve(55, w, h);
+        }
         if e.photo != 0 && (capture || e.heat == 0) {
             let mut settings = e.settings;
             settings.preset = 4;

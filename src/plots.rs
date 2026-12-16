@@ -230,6 +230,11 @@ impl Game {
             return;
         }
         self.production -= 12.;
+        self.add(self.output());
+    }
+    // The tablet reports the same gross yield that work() will collect if
+    // staffing, construction and connections stay unchanged.
+    pub fn output(&self) -> Stock {
         let mut incoming = [0; 7];
         let trade = self.lots.iter().any(|l| l.kind == DOCK && l.connected);
         for l in &self.lots {
@@ -264,7 +269,7 @@ impl Game {
                 _ => incoming[FOOD] += n,
             }
         }
-        self.add(incoming);
+        incoming
     }
     pub fn unlock(&self, l: Lot) -> i32 {
         if l.kind == HALL && !self.lots.is_empty() {

@@ -296,9 +296,16 @@ extern "system" fn Java_space_aster_Main_seed(
 // Four RGB565 pixels per call for the Android atlas. No driver readback.
 #[no_mangle]
 extern "system" fn Java_space_aster_Main_chart(_: Ptr, _: Ptr, i: i32) -> i64 {
-    if !(0..16384).contains(&i) {
+    if !(0..24576).contains(&i) {
         return 0;
     }
+    // Chart 2 is an on-demand inset around the founder at six metres per
+    // texel. The UI renders the large landing chart underneath when panning.
+    let (origin, step) = if i >= 16384 {
+        STATE.with_borrow(|e| ([e.cam.yaw * 1e5, e.cam.pitch * 1e5], 6.))
+    } else {
+        ([0., 0.], 96.)
+    };
     planet::read(|p| {
         let k = (i as usize % 8192) * 4;
         let scale = p.width / 256;
@@ -310,11 +317,17 @@ extern "system" fn Java_space_aster_Main_chart(_: Ptr, _: Ptr, i: i32) -> i64 {
                 let start = 4 * (y * p.width + x);
                 [p.map[start], p.map[start + 1], p.map[start + 2]]
             } else {
-                // Landing chart, north up. Ninety-six metres per texel.
-                let east = ((k % 256 + j) as f32 - 127.5) * 96.;
-                let north = (63.5 - (k / 256) as f32) * 96.;
+                // Both landing charts run north up.
+                let east = origin[0] + ((k % 256 + j) as f32 - 127.5) * step;
+                let north = origin[1] + (63.5 - (k / 256) as f32) * step;
                 let h = surface::audio_height(east, north);
-                let shade = (0.91 + (h - surface::audio_height(east - 80., north + 80.)) * 0.004)
+                let (delta, strength) = if i >= 16384 {
+                    (12., 0.027)
+                } else {
+                    (80., 0.004)
+                };
+                let shade = (0.91
+                    + (h - surface::audio_height(east - delta, north + delta)) * strength)
                     .clamp(0.5, 1.25);
                 let terrain = if river::bank(east, north) < 44. {
                     [77., 230., 221.]
