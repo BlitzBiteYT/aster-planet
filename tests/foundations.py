@@ -82,7 +82,11 @@ assert play(16) == 0 and dump() == before
 assert play(10, 0) == 0
 assert play(13) == 0 and q(15) == 0
 assert play(11, 1573, 0) == 0 and q(40) % 100 != 0
-assert play(12) == 0 and play(14, 1) == 0 and q(16) == 1
+rotation = q(47)
+assert 0 <= rotation < 4
+for turn in range(1, 5):
+    assert play(12) == 0 and q(47) == (rotation + turn) % 4
+assert play(14, 1) == 0 and q(16) == 1
 assert play(13) == 0 and play(16) == 0
 assert play(10, 0) == 0
 shot("01-blueprint")

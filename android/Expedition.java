@@ -74,12 +74,17 @@ final class Expedition {
     private Snapshot state;
     private int page;
     private static final String[] PAGES={"Camp","Build","Supplies","Crew","Survey"};
-    private static final class Snapshot {
+    static final class Snapshot {
         String name;
         boolean walk,travel,inspect;
+        int quarterTurns;
         final int[] f=new int[30],stock=new int[7],locks=new int[20];
         int[][] jobs;
         boolean active(){return f[0]!=0;}
+        String buildStatus(){
+            return LOT[f[13]]+"    /    "+(f[14]==0?"Ready":ERR[f[14]])+
+                "\nTap or drag to move   ·   base +"+(f[16]*25)+" cm   ·   "+(quarterTurns*90)+"°";
+        }
     }
     Expedition(Main h){host=h;}
     private static int q(int field,int index){return Main.play(0,field,index);}
@@ -88,7 +93,8 @@ final class Expedition {
         Snapshot s=new Snapshot();s.walk=walk;s.name=name;s.travel=travel;
         if(q(0,0)==1){
             s.inspect=q(50,0)==1;
-            for(int i=0;i<30;i++)s.f[i]=q(i,0);
+            for(int i=0;i<s.f.length;i++)s.f[i]=q(i,0);
+            if(s.f[13]>=0)s.quarterTurns=q(47,0);
             for(int i=0;i<7;i++)s.stock[i]=q(22,i);
             for(int i=0;i<LOT.length;i++){
                 s.locks[i]=q(37,i);
@@ -191,8 +197,7 @@ final class Expedition {
         if(!s.walk || s.travel)stop();
         int[] f=s.f;
         if(now){
-            status.setText(LOT[f[13]]+"    /    "+(f[14]==0?"Ready":ERR[f[14]])+
-                "\nTap or drag to move   ·   base +"+(f[16]*25)+" cm   ·   "+(f[47]*90)+"°");
+            status.setText(s.buildStatus());
             status.setTextColor(f[14]==0?MINT:RED);place.setEnabled(f[14]==0);
             place.setTextColor(f[14]==0?GOLD:SOFT);grid.setText(f[15]==1?"Grid ✓":"Free");
         }
