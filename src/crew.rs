@@ -265,6 +265,32 @@ impl Model<'_> {
             quad(self.v, a, b, c, d, m)
         }
     }
+    // Both wrists attach to the same rigid frame. The rear spine and lens
+    // face the observer when inspecting the founder from the front.
+    fn tablet(&mut self, b: Bone, crest: usize) {
+        let color = [JADE, AMBER, PURPLE][crest.min(2)];
+        self.bevel(b, [0.394, 0.245, 0.042], IVORY);
+        self.bevel(b.child([0., 0., -0.021]), [0.36, 0.212, 0.012], INK);
+        self.cube(b.child([0., 0., -0.029]), [0.332, 0.188, 0.006], SEA);
+        self.bevel(b.child([0., 0., 0.023]), [0.078, 0.21, 0.032], LEATHER);
+        self.cube(
+            b.child([0., 0., 0.043]).roll(0.785),
+            [0.049, 0.049, 0.01],
+            color,
+        );
+        self.bevel(b.child([0.135, 0.068, 0.023]), [0.073, 0.056, 0.018], INK);
+        self.cube(b.child([0.145, 0.068, 0.033]), [0.024, 0.024, 0.01], GLINT);
+        for s in [-1., 1.] {
+            for t in [-1., 1.] {
+                self.bevel(
+                    b.child([s * 0.176, t * 0.104, 0.]),
+                    [0.055, 0.056, 0.054],
+                    JOINT,
+                );
+            }
+        }
+        self.cube(b.child([0.10, 0.125, 0.]), [0.043, 0.01, 0.018], GOLD);
+    }
     fn glove(&mut self, hand: Bone, s: f32) {
         self.bevel(hand, [0.146, 0.163, 0.162], JOINT);
         if self.lod > 0 {
@@ -566,7 +592,7 @@ impl Model<'_> {
                     [0.092, 1.194, 0.33]
                 };
                 hand = lerp(hand, check, p.scan);
-                if i == 0 && p.scan > 0.05 {
+                if i == 0 && p.scan > 0.05 && p.tablet == 0. {
                     let reader = Bone::new(hand).pitch(-0.46);
                     self.bevel(reader.child([0., 0.03, 0.]), [0.22, 0.062, 0.166], INK);
                     self.cube(reader.child([0., 0.062, 0.]), [0.177, 0.01, 0.119], SEA);
@@ -593,6 +619,33 @@ impl Model<'_> {
             ];
             hand = lerp(hand, add(joint, lerp(tread, paddle, p.pace)), p.swim);
             pole = lerp(pole, [s, 0.3, 0.], p.swim);
+            if p.tablet > 0. {
+                let t = p.tablet;
+                let lift = smooth((t - 0.33) * 1.5);
+                let reach = smooth(t * 3.);
+                // The right hand reaches behind the hip and swings the case around the belt.
+                let around = smooth((t - 0.30) * 3.);
+                let center = lerp([0.32, 1.04, -0.21], [0., 1.26, 0.39], lift);
+                let b = Bone::new(add(
+                    center,
+                    [
+                        0.19 * (PI * around).sin(),
+                        -0.09 * (PI * lift).sin(),
+                        0.16 * (PI * around).sin(),
+                    ],
+                ))
+                .yaw((1. - around) * 1.57)
+                .pitch(0.79 * lift);
+                if i == 0 && t > 0.27 {
+                    self.tablet(b, p.crest);
+                }
+                let weight = if s > 0. {
+                    reach
+                } else {
+                    smooth((t - 0.47) * 2.8)
+                };
+                hand = lerp(hand, b.p([s * 0.199, -0.032, 0.]), weight);
+            }
             self.arm(joint, hand, s, p.role, pole);
         }
     }
@@ -723,6 +776,7 @@ impl Scene<'_> {
             swim: m.swimming,
             reach: work,
             scan,
+            tablet: m.tablet * (1. - m.swimming),
             look: if m.orbit.is_some() { 0. } else { g.look * 0.48 },
             turn: delta(yaw, gaze).clamp(-0.61, 0.61),
             drift: m.drift,
@@ -760,7 +814,7 @@ impl Scene<'_> {
         }
         if g.chase > 1.6 || g.preview.is_some() {
             self.actor(v, pose, g.feet, yaw, 1.);
-        } else if !g.third {
+        } else if !g.third && m.tablet == 0. {
             self.first_person(v, pose);
         }
     }

@@ -26,6 +26,7 @@ pub struct Pose {
     pub bend: f32,
     pub carry: f32,
     pub scan: f32,
+    pub tablet: f32,
     pub look: f32,
     pub turn: f32,
     pub drift: f32,

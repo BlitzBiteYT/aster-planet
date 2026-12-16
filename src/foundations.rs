@@ -233,7 +233,7 @@ impl Game {
         g.rebuild();
         g
     }
-    fn locate(&self, filter: i32, here: Pos) -> Option<Target> {
+    pub(super) fn locate(&self, filter: i32, here: Pos) -> Option<Target> {
         let mut best = None;
         let mut reach = if self.kit & 2 != 0 { 170. } else { 90. };
         if filter == 4 {
@@ -867,6 +867,13 @@ extern "system" fn Java_space_aster_Main_play(_: Ptr, _: Ptr, op: i32, a: i32, b
             });
             if first && (!e.walk.active || dist(pos(e.cam), [0., 0.]) > 6500.) {
                 return return_home(e);
+            }
+            return 0;
+        }
+        if op == 37 {
+            GAME.with_borrow_mut(|g| g.gait.reading = a != 0);
+            if a != 0 {
+                e.rig.clear();
             }
             return 0;
         }

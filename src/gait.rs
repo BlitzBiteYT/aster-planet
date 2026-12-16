@@ -13,6 +13,8 @@ pub struct Gait {
     pub landing: f32,
     pub reach: f32,
     pub scan: f32,
+    pub reading: bool,
+    pub tablet: f32,
     pub drift: f32,
     pub orbit: Option<f32>,
     previous: Option<Pos>,
@@ -39,6 +41,8 @@ impl Gait {
         if dt <= 0. {
             return;
         }
+        self.tablet =
+            (self.tablet + if self.reading { dt * 2.25 } else { -dt * 3.25 }).clamp(0., 1.);
         let from = old.unwrap_or(at);
         let d = dist(from, at);
         let d = if d > 2. { 0. } else { d };

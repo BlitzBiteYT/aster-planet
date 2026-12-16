@@ -177,65 +177,78 @@ extern "system" fn Java_space_aster_Main_clock(_: Ptr, _: Ptr, minute: i32) {
 #[no_mangle]
 extern "system" fn Java_space_aster_Main_vista(_: Ptr, _: Ptr) {
     STATE.with_borrow_mut(|e| {
-        let mut best = f32::NEG_INFINITY;
-        let origin = e.cam;
-        let height = |cam: Camera| surface::audio_height(cam.yaw * 100000., cam.pitch * 100000.);
-        let offset = |mut cam: Camera, angle: f32, d: f32| {
-            let (s, c) = angle.sin_cos();
-            cam.translate(s * d / 100000., c * d / 100000.);
-            cam
-        };
-        for i in 0..24 {
-            let mut cam = offset(origin, i as f32 * 2.4, 38. + i as f32 * 31.);
-            let ground = height(cam);
-            if ground < 0.2 {
-                continue;
-            }
-            for j in 0..10 {
-                let heading = j as f32 * TAU / 10.;
-                let mut score = ground.min(500.) * 0.05;
-                let mut horizon = [-1f32; 3];
-                for (k, edge) in horizon.iter_mut().enumerate() {
-                    let dir = heading + (k as f32 - 1.) * 0.46;
-                    for d in [25., 105., 340., 910., 1750.] {
-                        let point = offset(cam, dir, d);
-                        let h = height(point);
-                        let slope = (h.max(0.) - ground - 12.) / d;
-                        if slope > *edge {
-                            if h <= 0. {
-                                score += 4.;
-                            }
-                            if planet::home()
-                                && crate::river::bank(point.yaw * 100000., point.pitch * 100000.)
-                                    .abs()
-                                    < 30.
-                            {
-                                score += 9.;
-                            }
-                            *edge = slope;
-                        }
-                        if d < 110. {
-                            score -= 35. * slope.max(0.);
-                        }
-                    }
-                }
-                score += ((horizon[0] - horizon[1]).abs() + (horizon[2] - horizon[1]).abs())
-                    .min(0.6)
-                    * 32.;
-                if score > best {
-                    best = score;
-                    cam.heading = heading;
-                    cam.zoom = 244.;
-                    e.cam = cam;
-                }
-            }
-        }
-        if !best.is_finite() {
+        if let Some(cam) = lookout(e.cam, None) {
+            e.cam = cam;
+        } else {
             e.cam.zoom = 110.;
         }
         e.walk.active = false;
         e.rig.clear();
     });
+}
+
+// A tablet preview must never move the camera or consume a travel request.
+pub(super) fn lookout(origin: Camera, toward: Option<f32>) -> Option<Camera> {
+    let mut best = f32::NEG_INFINITY;
+    let mut selected = None;
+    let height = |cam: Camera| surface::audio_height(cam.yaw * 100000., cam.pitch * 100000.);
+    let offset = |mut cam: Camera, angle: f32, d: f32| {
+        let (s, c) = angle.sin_cos();
+        cam.translate(s * d / 100000., c * d / 100000.);
+        cam
+    };
+    for i in 0..24 {
+        let mut cam = offset(origin, i as f32 * 2.4, 38. + i as f32 * 31.);
+        let ground = height(cam);
+        if ground < 0.2 {
+            continue;
+        }
+        for j in 0..10 {
+            let heading = toward.unwrap_or(0.) + j as f32 * TAU / 10.;
+            let mut score = ground.min(500.) * 0.05;
+            let mut horizon = [-1f32; 3];
+            for (k, edge) in horizon.iter_mut().enumerate() {
+                let dir = heading + (k as f32 - 1.) * 0.46;
+                for d in [25., 105., 340., 910., 1750.] {
+                    let point = offset(cam, dir, d);
+                    let h = height(point);
+                    let slope = (h.max(0.) - ground - 12.) / d;
+                    if slope > *edge {
+                        if h <= 0. {
+                            score += 4.;
+                        }
+                        if planet::home()
+                            && crate::river::bank(point.yaw * 100000., point.pitch * 100000.).abs()
+                                < 30.
+                        {
+                            score += 9.;
+                        }
+                        *edge = slope;
+                    }
+                    if d < 110. {
+                        score -= 35. * slope.max(0.);
+                    }
+                }
+            }
+            score +=
+                ((horizon[0] - horizon[1]).abs() + (horizon[2] - horizon[1]).abs()).min(0.6) * 32.;
+            if let Some(sun) = toward {
+                // Prefer a clear solar disc above the centre of the horizon.
+                score += 38. * (heading - sun).cos() - 100. * horizon[1].clamp(0., 0.7);
+            }
+            if score > best {
+                best = score;
+                cam.heading = if toward.is_some() {
+                    heading.rem_euclid(TAU)
+                } else {
+                    heading
+                };
+                cam.zoom = 244.;
+                selected = Some(cam);
+            }
+        }
+    }
+    selected
 }
 impl Default for Lens {
     fn default() -> Self {

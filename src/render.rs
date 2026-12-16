@@ -19,6 +19,8 @@ mod cinema;
 mod display;
 #[path = "surface.rs"]
 mod surface;
+#[path = "tablet.rs"]
+mod tablet;
 #[path = "weather.rs"]
 mod weather;
 use std::{cell::RefCell, ffi::c_void};
