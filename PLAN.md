@@ -115,3 +115,7 @@ The playtest shows a doubled coastline during the first pinch sequence, shape ch
 2. Group navigation, surveying, settlement management and the journal under a five-app dock. Preserve the planet designer, camera and photo tools.
 3. Reuse native terrain, solar, weather, harvest and worker calculations. Keep discovery previews independent of camera movement and resource collection.
 4. Follow the [eight-stage implementation and verification guide](docs/rework/atlas-tablet.md). Keep the old journal readable and check UI transitions on hardware before release.
+
+## Broken Formation V2 · Planned
+
+Follow the [complete production plan](docs/intro-v2/README.md) for the 90-second opening aboard ASTER-01, the explorable wreck, six surviving officers and restoration through liftoff. Begin with the [Blender asset briefs](docs/intro-v2/blender-prompts.md) and validate access through all three decks before final modelling.

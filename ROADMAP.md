@@ -4,6 +4,10 @@ Aster is an offline planet explorer for Android. The goal is to pick a place fro
 
 [Stage 1 APKs and install notes](https://github.com/BlitzBiteYT/aster-planet/releases/tag/v0.9.0-rework.1) · [0.9 Weather and Sky](https://github.com/BlitzBiteYT/aster-planet/releases/tag/v0.9.0) · [Engine history](PLAN.md) · [Contributor handoff](AGENTS.md)
 
+## Planned · Broken Formation V2
+
+[The Fall of the Flagship in twelve stages](docs/intro-v2/README.md#twelve-implementation-stages) follows the Founder from a fleet ambush to the bridge of the crashed flagship. The player directs six officers, explores three decks and repairs ASTER-01 for flight.
+
 ## Current source · Atlas Tablet
 
 [Eight stages, controls, screenshots and field checks](docs/rework/atlas-tablet.md)

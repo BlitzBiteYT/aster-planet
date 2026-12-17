@@ -1,5 +1,9 @@
 # Aster · Atlas Tablet
 
+**[Broken Formation V2 · The Fall of the Flagship](docs/intro-v2/README.md)** · [90-second storyboard](docs/intro-v2/storyboard.md) · [Flagship and crew](docs/intro-v2/flagship.md) · [Blender prompts](docs/intro-v2/blender-prompts.md)
+
+This branch contains the V2 design plan. The game source below remains at Atlas Tablet build 17.
+
 **Branch source · 0.9-atlas · build 17** · [Eight stages, gallery and device checks](docs/rework/atlas-tablet.md) · [Build locally](#test-and-build-on-linux-x86-64)
 
 Tap **Atlas** to raise the tablet. Open **Golden Hour Finder** on the surface and choose **Track ridge** to walk there or **Fly at** to set the camera and clock for the shot. Tap **Stow** or pull down from the tablet header to put it away. [Watch the founder draw the tablet, scan for food and mark a route](docs/rework/atlas-tablet.md#motion-preview).
